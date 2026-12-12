@@ -1,0 +1,37 @@
+{
+  "candidate": "online-gail-bcap-loo-support-m32",
+  "competing_explanation": "Unobserved off-table gravity freefall on FetchPush Case 3 (-90.2 mm, ~9.2 mm floor per Theory 6), fixed context_dim=16 projection nullspace aliasing on HandReach (~6.9 mm floor per Theory 8), and autoregressive closed-loop compounding drift (Theory 7) may prevent crossing the hard <=5 mm / 12-step rollout pass gates without broader architectural or causal-memory changes.",
+  "control": "online-gail-bcap-kinematic-equivariant",
+  "created_at": "2026-12-12T21:13:27Z",
+  "falsifier": "Regresses any of the 18 previously passing tasks (e.g. FetchSlide or FetchPickAndPlace) OR fails to improve FetchPush and HandReach over Frontier 5 under the unchanged global recipe.",
+  "hypothesis": "Round 1 showed LOO-CV calibration + OOD support gating + subspace_dims=8 improved FetchPush (11.00 -> 10.24 mm, rMSE 0.806 -> 0.699, dir 67.4% -> 76.7%) and HandReach (7.52 -> 7.19 mm, rMSE 0.838 -> 0.764), while zeroing unused JL tail rows and allowing LOO ridges below (0.08, 0.025) regressed FetchSlide (4.47 -> 5.44 mm). Protecting the 2-row JL tail until claimed by rank>6 innovations (subspace_jl_fill=true) and flooring LOO calibration at Frontier 5's conditioning floor (loo_ridge_floor=true) will preserve all 18/20 passing tasks (including FetchSlide 5/5) while retaining the FetchPush, HandReach, CircleOrbit, and 8D closed-loop rollout improvements.",
+  "id": "frontier6-loo-support-gp",
+  "loop_type": "hill_climb",
+  "prediction": "One unchanged global recipe passes all 10/10 required Tier 1 tasks and all 8/11 previously passing stretch tasks (18/21 minimum, >=19/21 if any open stretch task crosses gate), strictly beats Frontier 5 on FetchPush (clearing rMSE<=0.80 and dir>=75%), HandReach (clearing rMSE<=0.80), and CircleOrbit, and quantifies whether tail-protected full-rank LOO GP crosses <=5 mm on any of the 3 open physical stretch tasks.",
+  "protocol": {
+    "batch_size": 1,
+    "replay_policy": "none",
+    "seed": 0
+  },
+  "readout": null,
+  "receipt_refs": [],
+  "schema": "particlestream_study_v1",
+  "schema_version": 1,
+  "status": "planned",
+  "target_capabilities": [
+    "predict_nonprehensile_intermittent_contact_pushing",
+    "predict_high_dof_articulated_kinematics",
+    "sustain_multi_step_closed_loop_physical_rollout"
+  ],
+  "target_tasks": [
+    "seq_robotics_fetch_push",
+    "seq_robotics_hand_reach",
+    "seq_rollout_planar_body_closed_loop"
+  ],
+  "target_theories": [
+    "hybrid-contact-regime-switching",
+    "articulated-kinematic-spectral-bottleneck",
+    "closed-loop-physical-rollout-stability"
+  ],
+  "title": "Round 2: Tail-Protected Full-Rank Subspace + Floored LOO-CV Support-Gated GP"
+}

@@ -61,8 +61,10 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
         "krr_capacity",
         "adaptive_bandwidth",
         "loo_calibrate",
+        "loo_ridge_floor",
         "ood_support_gate",
         "local_regime_ridge",
+        "subspace_jl_fill",
         "subspace_birth_debias",
         "consistent_fork_branch",
         "disc_gate_style",
@@ -117,8 +119,10 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
         krr_capacity: int = 0,
         adaptive_bandwidth: bool = False,
         loo_calibrate: bool = False,
+        loo_ridge_floor: bool = False,
         ood_support_gate: bool = False,
         local_regime_ridge: float = 0.5,
+        subspace_jl_fill: bool = False,
         subspace_birth_debias: bool = False,
         consistent_fork_branch: bool = False,
         disc_gate_style: bool = False,
@@ -151,8 +155,12 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
             raise ValueError("adaptive_bandwidth must be a boolean")
         if not isinstance(loo_calibrate, bool):
             raise ValueError("loo_calibrate must be a boolean")
+        if not isinstance(loo_ridge_floor, bool):
+            raise ValueError("loo_ridge_floor must be a boolean")
         if not isinstance(ood_support_gate, bool):
             raise ValueError("ood_support_gate must be a boolean")
+        if not isinstance(subspace_jl_fill, bool):
+            raise ValueError("subspace_jl_fill must be a boolean")
         if type(subspace_dims) is not int or not 0 <= subspace_dims <= 64:
             raise ValueError("subspace_dims must be an integer in [0, 64]")
         if type(krr_capacity) is not int or not 0 <= krr_capacity <= 2048:
@@ -169,6 +177,8 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
             )
         if ood_support_gate and not loo_calibrate:
             raise ValueError("ood_support_gate requires loo_calibrate=True")
+        if loo_ridge_floor and not loo_calibrate:
+            raise ValueError("loo_ridge_floor requires loo_calibrate=True")
         if (loo_calibrate or adaptive_bandwidth or residual_kernel == "local_linear_regime") and (
             krr_capacity <= 0 or spike_slab_scale <= 0.0
         ):
@@ -309,8 +319,10 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
         self.krr_capacity = krr_capacity
         self.adaptive_bandwidth = adaptive_bandwidth
         self.loo_calibrate = loo_calibrate
+        self.loo_ridge_floor = loo_ridge_floor
         self.ood_support_gate = ood_support_gate
         self.local_regime_ridge = float(local_regime_ridge)
+        self.subspace_jl_fill = subspace_jl_fill
         self.subspace_birth_debias = subspace_birth_debias
         self.consistent_fork_branch = consistent_fork_branch
         self.disc_gate_style = disc_gate_style
@@ -699,7 +711,9 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
         v = frame.detach().reshape(1, 64).to(self.encoder) - self.image_center
         k = int(self.subspace_count.item())
         rows = self.encoder.clone()
-        rows[: self.subspace_dims].zero_()
+        zero_end = min(self.subspace_dims, max(0, rows.shape[0] - 2)) if self.subspace_jl_fill else self.subspace_dims
+        if zero_end > 0:
+            rows[:zero_end].zero_()
         if k > 0:
             rows[:k].copy_(self.subspace_basis[:k] * self.subspace_gains[:k].unsqueeze(1))
         if self._pending_basis_row is not None and k < self.subspace_dims:
@@ -901,7 +915,12 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
         s2 = s_svd.square()
         best_lin_lam = self.assoc_ridge
         lin_loo = float("inf")
-        for lam in (0.005, 0.02, 0.08, 0.3, 1.0, 3.0, 10.0, 30.0):
+        lin_grid = (
+            tuple(sorted({self.assoc_ridge, *(lam for lam in (0.08, 0.25, 0.8, 2.5, 8.0, 25.0) if lam >= self.assoc_ridge)}))
+            if self.loo_ridge_floor
+            else (0.005, 0.02, 0.08, 0.3, 1.0, 3.0, 10.0, 30.0)
+        )
+        for lam in lin_grid:
             h_f = s2 / (s2 + lam)
             h_diag = (u2 @ h_f).clamp_max(1.0 - 1e-6)
             v_hat = u_svd @ (h_f.unsqueeze(-1) * ut_v)
@@ -909,7 +928,10 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
             if loo_mse < lin_loo:
                 lin_loo = loo_mse
                 best_lin_lam = lam
-        w_loo = ((vt_svd.t() * (s_svd / (s2 + best_lin_lam)).unsqueeze(0)) @ ut_v).t()
+        if self.loo_ridge_floor and best_lin_lam <= self.assoc_ridge + 1e-12 and self.assoc_weights.numel() > 0:
+            w_loo = self.assoc_weights.to(dtype=torch.float64)
+        else:
+            w_loo = ((vt_svd.t() * (s_svd / (s2 + best_lin_lam)).unsqueeze(0)) @ ut_v).t()
         res_u = vals_u - (k_aug @ w_loo.t())
         y_var = float((vals_u - vals_u.mean(dim=0, keepdim=True)).square().mean().item())
 
@@ -927,7 +949,12 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
         best_res_lam = self.residual_ridge
         res_loo = float("inf")
         alpha_loo = None
-        for lam in (0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0, 100.0):
+        res_grid = (
+            tuple(sorted({self.residual_ridge, *(lam for lam in (0.025, 0.08, 0.25, 1.0, 4.0, 20.0, 100.0) if lam >= self.residual_ridge)}))
+            if self.loo_ridge_floor
+            else (0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0, 100.0)
+        )
+        for lam in res_grid:
             inv_e = 1.0 / (evals + lam)
             alpha_cand = evecs @ (inv_e.unsqueeze(-1) * ut_r)
             diag_inv = (e2 @ inv_e).clamp_min(1e-9)
@@ -1466,8 +1493,9 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
                 self.row_cov_inv[born_k].copy_(
                     (1.0 / self.assoc_ridge) * torch.eye(len(aug), device=aug.device, dtype=torch.float64)
                 )
+            zero_end = min(self.subspace_dims, max(0, d_z - 2)) if self.subspace_jl_fill else self.subspace_dims
             for row_i in range(d_z):
-                if row_i < self.subspace_dims and row_i >= now_k:
+                if row_i < zero_end and row_i >= now_k:
                     self.assoc_weights[row_i].zero_()
                     continue
                 cov_i = self.row_cov_inv[row_i]
