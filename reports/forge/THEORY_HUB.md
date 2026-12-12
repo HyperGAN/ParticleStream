@@ -85,7 +85,7 @@ Each cell grades one representative global recipe per technique family strictly 
 | `predict_coupled_grasp_and_impulsive_contact_motion` | `seq_robotics_fetch_pick_and_place`, `seq_robotics_fetch_slide` | PASS | PARTIAL (1/2) | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
 | `predict_nonprehensile_intermittent_contact_pushing` | `seq_robotics_fetch_push` | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
 | `predict_high_dof_articulated_kinematics` | `seq_robotics_hand_reach` | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `sustain_multi_step_closed_loop_physical_rollout` | `seq_rollout_planar_body_closed_loop` | NOT_RUN | NOT_RUN | NOT_RUN | NOT_RUN | NOT_RUN | NOT_RUN | NOT_RUN | NOT_RUN | NOT_RUN |
+| `sustain_multi_step_closed_loop_physical_rollout` | `seq_rollout_planar_body_closed_loop` | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
 
 **Representative recipes:** GAIL-BCAP=`online-gail-bcap-kinematic-equivariant`, SubspacePrior-BCAP=`online-subspace-prior`, ResidualPrior-BCAP=`online-residual-prior-linear-key`, FeaturePrior-BCAP=`online-feature-prior-bce`, BCAP=`online-bcap-balanced-bce`, BISPF=`online-bispf-frozen`, FastWeight-BCAP=`online-fast-weight-bcap`, Global-Stream-BCAP=`online-fast-weight-bcap-ns`, KA2=`online-ka2`
 

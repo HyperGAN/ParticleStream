@@ -13,11 +13,31 @@
     "replay_policy": "none",
     "seed": 0
   },
-  "readout": null,
-  "receipt_refs": [],
+  "readout": {
+    "comparison": "vs Frontier 5 control (online-gail-bcap-kinematic-equivariant): HandReach 7.05 mm / rMSE=0.7352 / dir=71.5% vs 7.52 mm / rMSE=0.8376 / dir=65.4% (new best of 50 recipes); FetchPush 10.41 mm / rMSE=0.7220 / dir=72.1% vs 11.00 mm / rMSE=0.8056 / dir=67.4%; CircleOrbit 0.0070 (5/5) vs 0.0108 (5/5); Velocity Extrapolation 0.0053 (5/5) vs 0.0053 (5/5); FetchPickAndPlace 1.40 mm (4/5 FAIL) vs 1.45 mm (5/5 PASS); FetchSlide 5.14 mm (0/5 FAIL) vs 4.47 mm (5/5 PASS).",
+    "conclusion": "Falsified on pass gate while strongly corroborating Theory 8: reallocating fixed 16-dim causal context SNR toward instantaneous actions (prev_val_weight=0.5) paired with LOO-calibrated Matern-1/2 GP and subspace_dims=8 achieved a new all-time best HandReach score across all 50 recipes (7.05 mm, rMSE=0.7352 <= 0.80 across 5/5 terminal checks, dir=71.5% peaking at 73.4%), landing within 0.17 mm of the N=4000 CausalStateMemory 16D Bayes floor (~6.88 mm), and set the best CircleOrbit error (0.0070). However, it remained above the <=5.0 mm HandReach gate (proving fixed context_dim=16 projection rank aliasing cannot be closed by channel weighting alone) and regressed FetchSlide (5.14 mm, 0/5) and FetchPickAndPlace step-420 direction accuracy (73.7% < 75%, 4/5 FAIL).",
+    "next_action": "Crossing <=5.0 mm on 83-DoF HandReach requires breaking the fixed unsupervised context_dim=16 projection bottleneck via target-aligned causal memory projections (Jacobian row-space alignment reaches 3.09 mm inside 15D) or wider causal state bandwidth (d_c >= 48 reaches 4.39 mm), rather than static prev_val_weight re-weighting.",
+    "receipt_refs": [
+      "reports/forge/receipts/cuda/online-gail-bcap-action-salient-loo/seq_robotics_hand_reach.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-action-salient-loo/seq_robotics_fetch_push.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-action-salient-loo/seq_robotics_fetch_slide.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-action-salient-loo/seq_robotics_fetch_pick_and_place.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-action-salient-loo/seq_img_circle_orbit.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-action-salient-loo/seq_minimal_velocity_extrapolation.json"
+    ],
+    "recorded_at": "2026-12-12T21:57:39Z"
+  },
+  "receipt_refs": [
+    "reports/forge/receipts/cuda/online-gail-bcap-action-salient-loo/seq_robotics_hand_reach.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-action-salient-loo/seq_robotics_fetch_push.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-action-salient-loo/seq_robotics_fetch_slide.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-action-salient-loo/seq_robotics_fetch_pick_and_place.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-action-salient-loo/seq_img_circle_orbit.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-action-salient-loo/seq_minimal_velocity_extrapolation.json"
+  ],
   "schema": "particlestream_study_v1",
   "schema_version": 1,
-  "status": "planned",
+  "status": "falsified",
   "target_capabilities": [
     "predict_high_dof_articulated_kinematics",
     "predict_nonprehensile_intermittent_contact_pushing"

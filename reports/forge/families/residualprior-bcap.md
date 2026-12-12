@@ -184,7 +184,7 @@ Declared changes:
 }
 ```
 
-Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 3/11 stretch passes (10 measured); qualified tier 1.
+Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 3/11 stretch passes (11 measured); qualified tier 1.
 
 Receipt identity: candidate_fingerprint `1dea3f5242caf231176371c83503b3439d69e06cbae9aedb8cbe237de17478f6`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
 
@@ -237,7 +237,7 @@ Receipt identity: candidate_fingerprint `1dea3f5242caf231176371c83503b3439d69e06
 | Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
 | --- | --- | --- | --- | --- | --- |
 | [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **FAIL** | 0/5 | `interpolation_centroid_rmse=0.034183`; `interpolation_speed_error=0.047889`; `interpolation_raw_rmse=0.048552`; `interpolation_point_validity=0.083333`; `interpolation_direction_accuracy=0.91667`; `extrapolation_centroid_rmse=0.17539`; `extrapolation_speed_error=0.16964`; `extrapolation_raw_rmse=0.098298`; `extrapolation_point_validity=0.16667`; `extrapolation_direction_accuracy=0.75`; failed terminal bounds: extrapolation_centroid_rmse <= 0.01; extrapolation_direction_accuracy == 1.0; extrapolation_point_validity == 1.0; extrapolation_raw_rmse <= 0.12; extrapolation_speed_error <= 0.01; interpolation_centroid_rmse <= 0.01; interpolation_direction_accuracy == 1.0; interpolation_point_validity == 1.0; interpolation_speed_error <= 0.01 | [receipt](../receipts/cuda/online-residual-prior-linear-key/seq_minimal_velocity_extrapolation.json) · [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/63c771e7acc808815b4f48823e1036bc71e37a37/media/forge/leaderboard/residualprior-bcap/online-residual-prior-linear-key/seq_minimal_velocity_extrapolation.gif) | 2026-12-12T19:14:06.436+00:00 |
-| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **FAIL** | 0/5 | `rollout_position_rmse_m=0.044577`; `horizon_relative_mse=0.38102`; `contact_consistency=0.47857`; `finite_fraction=1`; failed terminal bounds: contact_consistency >= 0.85; horizon_relative_mse <= 0.15; rollout_position_rmse_m <= 0.015 | [receipt](../receipts/cuda/online-residual-prior-linear-key/seq_rollout_planar_body_closed_loop.json) · [goal.gif](../gifs/online-residual-prior-linear-key_seq_rollout_planar_body_closed_loop.gif) | 2026-12-12T21:51:34.969+00:00 |
 
 Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-residual-prior-linear-key --device cuda`.
 

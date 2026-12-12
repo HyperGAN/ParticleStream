@@ -162,7 +162,7 @@ Declared changes:
 }
 ```
 
-Current `cuda`, seed 0: **FAIL**, 3/10 required passes (10 measured), 0/11 stretch passes (10 measured); qualified tier 0.
+Current `cuda`, seed 0: **FAIL**, 3/10 required passes (10 measured), 0/11 stretch passes (11 measured); qualified tier 0.
 
 Receipt identity: candidate_fingerprint `c2ff05d739fde37b2c35b23d6a4df5d7c9a6110f4c05f9e258aae410fb94a507`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
 
@@ -215,7 +215,7 @@ Receipt identity: candidate_fingerprint `c2ff05d739fde37b2c35b23d6a4df5d7c9a6110
 | Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
 | --- | --- | --- | --- | --- | --- |
 | [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **FAIL** | 0/5 | `interpolation_centroid_rmse=0.49125`; `interpolation_speed_error=0.37754`; `interpolation_raw_rmse=0.075181`; `interpolation_point_validity=0.020833`; `interpolation_direction_accuracy=0.70833`; `extrapolation_centroid_rmse=0.66765`; `extrapolation_speed_error=0.5637`; `extrapolation_raw_rmse=0.12175`; `extrapolation_point_validity=0.020833`; `extrapolation_direction_accuracy=0.625`; failed terminal bounds: extrapolation_centroid_rmse <= 0.01; extrapolation_direction_accuracy == 1.0; extrapolation_point_validity == 1.0; extrapolation_raw_rmse <= 0.12; extrapolation_speed_error <= 0.01; interpolation_centroid_rmse <= 0.01; interpolation_direction_accuracy == 1.0; interpolation_point_validity == 1.0; interpolation_raw_rmse <= 0.12; interpolation_speed_error <= 0.01 | [receipt](../receipts/cuda/online-bcap-balanced-bce/seq_minimal_velocity_extrapolation.json) · [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/63c771e7acc808815b4f48823e1036bc71e37a37/media/forge/leaderboard/bcap/online-bcap-balanced-bce/seq_minimal_velocity_extrapolation.gif) | 2026-12-12T19:44:29.232+00:00 |
-| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **FAIL** | 0/5 | `rollout_position_rmse_m=0.049812`; `horizon_relative_mse=0.47578`; `contact_consistency=0.54107`; `finite_fraction=1`; failed terminal bounds: contact_consistency >= 0.85; horizon_relative_mse <= 0.15; rollout_position_rmse_m <= 0.015 | [receipt](../receipts/cuda/online-bcap-balanced-bce/seq_rollout_planar_body_closed_loop.json) · [goal.gif](../gifs/online-bcap-balanced-bce_seq_rollout_planar_body_closed_loop.gif) | 2026-12-12T21:43:10.449+00:00 |
 
 Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-bcap-balanced-bce --device cuda`.
 

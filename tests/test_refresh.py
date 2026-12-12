@@ -68,9 +68,9 @@ def test_default_refresh_measures_all_executable_recipes_and_all_tasks(mocked_wo
     workspace, calls, _, _ = mocked_workspace
     result = refresh.refresh_all(workspace, PRIMARY_VIEW.id, device="cpu")
     audit = load_audit(workspace)
-    expected_runs = 44 * len(ALL_TASKS)
+    expected_runs = 50 * len(ALL_TASKS)
     assert result["completed_runs"] == audit["planned_runs"] == expected_runs
-    assert len(audit["candidates"]) == 44
+    assert len(audit["candidates"]) == 50
     assert len(audit["historical_read_only"]) == 14
     assert all(cid.startswith("online-") for cid in audit["candidates"])
     assert len(set(calls)) == len(calls) == expected_runs

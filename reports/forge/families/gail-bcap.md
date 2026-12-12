@@ -257,7 +257,7 @@ Declared changes:
 }
 ```
 
-Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 8/11 stretch passes (10 measured); qualified tier 1.
+Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 8/11 stretch passes (11 measured); qualified tier 1.
 
 Receipt identity: candidate_fingerprint `250be395355f9ac93b461304d505dfbc9f598bbb58ae7a6014a8af15aa132a67`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
 
@@ -310,9 +310,191 @@ Receipt identity: candidate_fingerprint `250be395355f9ac93b461304d505dfbc9f598bb
 | Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
 | --- | --- | --- | --- | --- | --- |
 | [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **PASS** | 5/5 | `interpolation_centroid_rmse=0.0039757`; `interpolation_speed_error=0.0080746`; `interpolation_raw_rmse=0.0034644`; `interpolation_point_validity=1`; `interpolation_direction_accuracy=1`; `extrapolation_centroid_rmse=0.005258`; `extrapolation_speed_error=0.0047053`; `extrapolation_raw_rmse=0.0042621`; `extrapolation_point_validity=1`; `extrapolation_direction_accuracy=1` | [receipt](../receipts/cuda/online-gail-bcap-kinematic-equivariant/seq_minimal_velocity_extrapolation.json) · [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/63c771e7acc808815b4f48823e1036bc71e37a37/media/forge/leaderboard/gail-bcap/online-gail-bcap-kinematic-equivariant/seq_minimal_velocity_extrapolation.gif) | 2026-12-12T19:08:22.422+00:00 |
-| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **FAIL** | 0/5 | `rollout_position_rmse_m=0.029531`; `horizon_relative_mse=0.16723`; `contact_consistency=0.39643`; `finite_fraction=1`; failed terminal bounds: contact_consistency >= 0.85; horizon_relative_mse <= 0.15; rollout_position_rmse_m <= 0.015 | [receipt](../receipts/cuda/online-gail-bcap-kinematic-equivariant/seq_rollout_planar_body_closed_loop.json) · [goal.gif](../gifs/online-gail-bcap-kinematic-equivariant_seq_rollout_planar_body_closed_loop.gif) | 2026-12-12T21:30:09.327+00:00 |
 
 Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-kinematic-equivariant --device cuda`.
+
+<a id="online-gail-bcap-loo-support-gp"></a>
+## `online-gail-bcap-loo-support-gp`
+
+[Exact declaration](../../../configs/forge/ideas/online-gail-bcap-loo-support-gp.json)
+
+Parent: [`online-gail-bcap-kinematic-equivariant`](gail-bcap.md#online-gail-bcap-kinematic-equivariant).
+
+Declared changes:
+
+- Tail-protected full task-capacity innovation subspace (subspace_dims=8, subspace_jl_fill=true preserving Frontier 5's 2-row deterministic JL tail on rank<=6 streams while expanding to full z_dim=8 on high-DoF streams) paired with conditioning-floored Rifkin-Lippert distinct-context LOO-CV calibration (loo_calibrate=true, loo_ridge_floor=true preserving per-row birth-debiased RLS at the 0.08/0.025 floor while raising ridge on high-noise projections) and Empirical-Bayes p95 support-radius OOD linear damping (ood_support_gate=true)
+
+### Configuration delta from parent
+
+| Field | Parent | This recipe |
+| --- | --- | --- |
+| `memory_policy.transport.adaptive_bandwidth` | _unset_ | `false` |
+| `memory_policy.transport.loo_calibrate` | _unset_ | `true` |
+| `memory_policy.transport.loo_ridge_floor` | _unset_ | `true` |
+| `memory_policy.transport.ood_support_gate` | _unset_ | `true` |
+| `memory_policy.transport.subspace_dims` | `6` | `8` |
+| `memory_policy.transport.subspace_jl_fill` | _unset_ | `true` |
+
+### Effective declaration
+
+```json
+{
+  "memory_policy": {
+    "age_horizon": 8.0,
+    "association_weight": 0.0,
+    "barycentric_kinematics": true,
+    "change_threshold": 0.04,
+    "context_scale": 3.0,
+    "contrast_threshold": 0.002,
+    "decay": 0.9,
+    "dim": 16,
+    "key_gain": 0.5,
+    "kind": "fast_weight",
+    "kinematic_alpha": 0.2,
+    "kinematic_beta": 0.04,
+    "normalize_key": false,
+    "prev_val_weight": 1.0,
+    "reader": "causal_state",
+    "rehearsal_batch": 0,
+    "replay_policy": "none",
+    "reservoir_size": 64,
+    "transport": {
+      "adaptive_bandwidth": false,
+      "advantage_scale": 0.0,
+      "assoc_blend_scale": 0.25,
+      "assoc_forgetting": 1.0,
+      "assoc_max_blend": 1.0,
+      "assoc_ridge": 0.08,
+      "boundary_quartic_gain": 0.85,
+      "cancel_linear_gan": true,
+      "consistent_fork_branch": true,
+      "context_bypass_weight": 5.0,
+      "context_capacity": 64,
+      "context_clip": 8.0,
+      "context_tolerance": 0.25,
+      "covariance_ema": 0.05,
+      "covariance_eps": 0.0001,
+      "dirichlet_bypass_weight": 55.0,
+      "dirichlet_c_boost": 0.02,
+      "disc_gate_style": true,
+      "feature_scale": 2.1,
+      "feature_tolerance": 0.15,
+      "image_center": 0.5,
+      "kernel_bandwidth": 0.35,
+      "krr_capacity": 512,
+      "loo_calibrate": true,
+      "loo_ridge_floor": true,
+      "ood_support_gate": true,
+      "policy_entropy_bonus": 0.01,
+      "reconstruction_loss": "binary_cross_entropy",
+      "reconstruction_weight": 100.0,
+      "residual_bandwidth": 0.72,
+      "residual_kernel": "matern32_krr",
+      "residual_ridge": 0.025,
+      "return_discount": 0.99,
+      "router": "gail_conditional",
+      "schedule_free_beta": 0.88,
+      "schedule_free_c_min": 0.005,
+      "schedule_free_poly_k": 2.4,
+      "sobolev_sigma": 1e-07,
+      "sobolev_weight": 36.0,
+      "spike_slab_scale": 1.0,
+      "style_bonus_weight": 0.002,
+      "subspace_abs_tol": 0.008,
+      "subspace_birth_debias": true,
+      "subspace_dims": 8,
+      "subspace_jl_fill": true,
+      "subspace_nu0": 0.1,
+      "subspace_rel_tol": 0.055,
+      "temperature": 0.0,
+      "usage_decay": 1.0,
+      "usage_penalty": 0.0,
+      "variance_ratio_scale": 0.15,
+      "visit_shrinkage": 0.25,
+      "wavepacket_bypass_weight": 80.0,
+      "wavepacket_c_boost": 0.205,
+      "wavepacket_equiv_weight": 3.0,
+      "wavepacket_moment_weight": 0.07,
+      "wavepacket_mse_weight": 2.5,
+      "wavepacket_shifts": 6,
+      "wavepacket_snr_scale": 2.5
+    },
+    "write_lr": 0.35
+  },
+  "recipe_overrides": {
+    "betas": [
+      0.0,
+      0.95
+    ],
+    "d_lr_mult": 0.02,
+    "loss": "hinge",
+    "lr": 0.016,
+    "lr_decay_rate": 0.58,
+    "lr_decay_steps": 100,
+    "lr_schedule": "exponential",
+    "prior_update": "frozen"
+  },
+  "recipe_preset": "bcap_adam"
+}
+```
+
+Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 7/11 stretch passes (11 measured); qualified tier 1.
+
+Receipt identity: candidate_fingerprint `c422c9652fc6796c7f100920d43049ba708768a6802131e630c7dd0b2f639154`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
+
+<a id="online-gail-bcap-loo-support-gp-required"></a>
+### Required evidence
+
+<a id="online-gail-bcap-loo-support-gp-tier-1-required"></a>
+#### Tier 1 required
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_img_round_robin_bars4`](../technique-inventory.md#seq_img_round_robin_bars4) | **PASS** | 5/5 | `hq=1`; `modes=4`; `finite_template_tv=0` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_img_round_robin_bars4.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_img_round_robin_bars4.gif) | 2026-12-12T21:45:49.767+00:00 |
+| [`seq_img_dwell_bars4`](../technique-inventory.md#seq_img_dwell_bars4) | **PASS** | 5/5 | `hq=1`; `modes=4`; `finite_template_tv=0.03125` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_img_dwell_bars4.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_img_dwell_bars4.gif) | 2026-12-12T21:30:29.888+00:00 |
+| [`seq_img_translating_bar_next`](../technique-inventory.md#seq_img_translating_bar_next) | **PASS** | 5/5 | `next_frame_rmse=0.004324`; `direction_acc=1` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_img_translating_bar_next.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_img_translating_bar_next.gif) | 2026-12-12T21:32:53.543+00:00 |
+| [`seq_img_fork_rollout`](../technique-inventory.md#seq_img_fork_rollout) | **PASS** | 5/5 | `hq=1`; `within_state_modes=2`; `branch_tv=0` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_img_fork_rollout.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_img_fork_rollout.gif) | 2026-12-12T21:45:30.072+00:00 |
+| [`seq_img_variable_dwell_bars4`](../technique-inventory.md#seq_img_variable_dwell_bars4) | **PASS** | 5/5 | `hq=1`; `modes=4`; `finite_template_tv=0` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_img_variable_dwell_bars4.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_img_variable_dwell_bars4.gif) | 2026-12-12T21:48:51.565+00:00 |
+| [`seq_img_rare_mode_bars4`](../technique-inventory.md#seq_img_rare_mode_bars4) | **PASS** | 5/5 | `hq=1`; `finite_template_tv=0`; `support_modes=4`; `rare_mass=0.0625`; `rare_mass=0.0625` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_img_rare_mode_bars4.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_img_rare_mode_bars4.gif) | 2026-12-12T21:45:26.327+00:00 |
+| [`seq_img_delayed_cue`](../technique-inventory.md#seq_img_delayed_cue) | **PASS** | 5/5 | `outcome_accuracy=1`; `prediction_rmse=0.009172` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_img_delayed_cue.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_img_delayed_cue.gif) | 2026-12-12T21:45:07.223+00:00 |
+| [`seq_img_persistent_fork`](../technique-inventory.md#seq_img_persistent_fork) | **PASS** | 5/5 | `hq=1`; `within_state_modes=2`; `branch_tv=0.09375`; `trajectory_consistency=1` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_img_persistent_fork.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_img_persistent_fork.gif) | 2026-12-12T21:32:05.252+00:00 |
+| [`seq_img_circle_orbit`](../technique-inventory.md#seq_img_circle_orbit) | **PASS** | 5/5 | `orbit_rmse=0.00712`; `xy_rmse=0.001557`; `step_accuracy=1`; `orbit_completion=1`; `waypoint_modes=8` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_img_circle_orbit.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_img_circle_orbit.gif) | 2026-12-12T21:44:42.525+00:00 |
+| [`seq_img_square_circle_cycle`](../technique-inventory.md#seq_img_square_circle_cycle) | **PASS** | 5/5 | `cycle_rmse=0.007333`; `s2c_rmse=0.006592`; `c2s_rmse=0.008074`; `xy_rmse=0.002083`; `step_accuracy=1`; `cycle_completion=1`; `waypoint_modes=8` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_img_square_circle_cycle.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_img_square_circle_cycle.gif) | 2026-12-12T21:48:32.037+00:00 |
+
+<a id="online-gail-bcap-loo-support-gp-stretch"></a>
+### Stretch evidence
+
+<a id="online-gail-bcap-loo-support-gp-tier-1-stretch"></a>
+#### Tier 1 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_dense4`](../technique-inventory.md#seq_minimal_dense4) | **PASS** | 5/5 | `valid_fraction=1`; `modes=4`; `mass_tv=0` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_minimal_dense4.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_minimal_dense4.gif) | 2026-12-12T21:46:17.582+00:00 |
+| [`seq_minimal_tokens4`](../technique-inventory.md#seq_minimal_tokens4) | **PASS** | 5/5 | `valid_fraction=1`; `modes=4`; `mass_tv=0` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_minimal_tokens4.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_minimal_tokens4.gif) | 2026-12-12T21:48:59.961+00:00 |
+
+<a id="online-gail-bcap-loo-support-gp-tier-2-stretch"></a>
+#### Tier 2 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_kernel2x2`](../technique-inventory.md#seq_minimal_kernel2x2) | **PASS** | 5/5 | `seen_response_rmse=0.018967`; `seen_max_abs_error=0.04021`; `heldout_response_rmse=0.012809`; `heldout_max_abs_error=0.030679` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_minimal_kernel2x2.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_minimal_kernel2x2.gif) | 2026-12-12T21:33:12.204+00:00 |
+| [`seq_minimal_addition2bit`](../technique-inventory.md#seq_minimal_addition2bit) | **PASS** | 5/5 | `seen_exact_accuracy=1`; `seen_min_bit_confidence=0.99973`; `heldout_exact_accuracy=1`; `heldout_min_bit_confidence=0.99973` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_minimal_addition2bit.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_minimal_addition2bit.gif) | 2026-12-12T21:46:08.324+00:00 |
+| [`seq_robotics_fetch_reach`](../technique-inventory.md#seq_robotics_fetch_reach) | **PASS** | 5/5 | `position_delta_rmse_m=0.0019634`; `relative_mse=0.013717`; `moving_direction_accuracy=0.9375`; `finite_fraction=1` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_robotics_fetch_reach.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_robotics_fetch_reach.gif) | 2026-12-12T21:36:20.356+00:00 |
+| [`seq_robotics_fetch_push`](../technique-inventory.md#seq_robotics_fetch_push) | **FAIL** | 0/5 | `position_delta_rmse_m=0.010757`; `relative_mse=0.771`; `moving_direction_accuracy=0.72093`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75; position_delta_rmse_m <= 0.005; relative_mse <= 0.8 | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_robotics_fetch_push.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_robotics_fetch_push.gif) | 2026-12-12T21:47:18.763+00:00 |
+| [`seq_robotics_fetch_slide`](../technique-inventory.md#seq_robotics_fetch_slide) | **FAIL** | 2/5 | `position_delta_rmse_m=0.0047469`; `relative_mse=0.13715`; `moving_direction_accuracy=0.96078`; `finite_fraction=1`; failed terminal bounds: position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_robotics_fetch_slide.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_robotics_fetch_slide.gif) | 2026-12-12T21:49:55.809+00:00 |
+| [`seq_robotics_fetch_pick_and_place`](../technique-inventory.md#seq_robotics_fetch_pick_and_place) | **PASS** | 5/5 | `position_delta_rmse_m=0.0014522`; `relative_mse=0.013436`; `moving_direction_accuracy=0.91228`; `finite_fraction=1` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_robotics_fetch_pick_and_place.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_robotics_fetch_pick_and_place.gif) | 2026-12-12T21:35:18.237+00:00 |
+| [`seq_robotics_hand_reach`](../technique-inventory.md#seq_robotics_hand_reach) | **FAIL** | 0/5 | `position_delta_rmse_m=0.0072979`; `relative_mse=0.78778`; `moving_direction_accuracy=0.65421`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75; position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_robotics_hand_reach.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_robotics_hand_reach.gif) | 2026-12-12T21:37:21.642+00:00 |
+
+<a id="online-gail-bcap-loo-support-gp-tier-3-stretch"></a>
+#### Tier 3 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **PASS** | 5/5 | `interpolation_centroid_rmse=0.0039757`; `interpolation_speed_error=0.0080745`; `interpolation_raw_rmse=0.0034644`; `interpolation_point_validity=1`; `interpolation_direction_accuracy=1`; `extrapolation_centroid_rmse=0.005258`; `extrapolation_speed_error=0.0047054`; `extrapolation_raw_rmse=0.0042621`; `extrapolation_point_validity=1`; `extrapolation_direction_accuracy=1` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_minimal_velocity_extrapolation.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_minimal_velocity_extrapolation.gif) | 2026-12-12T21:34:12.417+00:00 |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **FAIL** | 0/5 | `rollout_position_rmse_m=0.027005`; `horizon_relative_mse=0.13984`; `contact_consistency=0.63393`; `finite_fraction=1`; failed terminal bounds: contact_consistency >= 0.85; horizon_relative_mse <= 0.15; rollout_position_rmse_m <= 0.015 | [receipt](../receipts/cuda/online-gail-bcap-loo-support-gp/seq_rollout_planar_body_closed_loop.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-gp_seq_rollout_planar_body_closed_loop.gif) | 2026-12-12T21:49:57.397+00:00 |
+
+Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-loo-support-gp --device cuda`.
 
 <a id="online-gail-bcap-dirichlet-sobolev"></a>
 ## `online-gail-bcap-dirichlet-sobolev`
@@ -1699,6 +1881,910 @@ Receipt identity: candidate_fingerprint `afe55ca27079ef913fe69606c46a3c962c6a9bd
 | [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
 
 Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-momentum --device cuda`.
+
+<a id="online-gail-bcap-loo-contact-gp"></a>
+## `online-gail-bcap-loo-contact-gp`
+
+[Exact declaration](../../../configs/forge/ideas/online-gail-bcap-loo-contact-gp.json)
+
+Parent: [`online-gail-bcap-kinematic-equivariant`](gail-bcap.md#online-gail-bcap-kinematic-equivariant).
+
+Declared changes:
+
+- Full task-capacity precision-whitened innovation subspace (subspace_dims=8) paired with distinct-context Rifkin-Lippert LOO-CV calibrated linear and Sobolev-H1 Matern-1/2 kernel ridge regression (residual_kernel=matern12_krr, adaptive_bandwidth=true, residual_bandwidth=0.75, loo_calibrate=true) and Empirical-Bayes support-radius OOD linear damping (ood_support_gate=true)
+
+### Configuration delta from parent
+
+| Field | Parent | This recipe |
+| --- | --- | --- |
+| `memory_policy.transport.adaptive_bandwidth` | _unset_ | `true` |
+| `memory_policy.transport.loo_calibrate` | _unset_ | `true` |
+| `memory_policy.transport.ood_support_gate` | _unset_ | `true` |
+| `memory_policy.transport.residual_bandwidth` | `0.72` | `0.75` |
+| `memory_policy.transport.residual_kernel` | `"matern32_krr"` | `"matern12_krr"` |
+| `memory_policy.transport.subspace_dims` | `6` | `8` |
+
+### Effective declaration
+
+```json
+{
+  "memory_policy": {
+    "age_horizon": 8.0,
+    "association_weight": 0.0,
+    "barycentric_kinematics": true,
+    "change_threshold": 0.04,
+    "context_scale": 3.0,
+    "contrast_threshold": 0.002,
+    "decay": 0.9,
+    "dim": 16,
+    "key_gain": 0.5,
+    "kind": "fast_weight",
+    "kinematic_alpha": 0.2,
+    "kinematic_beta": 0.04,
+    "normalize_key": false,
+    "prev_val_weight": 1.0,
+    "reader": "causal_state",
+    "rehearsal_batch": 0,
+    "replay_policy": "none",
+    "reservoir_size": 64,
+    "transport": {
+      "adaptive_bandwidth": true,
+      "advantage_scale": 0.0,
+      "assoc_blend_scale": 0.25,
+      "assoc_forgetting": 1.0,
+      "assoc_max_blend": 1.0,
+      "assoc_ridge": 0.08,
+      "boundary_quartic_gain": 0.85,
+      "cancel_linear_gan": true,
+      "consistent_fork_branch": true,
+      "context_bypass_weight": 5.0,
+      "context_capacity": 64,
+      "context_clip": 8.0,
+      "context_tolerance": 0.25,
+      "covariance_ema": 0.05,
+      "covariance_eps": 0.0001,
+      "dirichlet_bypass_weight": 55.0,
+      "dirichlet_c_boost": 0.02,
+      "disc_gate_style": true,
+      "feature_scale": 2.1,
+      "feature_tolerance": 0.15,
+      "image_center": 0.5,
+      "kernel_bandwidth": 0.35,
+      "krr_capacity": 512,
+      "loo_calibrate": true,
+      "ood_support_gate": true,
+      "policy_entropy_bonus": 0.01,
+      "reconstruction_loss": "binary_cross_entropy",
+      "reconstruction_weight": 100.0,
+      "residual_bandwidth": 0.75,
+      "residual_kernel": "matern12_krr",
+      "residual_ridge": 0.025,
+      "return_discount": 0.99,
+      "router": "gail_conditional",
+      "schedule_free_beta": 0.88,
+      "schedule_free_c_min": 0.005,
+      "schedule_free_poly_k": 2.4,
+      "sobolev_sigma": 1e-07,
+      "sobolev_weight": 36.0,
+      "spike_slab_scale": 1.0,
+      "style_bonus_weight": 0.002,
+      "subspace_abs_tol": 0.008,
+      "subspace_birth_debias": true,
+      "subspace_dims": 8,
+      "subspace_nu0": 0.1,
+      "subspace_rel_tol": 0.055,
+      "temperature": 0.0,
+      "usage_decay": 1.0,
+      "usage_penalty": 0.0,
+      "variance_ratio_scale": 0.15,
+      "visit_shrinkage": 0.25,
+      "wavepacket_bypass_weight": 80.0,
+      "wavepacket_c_boost": 0.205,
+      "wavepacket_equiv_weight": 3.0,
+      "wavepacket_moment_weight": 0.07,
+      "wavepacket_mse_weight": 2.5,
+      "wavepacket_shifts": 6,
+      "wavepacket_snr_scale": 2.5
+    },
+    "write_lr": 0.35
+  },
+  "recipe_overrides": {
+    "betas": [
+      0.0,
+      0.95
+    ],
+    "d_lr_mult": 0.02,
+    "loss": "hinge",
+    "lr": 0.016,
+    "lr_decay_rate": 0.58,
+    "lr_decay_steps": 100,
+    "lr_schedule": "exponential",
+    "prior_update": "frozen"
+  },
+  "recipe_preset": "bcap_adam"
+}
+```
+
+Current `cuda`, seed 0: **INCOMPLETE**, 1/10 required passes (1 measured), 2/11 stretch passes (5 measured); qualified tier 0.
+
+Receipt identity: candidate_fingerprint `8e3d977dc12e2d4e0c2a23da8ae751f61f11aeccf62b3e6b72ff71f13320176a`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
+
+<a id="online-gail-bcap-loo-contact-gp-required"></a>
+### Required evidence
+
+<a id="online-gail-bcap-loo-contact-gp-tier-1-required"></a>
+#### Tier 1 required
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_img_round_robin_bars4`](../technique-inventory.md#seq_img_round_robin_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_dwell_bars4`](../technique-inventory.md#seq_img_dwell_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_translating_bar_next`](../technique-inventory.md#seq_img_translating_bar_next) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_fork_rollout`](../technique-inventory.md#seq_img_fork_rollout) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_variable_dwell_bars4`](../technique-inventory.md#seq_img_variable_dwell_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_rare_mode_bars4`](../technique-inventory.md#seq_img_rare_mode_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_delayed_cue`](../technique-inventory.md#seq_img_delayed_cue) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_persistent_fork`](../technique-inventory.md#seq_img_persistent_fork) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_circle_orbit`](../technique-inventory.md#seq_img_circle_orbit) | **PASS** | 5/5 | `orbit_rmse=0.007685`; `xy_rmse=0.001546`; `step_accuracy=1`; `orbit_completion=1`; `waypoint_modes=8` | [receipt](../receipts/cuda/online-gail-bcap-loo-contact-gp/seq_img_circle_orbit.json) · [goal.gif](../gifs/online-gail-bcap-loo-contact-gp_seq_img_circle_orbit.gif) | 2026-12-12T20:55:04.009+00:00 |
+| [`seq_img_square_circle_cycle`](../technique-inventory.md#seq_img_square_circle_cycle) | **NOT_RUN** | — | no receipt | — | — |
+
+<a id="online-gail-bcap-loo-contact-gp-stretch"></a>
+### Stretch evidence
+
+<a id="online-gail-bcap-loo-contact-gp-tier-1-stretch"></a>
+#### Tier 1 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_dense4`](../technique-inventory.md#seq_minimal_dense4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_minimal_tokens4`](../technique-inventory.md#seq_minimal_tokens4) | **NOT_RUN** | — | no receipt | — | — |
+
+<a id="online-gail-bcap-loo-contact-gp-tier-2-stretch"></a>
+#### Tier 2 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_kernel2x2`](../technique-inventory.md#seq_minimal_kernel2x2) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_minimal_addition2bit`](../technique-inventory.md#seq_minimal_addition2bit) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_robotics_fetch_reach`](../technique-inventory.md#seq_robotics_fetch_reach) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_robotics_fetch_push`](../technique-inventory.md#seq_robotics_fetch_push) | **FAIL** | 0/5 | `position_delta_rmse_m=0.01024`; `relative_mse=0.69864`; `moving_direction_accuracy=0.76744`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75; position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-loo-contact-gp/seq_robotics_fetch_push.json) · [goal.gif](../gifs/online-gail-bcap-loo-contact-gp_seq_robotics_fetch_push.gif) | 2026-12-12T21:03:32.912+00:00 |
+| [`seq_robotics_fetch_slide`](../technique-inventory.md#seq_robotics_fetch_slide) | **FAIL** | 0/5 | `position_delta_rmse_m=0.0054388`; `relative_mse=0.18004`; `moving_direction_accuracy=0.90196`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75; position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-loo-contact-gp/seq_robotics_fetch_slide.json) · [goal.gif](../gifs/online-gail-bcap-loo-contact-gp_seq_robotics_fetch_slide.gif) | 2026-12-12T20:57:47.169+00:00 |
+| [`seq_robotics_fetch_pick_and_place`](../technique-inventory.md#seq_robotics_fetch_pick_and_place) | **PASS** | 5/5 | `position_delta_rmse_m=0.0015666`; `relative_mse=0.015635`; `moving_direction_accuracy=0.81579`; `finite_fraction=1` | [receipt](../receipts/cuda/online-gail-bcap-loo-contact-gp/seq_robotics_fetch_pick_and_place.json) · [goal.gif](../gifs/online-gail-bcap-loo-contact-gp_seq_robotics_fetch_pick_and_place.gif) | 2026-12-12T20:56:53.207+00:00 |
+| [`seq_robotics_hand_reach`](../technique-inventory.md#seq_robotics_hand_reach) | **FAIL** | 0/5 | `position_delta_rmse_m=0.007187`; `relative_mse=0.76403`; `moving_direction_accuracy=0.62617`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75; position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-loo-contact-gp/seq_robotics_hand_reach.json) · [goal.gif](../gifs/online-gail-bcap-loo-contact-gp_seq_robotics_hand_reach.gif) | 2026-12-12T21:04:30.143+00:00 |
+
+<a id="online-gail-bcap-loo-contact-gp-tier-3-stretch"></a>
+#### Tier 3 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **PASS** | 5/5 | `interpolation_centroid_rmse=0.0039758`; `interpolation_speed_error=0.0080745`; `interpolation_raw_rmse=0.0034644`; `interpolation_point_validity=1`; `interpolation_direction_accuracy=1`; `extrapolation_centroid_rmse=0.005258`; `extrapolation_speed_error=0.0047053`; `extrapolation_raw_rmse=0.0042621`; `extrapolation_point_validity=1`; `extrapolation_direction_accuracy=1` | [receipt](../receipts/cuda/online-gail-bcap-loo-contact-gp/seq_minimal_velocity_extrapolation.json) · [goal.gif](../gifs/online-gail-bcap-loo-contact-gp_seq_minimal_velocity_extrapolation.gif) | 2026-12-12T20:55:57.984+00:00 |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
+
+Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-loo-contact-gp --device cuda`.
+
+<a id="online-gail-bcap-action-salient-loo"></a>
+## `online-gail-bcap-action-salient-loo`
+
+[Exact declaration](../../../configs/forge/ideas/online-gail-bcap-action-salient-loo.json)
+
+Parent: [`online-gail-bcap-loo-contact-gp`](gail-bcap.md#online-gail-bcap-loo-contact-gp).
+
+Declared changes:
+
+- Action-salient causal channel reallocation (prev_val_weight=0.5) reducing low-SNR high-DoF state projection interference in the 16-dimensional causal context while preserving prior-state conditioning
+
+### Configuration delta from parent
+
+| Field | Parent | This recipe |
+| --- | --- | --- |
+| `memory_policy.prev_val_weight` | `1.0` | `0.5` |
+
+### Effective declaration
+
+```json
+{
+  "memory_policy": {
+    "age_horizon": 8.0,
+    "association_weight": 0.0,
+    "barycentric_kinematics": true,
+    "change_threshold": 0.04,
+    "context_scale": 3.0,
+    "contrast_threshold": 0.002,
+    "decay": 0.9,
+    "dim": 16,
+    "key_gain": 0.5,
+    "kind": "fast_weight",
+    "kinematic_alpha": 0.2,
+    "kinematic_beta": 0.04,
+    "normalize_key": false,
+    "prev_val_weight": 0.5,
+    "reader": "causal_state",
+    "rehearsal_batch": 0,
+    "replay_policy": "none",
+    "reservoir_size": 64,
+    "transport": {
+      "adaptive_bandwidth": true,
+      "advantage_scale": 0.0,
+      "assoc_blend_scale": 0.25,
+      "assoc_forgetting": 1.0,
+      "assoc_max_blend": 1.0,
+      "assoc_ridge": 0.08,
+      "boundary_quartic_gain": 0.85,
+      "cancel_linear_gan": true,
+      "consistent_fork_branch": true,
+      "context_bypass_weight": 5.0,
+      "context_capacity": 64,
+      "context_clip": 8.0,
+      "context_tolerance": 0.25,
+      "covariance_ema": 0.05,
+      "covariance_eps": 0.0001,
+      "dirichlet_bypass_weight": 55.0,
+      "dirichlet_c_boost": 0.02,
+      "disc_gate_style": true,
+      "feature_scale": 2.1,
+      "feature_tolerance": 0.15,
+      "image_center": 0.5,
+      "kernel_bandwidth": 0.35,
+      "krr_capacity": 512,
+      "loo_calibrate": true,
+      "ood_support_gate": true,
+      "policy_entropy_bonus": 0.01,
+      "reconstruction_loss": "binary_cross_entropy",
+      "reconstruction_weight": 100.0,
+      "residual_bandwidth": 0.75,
+      "residual_kernel": "matern12_krr",
+      "residual_ridge": 0.025,
+      "return_discount": 0.99,
+      "router": "gail_conditional",
+      "schedule_free_beta": 0.88,
+      "schedule_free_c_min": 0.005,
+      "schedule_free_poly_k": 2.4,
+      "sobolev_sigma": 1e-07,
+      "sobolev_weight": 36.0,
+      "spike_slab_scale": 1.0,
+      "style_bonus_weight": 0.002,
+      "subspace_abs_tol": 0.008,
+      "subspace_birth_debias": true,
+      "subspace_dims": 8,
+      "subspace_nu0": 0.1,
+      "subspace_rel_tol": 0.055,
+      "temperature": 0.0,
+      "usage_decay": 1.0,
+      "usage_penalty": 0.0,
+      "variance_ratio_scale": 0.15,
+      "visit_shrinkage": 0.25,
+      "wavepacket_bypass_weight": 80.0,
+      "wavepacket_c_boost": 0.205,
+      "wavepacket_equiv_weight": 3.0,
+      "wavepacket_moment_weight": 0.07,
+      "wavepacket_mse_weight": 2.5,
+      "wavepacket_shifts": 6,
+      "wavepacket_snr_scale": 2.5
+    },
+    "write_lr": 0.35
+  },
+  "recipe_overrides": {
+    "betas": [
+      0.0,
+      0.95
+    ],
+    "d_lr_mult": 0.02,
+    "loss": "hinge",
+    "lr": 0.016,
+    "lr_decay_rate": 0.58,
+    "lr_decay_steps": 100,
+    "lr_schedule": "exponential",
+    "prior_update": "frozen"
+  },
+  "recipe_preset": "bcap_adam"
+}
+```
+
+Current `cuda`, seed 0: **INCOMPLETE**, 1/10 required passes (1 measured), 1/11 stretch passes (5 measured); qualified tier 0.
+
+Receipt identity: candidate_fingerprint `b514f5b5cb49a7b2deda416b80ae6bf84b915ac0b4c785174f60e4040327c1e6`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
+
+<a id="online-gail-bcap-action-salient-loo-required"></a>
+### Required evidence
+
+<a id="online-gail-bcap-action-salient-loo-tier-1-required"></a>
+#### Tier 1 required
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_img_round_robin_bars4`](../technique-inventory.md#seq_img_round_robin_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_dwell_bars4`](../technique-inventory.md#seq_img_dwell_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_translating_bar_next`](../technique-inventory.md#seq_img_translating_bar_next) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_fork_rollout`](../technique-inventory.md#seq_img_fork_rollout) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_variable_dwell_bars4`](../technique-inventory.md#seq_img_variable_dwell_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_rare_mode_bars4`](../technique-inventory.md#seq_img_rare_mode_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_delayed_cue`](../technique-inventory.md#seq_img_delayed_cue) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_persistent_fork`](../technique-inventory.md#seq_img_persistent_fork) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_circle_orbit`](../technique-inventory.md#seq_img_circle_orbit) | **PASS** | 5/5 | `orbit_rmse=0.007021`; `xy_rmse=0.001197`; `step_accuracy=1`; `orbit_completion=1`; `waypoint_modes=8` | [receipt](../receipts/cuda/online-gail-bcap-action-salient-loo/seq_img_circle_orbit.json) · [goal.gif](../gifs/online-gail-bcap-action-salient-loo_seq_img_circle_orbit.gif) | 2026-12-12T20:55:58.857+00:00 |
+| [`seq_img_square_circle_cycle`](../technique-inventory.md#seq_img_square_circle_cycle) | **NOT_RUN** | — | no receipt | — | — |
+
+<a id="online-gail-bcap-action-salient-loo-stretch"></a>
+### Stretch evidence
+
+<a id="online-gail-bcap-action-salient-loo-tier-1-stretch"></a>
+#### Tier 1 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_dense4`](../technique-inventory.md#seq_minimal_dense4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_minimal_tokens4`](../technique-inventory.md#seq_minimal_tokens4) | **NOT_RUN** | — | no receipt | — | — |
+
+<a id="online-gail-bcap-action-salient-loo-tier-2-stretch"></a>
+#### Tier 2 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_kernel2x2`](../technique-inventory.md#seq_minimal_kernel2x2) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_minimal_addition2bit`](../technique-inventory.md#seq_minimal_addition2bit) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_robotics_fetch_reach`](../technique-inventory.md#seq_robotics_fetch_reach) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_robotics_fetch_push`](../technique-inventory.md#seq_robotics_fetch_push) | **FAIL** | 0/5 | `position_delta_rmse_m=0.01041`; `relative_mse=0.72202`; `moving_direction_accuracy=0.72093`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75; position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-action-salient-loo/seq_robotics_fetch_push.json) · [goal.gif](../gifs/online-gail-bcap-action-salient-loo_seq_robotics_fetch_push.gif) | 2026-12-12T20:57:00.522+00:00 |
+| [`seq_robotics_fetch_slide`](../technique-inventory.md#seq_robotics_fetch_slide) | **FAIL** | 0/5 | `position_delta_rmse_m=0.0051406`; `relative_mse=0.16084`; `moving_direction_accuracy=0.80392`; `finite_fraction=1`; failed terminal bounds: position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-action-salient-loo/seq_robotics_fetch_slide.json) · [goal.gif](../gifs/online-gail-bcap-action-salient-loo_seq_robotics_fetch_slide.gif) | 2026-12-12T20:51:41.876+00:00 |
+| [`seq_robotics_fetch_pick_and_place`](../technique-inventory.md#seq_robotics_fetch_pick_and_place) | **FAIL** | 4/5 | `position_delta_rmse_m=0.0014042`; `relative_mse=0.012561`; `moving_direction_accuracy=0.92982`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75 | [receipt](../receipts/cuda/online-gail-bcap-action-salient-loo/seq_robotics_fetch_pick_and_place.json) · [goal.gif](../gifs/online-gail-bcap-action-salient-loo_seq_robotics_fetch_pick_and_place.gif) | 2026-12-12T20:50:48.242+00:00 |
+| [`seq_robotics_hand_reach`](../technique-inventory.md#seq_robotics_hand_reach) | **FAIL** | 0/5 | `position_delta_rmse_m=0.0070502`; `relative_mse=0.7352`; `moving_direction_accuracy=0.71495`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75; position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-action-salient-loo/seq_robotics_hand_reach.json) · [goal.gif](../gifs/online-gail-bcap-action-salient-loo_seq_robotics_hand_reach.gif) | 2026-12-12T20:57:57.691+00:00 |
+
+<a id="online-gail-bcap-action-salient-loo-tier-3-stretch"></a>
+#### Tier 3 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **PASS** | 5/5 | `interpolation_centroid_rmse=0.0039758`; `interpolation_speed_error=0.0080745`; `interpolation_raw_rmse=0.0034644`; `interpolation_point_validity=1`; `interpolation_direction_accuracy=1`; `extrapolation_centroid_rmse=0.005258`; `extrapolation_speed_error=0.0047053`; `extrapolation_raw_rmse=0.0042621`; `extrapolation_point_validity=1`; `extrapolation_direction_accuracy=1` | [receipt](../receipts/cuda/online-gail-bcap-action-salient-loo/seq_minimal_velocity_extrapolation.json) · [goal.gif](../gifs/online-gail-bcap-action-salient-loo_seq_minimal_velocity_extrapolation.gif) | 2026-12-12T20:49:50.638+00:00 |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
+
+Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-action-salient-loo --device cuda`.
+
+<a id="online-gail-bcap-local-regime-linear"></a>
+## `online-gail-bcap-local-regime-linear`
+
+[Exact declaration](../../../configs/forge/ideas/online-gail-bcap-local-regime-linear.json)
+
+Parent: [`online-gail-bcap-kinematic-equivariant`](gail-bcap.md#online-gail-bcap-kinematic-equivariant).
+
+Declared changes:
+
+- Full task-capacity innovation subspace (subspace_dims=8) paired with locally-weighted piecewise-linear contact-regime partitioning around a distinct-context LOO-CV global prior (residual_kernel=local_linear_regime, adaptive_bandwidth=true, residual_bandwidth=0.5, local_regime_ridge=0.5, loo_calibrate=true, ood_support_gate=true)
+
+### Configuration delta from parent
+
+| Field | Parent | This recipe |
+| --- | --- | --- |
+| `memory_policy.transport.adaptive_bandwidth` | _unset_ | `true` |
+| `memory_policy.transport.local_regime_ridge` | _unset_ | `0.5` |
+| `memory_policy.transport.loo_calibrate` | _unset_ | `true` |
+| `memory_policy.transport.ood_support_gate` | _unset_ | `true` |
+| `memory_policy.transport.residual_bandwidth` | `0.72` | `0.5` |
+| `memory_policy.transport.residual_kernel` | `"matern32_krr"` | `"local_linear_regime"` |
+| `memory_policy.transport.subspace_dims` | `6` | `8` |
+
+### Effective declaration
+
+```json
+{
+  "memory_policy": {
+    "age_horizon": 8.0,
+    "association_weight": 0.0,
+    "barycentric_kinematics": true,
+    "change_threshold": 0.04,
+    "context_scale": 3.0,
+    "contrast_threshold": 0.002,
+    "decay": 0.9,
+    "dim": 16,
+    "key_gain": 0.5,
+    "kind": "fast_weight",
+    "kinematic_alpha": 0.2,
+    "kinematic_beta": 0.04,
+    "normalize_key": false,
+    "prev_val_weight": 1.0,
+    "reader": "causal_state",
+    "rehearsal_batch": 0,
+    "replay_policy": "none",
+    "reservoir_size": 64,
+    "transport": {
+      "adaptive_bandwidth": true,
+      "advantage_scale": 0.0,
+      "assoc_blend_scale": 0.25,
+      "assoc_forgetting": 1.0,
+      "assoc_max_blend": 1.0,
+      "assoc_ridge": 0.08,
+      "boundary_quartic_gain": 0.85,
+      "cancel_linear_gan": true,
+      "consistent_fork_branch": true,
+      "context_bypass_weight": 5.0,
+      "context_capacity": 64,
+      "context_clip": 8.0,
+      "context_tolerance": 0.25,
+      "covariance_ema": 0.05,
+      "covariance_eps": 0.0001,
+      "dirichlet_bypass_weight": 55.0,
+      "dirichlet_c_boost": 0.02,
+      "disc_gate_style": true,
+      "feature_scale": 2.1,
+      "feature_tolerance": 0.15,
+      "image_center": 0.5,
+      "kernel_bandwidth": 0.35,
+      "krr_capacity": 512,
+      "local_regime_ridge": 0.5,
+      "loo_calibrate": true,
+      "ood_support_gate": true,
+      "policy_entropy_bonus": 0.01,
+      "reconstruction_loss": "binary_cross_entropy",
+      "reconstruction_weight": 100.0,
+      "residual_bandwidth": 0.5,
+      "residual_kernel": "local_linear_regime",
+      "residual_ridge": 0.025,
+      "return_discount": 0.99,
+      "router": "gail_conditional",
+      "schedule_free_beta": 0.88,
+      "schedule_free_c_min": 0.005,
+      "schedule_free_poly_k": 2.4,
+      "sobolev_sigma": 1e-07,
+      "sobolev_weight": 36.0,
+      "spike_slab_scale": 1.0,
+      "style_bonus_weight": 0.002,
+      "subspace_abs_tol": 0.008,
+      "subspace_birth_debias": true,
+      "subspace_dims": 8,
+      "subspace_nu0": 0.1,
+      "subspace_rel_tol": 0.055,
+      "temperature": 0.0,
+      "usage_decay": 1.0,
+      "usage_penalty": 0.0,
+      "variance_ratio_scale": 0.15,
+      "visit_shrinkage": 0.25,
+      "wavepacket_bypass_weight": 80.0,
+      "wavepacket_c_boost": 0.205,
+      "wavepacket_equiv_weight": 3.0,
+      "wavepacket_moment_weight": 0.07,
+      "wavepacket_mse_weight": 2.5,
+      "wavepacket_shifts": 6,
+      "wavepacket_snr_scale": 2.5
+    },
+    "write_lr": 0.35
+  },
+  "recipe_overrides": {
+    "betas": [
+      0.0,
+      0.95
+    ],
+    "d_lr_mult": 0.02,
+    "loss": "hinge",
+    "lr": 0.016,
+    "lr_decay_rate": 0.58,
+    "lr_decay_steps": 100,
+    "lr_schedule": "exponential",
+    "prior_update": "frozen"
+  },
+  "recipe_preset": "bcap_adam"
+}
+```
+
+Current `cuda`, seed 0: **INCOMPLETE**, 1/10 required passes (1 measured), 1/11 stretch passes (5 measured); qualified tier 0.
+
+Receipt identity: candidate_fingerprint `2418f22bfae6ffb0b0b1a8e182aee5bc7a190cf0b7728502a763bee5bedd59c1`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
+
+<a id="online-gail-bcap-local-regime-linear-required"></a>
+### Required evidence
+
+<a id="online-gail-bcap-local-regime-linear-tier-1-required"></a>
+#### Tier 1 required
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_img_round_robin_bars4`](../technique-inventory.md#seq_img_round_robin_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_dwell_bars4`](../technique-inventory.md#seq_img_dwell_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_translating_bar_next`](../technique-inventory.md#seq_img_translating_bar_next) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_fork_rollout`](../technique-inventory.md#seq_img_fork_rollout) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_variable_dwell_bars4`](../technique-inventory.md#seq_img_variable_dwell_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_rare_mode_bars4`](../technique-inventory.md#seq_img_rare_mode_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_delayed_cue`](../technique-inventory.md#seq_img_delayed_cue) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_persistent_fork`](../technique-inventory.md#seq_img_persistent_fork) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_circle_orbit`](../technique-inventory.md#seq_img_circle_orbit) | **PASS** | 5/5 | `orbit_rmse=0.007941`; `xy_rmse=0.00169`; `step_accuracy=1`; `orbit_completion=1`; `waypoint_modes=8` | [receipt](../receipts/cuda/online-gail-bcap-local-regime-linear/seq_img_circle_orbit.json) · [goal.gif](../gifs/online-gail-bcap-local-regime-linear_seq_img_circle_orbit.gif) | 2026-12-12T20:59:40.781+00:00 |
+| [`seq_img_square_circle_cycle`](../technique-inventory.md#seq_img_square_circle_cycle) | **NOT_RUN** | — | no receipt | — | — |
+
+<a id="online-gail-bcap-local-regime-linear-stretch"></a>
+### Stretch evidence
+
+<a id="online-gail-bcap-local-regime-linear-tier-1-stretch"></a>
+#### Tier 1 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_dense4`](../technique-inventory.md#seq_minimal_dense4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_minimal_tokens4`](../technique-inventory.md#seq_minimal_tokens4) | **NOT_RUN** | — | no receipt | — | — |
+
+<a id="online-gail-bcap-local-regime-linear-tier-2-stretch"></a>
+#### Tier 2 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_kernel2x2`](../technique-inventory.md#seq_minimal_kernel2x2) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_minimal_addition2bit`](../technique-inventory.md#seq_minimal_addition2bit) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_robotics_fetch_reach`](../technique-inventory.md#seq_robotics_fetch_reach) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_robotics_fetch_push`](../technique-inventory.md#seq_robotics_fetch_push) | **FAIL** | 0/5 | `position_delta_rmse_m=0.010535`; `relative_mse=0.73947`; `moving_direction_accuracy=0.7907`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75; position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-local-regime-linear/seq_robotics_fetch_push.json) · [goal.gif](../gifs/online-gail-bcap-local-regime-linear_seq_robotics_fetch_push.gif) | 2026-12-12T21:01:35.774+00:00 |
+| [`seq_robotics_fetch_slide`](../technique-inventory.md#seq_robotics_fetch_slide) | **FAIL** | 0/5 | `position_delta_rmse_m=0.0056172`; `relative_mse=0.19205`; `moving_direction_accuracy=0.86275`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75; position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-local-regime-linear/seq_robotics_fetch_slide.json) · [goal.gif](../gifs/online-gail-bcap-local-regime-linear_seq_robotics_fetch_slide.gif) | 2026-12-12T20:53:32.216+00:00 |
+| [`seq_robotics_fetch_pick_and_place`](../technique-inventory.md#seq_robotics_fetch_pick_and_place) | **FAIL** | 4/5 | `position_delta_rmse_m=0.0018763`; `relative_mse=0.02243`; `moving_direction_accuracy=0.85965`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75 | [receipt](../receipts/cuda/online-gail-bcap-local-regime-linear/seq_robotics_fetch_pick_and_place.json) · [goal.gif](../gifs/online-gail-bcap-local-regime-linear_seq_robotics_fetch_pick_and_place.gif) | 2026-12-12T20:52:37.770+00:00 |
+| [`seq_robotics_hand_reach`](../technique-inventory.md#seq_robotics_hand_reach) | **FAIL** | 0/5 | `position_delta_rmse_m=0.0072633`; `relative_mse=0.78033`; `moving_direction_accuracy=0.64486`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75; position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-local-regime-linear/seq_robotics_hand_reach.json) · [goal.gif](../gifs/online-gail-bcap-local-regime-linear_seq_robotics_hand_reach.gif) | 2026-12-12T21:02:33.896+00:00 |
+
+<a id="online-gail-bcap-local-regime-linear-tier-3-stretch"></a>
+#### Tier 3 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **PASS** | 5/5 | `interpolation_centroid_rmse=0.0039757`; `interpolation_speed_error=0.0080745`; `interpolation_raw_rmse=0.0034644`; `interpolation_point_validity=1`; `interpolation_direction_accuracy=1`; `extrapolation_centroid_rmse=0.005258`; `extrapolation_speed_error=0.0047054`; `extrapolation_raw_rmse=0.0042621`; `extrapolation_point_validity=1`; `extrapolation_direction_accuracy=1` | [receipt](../receipts/cuda/online-gail-bcap-local-regime-linear/seq_minimal_velocity_extrapolation.json) · [goal.gif](../gifs/online-gail-bcap-local-regime-linear_seq_minimal_velocity_extrapolation.gif) | 2026-12-12T21:00:34.856+00:00 |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
+
+Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-local-regime-linear --device cuda`.
+
+<a id="online-gail-bcap-loo-support-m12"></a>
+## `online-gail-bcap-loo-support-m12`
+
+[Exact declaration](../../../configs/forge/ideas/online-gail-bcap-loo-support-m12.json)
+
+Parent: [`online-gail-bcap-kinematic-equivariant`](gail-bcap.md#online-gail-bcap-kinematic-equivariant).
+
+Declared changes:
+
+- Tail-protected full task-capacity innovation subspace (subspace_dims=8, subspace_jl_fill=true preserving 2-row deterministic JL tail on rank<=6 streams while expanding to full z_dim=8 on high-DoF streams) paired with conditioning-floored Rifkin-Lippert LOO-CV calibration (loo_calibrate=true, loo_ridge_floor=true), median-scaled Sobolev-H1 Matern-1/2 kernel (residual_kernel=matern12_krr, adaptive_bandwidth=true, residual_bandwidth=1.0), and Empirical-Bayes support-radius OOD linear damping (ood_support_gate=true)
+
+### Configuration delta from parent
+
+| Field | Parent | This recipe |
+| --- | --- | --- |
+| `memory_policy.transport.adaptive_bandwidth` | _unset_ | `true` |
+| `memory_policy.transport.loo_calibrate` | _unset_ | `true` |
+| `memory_policy.transport.loo_ridge_floor` | _unset_ | `true` |
+| `memory_policy.transport.ood_support_gate` | _unset_ | `true` |
+| `memory_policy.transport.residual_bandwidth` | `0.72` | `1.0` |
+| `memory_policy.transport.residual_kernel` | `"matern32_krr"` | `"matern12_krr"` |
+| `memory_policy.transport.subspace_dims` | `6` | `8` |
+| `memory_policy.transport.subspace_jl_fill` | _unset_ | `true` |
+
+### Effective declaration
+
+```json
+{
+  "memory_policy": {
+    "age_horizon": 8.0,
+    "association_weight": 0.0,
+    "barycentric_kinematics": true,
+    "change_threshold": 0.04,
+    "context_scale": 3.0,
+    "contrast_threshold": 0.002,
+    "decay": 0.9,
+    "dim": 16,
+    "key_gain": 0.5,
+    "kind": "fast_weight",
+    "kinematic_alpha": 0.2,
+    "kinematic_beta": 0.04,
+    "normalize_key": false,
+    "prev_val_weight": 1.0,
+    "reader": "causal_state",
+    "rehearsal_batch": 0,
+    "replay_policy": "none",
+    "reservoir_size": 64,
+    "transport": {
+      "adaptive_bandwidth": true,
+      "advantage_scale": 0.0,
+      "assoc_blend_scale": 0.25,
+      "assoc_forgetting": 1.0,
+      "assoc_max_blend": 1.0,
+      "assoc_ridge": 0.08,
+      "boundary_quartic_gain": 0.85,
+      "cancel_linear_gan": true,
+      "consistent_fork_branch": true,
+      "context_bypass_weight": 5.0,
+      "context_capacity": 64,
+      "context_clip": 8.0,
+      "context_tolerance": 0.25,
+      "covariance_ema": 0.05,
+      "covariance_eps": 0.0001,
+      "dirichlet_bypass_weight": 55.0,
+      "dirichlet_c_boost": 0.02,
+      "disc_gate_style": true,
+      "feature_scale": 2.1,
+      "feature_tolerance": 0.15,
+      "image_center": 0.5,
+      "kernel_bandwidth": 0.35,
+      "krr_capacity": 512,
+      "loo_calibrate": true,
+      "loo_ridge_floor": true,
+      "ood_support_gate": true,
+      "policy_entropy_bonus": 0.01,
+      "reconstruction_loss": "binary_cross_entropy",
+      "reconstruction_weight": 100.0,
+      "residual_bandwidth": 1.0,
+      "residual_kernel": "matern12_krr",
+      "residual_ridge": 0.025,
+      "return_discount": 0.99,
+      "router": "gail_conditional",
+      "schedule_free_beta": 0.88,
+      "schedule_free_c_min": 0.005,
+      "schedule_free_poly_k": 2.4,
+      "sobolev_sigma": 1e-07,
+      "sobolev_weight": 36.0,
+      "spike_slab_scale": 1.0,
+      "style_bonus_weight": 0.002,
+      "subspace_abs_tol": 0.008,
+      "subspace_birth_debias": true,
+      "subspace_dims": 8,
+      "subspace_jl_fill": true,
+      "subspace_nu0": 0.1,
+      "subspace_rel_tol": 0.055,
+      "temperature": 0.0,
+      "usage_decay": 1.0,
+      "usage_penalty": 0.0,
+      "variance_ratio_scale": 0.15,
+      "visit_shrinkage": 0.25,
+      "wavepacket_bypass_weight": 80.0,
+      "wavepacket_c_boost": 0.205,
+      "wavepacket_equiv_weight": 3.0,
+      "wavepacket_moment_weight": 0.07,
+      "wavepacket_mse_weight": 2.5,
+      "wavepacket_shifts": 6,
+      "wavepacket_snr_scale": 2.5
+    },
+    "write_lr": 0.35
+  },
+  "recipe_overrides": {
+    "betas": [
+      0.0,
+      0.95
+    ],
+    "d_lr_mult": 0.02,
+    "loss": "hinge",
+    "lr": 0.016,
+    "lr_decay_rate": 0.58,
+    "lr_decay_steps": 100,
+    "lr_schedule": "exponential",
+    "prior_update": "frozen"
+  },
+  "recipe_preset": "bcap_adam"
+}
+```
+
+Current `cuda`, seed 0: **INCOMPLETE**, 0/10 required passes (0 measured), 1/11 stretch passes (5 measured); qualified tier 0.
+
+Receipt identity: candidate_fingerprint `244c6243b458f781773795ced349f80f92284fd4bef05a9f82a27823409403d0`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
+
+<a id="online-gail-bcap-loo-support-m12-required"></a>
+### Required evidence
+
+<a id="online-gail-bcap-loo-support-m12-tier-1-required"></a>
+#### Tier 1 required
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_img_round_robin_bars4`](../technique-inventory.md#seq_img_round_robin_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_dwell_bars4`](../technique-inventory.md#seq_img_dwell_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_translating_bar_next`](../technique-inventory.md#seq_img_translating_bar_next) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_fork_rollout`](../technique-inventory.md#seq_img_fork_rollout) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_variable_dwell_bars4`](../technique-inventory.md#seq_img_variable_dwell_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_rare_mode_bars4`](../technique-inventory.md#seq_img_rare_mode_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_delayed_cue`](../technique-inventory.md#seq_img_delayed_cue) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_persistent_fork`](../technique-inventory.md#seq_img_persistent_fork) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_circle_orbit`](../technique-inventory.md#seq_img_circle_orbit) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_square_circle_cycle`](../technique-inventory.md#seq_img_square_circle_cycle) | **NOT_RUN** | — | no receipt | — | — |
+
+<a id="online-gail-bcap-loo-support-m12-stretch"></a>
+### Stretch evidence
+
+<a id="online-gail-bcap-loo-support-m12-tier-1-stretch"></a>
+#### Tier 1 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_dense4`](../technique-inventory.md#seq_minimal_dense4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_minimal_tokens4`](../technique-inventory.md#seq_minimal_tokens4) | **NOT_RUN** | — | no receipt | — | — |
+
+<a id="online-gail-bcap-loo-support-m12-tier-2-stretch"></a>
+#### Tier 2 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_kernel2x2`](../technique-inventory.md#seq_minimal_kernel2x2) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_minimal_addition2bit`](../technique-inventory.md#seq_minimal_addition2bit) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_robotics_fetch_reach`](../technique-inventory.md#seq_robotics_fetch_reach) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_robotics_fetch_push`](../technique-inventory.md#seq_robotics_fetch_push) | **FAIL** | 0/5 | `position_delta_rmse_m=0.010412`; `relative_mse=0.72229`; `moving_direction_accuracy=0.74419`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75; position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-loo-support-m12/seq_robotics_fetch_push.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-m12_seq_robotics_fetch_push.gif) | 2026-12-12T21:16:47.477+00:00 |
+| [`seq_robotics_fetch_slide`](../technique-inventory.md#seq_robotics_fetch_slide) | **FAIL** | 0/5 | `position_delta_rmse_m=0.0055459`; `relative_mse=0.1872`; `moving_direction_accuracy=0.82353`; `finite_fraction=1`; failed terminal bounds: position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-loo-support-m12/seq_robotics_fetch_slide.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-m12_seq_robotics_fetch_slide.gif) | 2026-12-12T21:16:57.037+00:00 |
+| [`seq_robotics_fetch_pick_and_place`](../technique-inventory.md#seq_robotics_fetch_pick_and_place) | **PASS** | 5/5 | `position_delta_rmse_m=0.0014224`; `relative_mse=0.012889`; `moving_direction_accuracy=0.91228`; `finite_fraction=1` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-m12/seq_robotics_fetch_pick_and_place.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-m12_seq_robotics_fetch_pick_and_place.gif) | 2026-12-12T21:16:02.450+00:00 |
+| [`seq_robotics_hand_reach`](../technique-inventory.md#seq_robotics_hand_reach) | **FAIL** | 0/5 | `position_delta_rmse_m=0.007298`; `relative_mse=0.78779`; `moving_direction_accuracy=0.65421`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75; position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-loo-support-m12/seq_robotics_hand_reach.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-m12_seq_robotics_hand_reach.gif) | 2026-12-12T21:17:49.369+00:00 |
+
+<a id="online-gail-bcap-loo-support-m12-tier-3-stretch"></a>
+#### Tier 3 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **FAIL** | 0/5 | `rollout_position_rmse_m=0.026443`; `horizon_relative_mse=0.13408`; `contact_consistency=0.5625`; `finite_fraction=1`; failed terminal bounds: contact_consistency >= 0.85; horizon_relative_mse <= 0.15; rollout_position_rmse_m <= 0.015 | [receipt](../receipts/cuda/online-gail-bcap-loo-support-m12/seq_rollout_planar_body_closed_loop.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-m12_seq_rollout_planar_body_closed_loop.gif) | 2026-12-12T21:19:14.861+00:00 |
+
+Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-loo-support-m12 --device cuda`.
+
+<a id="online-gail-bcap-loo-support-m32"></a>
+## `online-gail-bcap-loo-support-m32`
+
+[Exact declaration](../../../configs/forge/ideas/online-gail-bcap-loo-support-m32.json)
+
+Parent: [`online-gail-bcap-kinematic-equivariant`](gail-bcap.md#online-gail-bcap-kinematic-equivariant).
+
+Declared changes:
+
+- Tail-protected full task-capacity innovation subspace (subspace_dims=8, subspace_jl_fill=true preserving 2-row deterministic JL tail on rank<=6 streams while expanding to full z_dim=8 on high-DoF streams) paired with conditioning-floored Rifkin-Lippert LOO-CV calibration (loo_calibrate=true, loo_ridge_floor=true), median-scaled Matern-3/2 kernel (adaptive_bandwidth=true, residual_bandwidth=1.25), and Empirical-Bayes support-radius OOD linear damping (ood_support_gate=true)
+
+### Configuration delta from parent
+
+| Field | Parent | This recipe |
+| --- | --- | --- |
+| `memory_policy.transport.adaptive_bandwidth` | _unset_ | `true` |
+| `memory_policy.transport.loo_calibrate` | _unset_ | `true` |
+| `memory_policy.transport.loo_ridge_floor` | _unset_ | `true` |
+| `memory_policy.transport.ood_support_gate` | _unset_ | `true` |
+| `memory_policy.transport.residual_bandwidth` | `0.72` | `1.25` |
+| `memory_policy.transport.subspace_dims` | `6` | `8` |
+| `memory_policy.transport.subspace_jl_fill` | _unset_ | `true` |
+
+### Effective declaration
+
+```json
+{
+  "memory_policy": {
+    "age_horizon": 8.0,
+    "association_weight": 0.0,
+    "barycentric_kinematics": true,
+    "change_threshold": 0.04,
+    "context_scale": 3.0,
+    "contrast_threshold": 0.002,
+    "decay": 0.9,
+    "dim": 16,
+    "key_gain": 0.5,
+    "kind": "fast_weight",
+    "kinematic_alpha": 0.2,
+    "kinematic_beta": 0.04,
+    "normalize_key": false,
+    "prev_val_weight": 1.0,
+    "reader": "causal_state",
+    "rehearsal_batch": 0,
+    "replay_policy": "none",
+    "reservoir_size": 64,
+    "transport": {
+      "adaptive_bandwidth": true,
+      "advantage_scale": 0.0,
+      "assoc_blend_scale": 0.25,
+      "assoc_forgetting": 1.0,
+      "assoc_max_blend": 1.0,
+      "assoc_ridge": 0.08,
+      "boundary_quartic_gain": 0.85,
+      "cancel_linear_gan": true,
+      "consistent_fork_branch": true,
+      "context_bypass_weight": 5.0,
+      "context_capacity": 64,
+      "context_clip": 8.0,
+      "context_tolerance": 0.25,
+      "covariance_ema": 0.05,
+      "covariance_eps": 0.0001,
+      "dirichlet_bypass_weight": 55.0,
+      "dirichlet_c_boost": 0.02,
+      "disc_gate_style": true,
+      "feature_scale": 2.1,
+      "feature_tolerance": 0.15,
+      "image_center": 0.5,
+      "kernel_bandwidth": 0.35,
+      "krr_capacity": 512,
+      "loo_calibrate": true,
+      "loo_ridge_floor": true,
+      "ood_support_gate": true,
+      "policy_entropy_bonus": 0.01,
+      "reconstruction_loss": "binary_cross_entropy",
+      "reconstruction_weight": 100.0,
+      "residual_bandwidth": 1.25,
+      "residual_kernel": "matern32_krr",
+      "residual_ridge": 0.025,
+      "return_discount": 0.99,
+      "router": "gail_conditional",
+      "schedule_free_beta": 0.88,
+      "schedule_free_c_min": 0.005,
+      "schedule_free_poly_k": 2.4,
+      "sobolev_sigma": 1e-07,
+      "sobolev_weight": 36.0,
+      "spike_slab_scale": 1.0,
+      "style_bonus_weight": 0.002,
+      "subspace_abs_tol": 0.008,
+      "subspace_birth_debias": true,
+      "subspace_dims": 8,
+      "subspace_jl_fill": true,
+      "subspace_nu0": 0.1,
+      "subspace_rel_tol": 0.055,
+      "temperature": 0.0,
+      "usage_decay": 1.0,
+      "usage_penalty": 0.0,
+      "variance_ratio_scale": 0.15,
+      "visit_shrinkage": 0.25,
+      "wavepacket_bypass_weight": 80.0,
+      "wavepacket_c_boost": 0.205,
+      "wavepacket_equiv_weight": 3.0,
+      "wavepacket_moment_weight": 0.07,
+      "wavepacket_mse_weight": 2.5,
+      "wavepacket_shifts": 6,
+      "wavepacket_snr_scale": 2.5
+    },
+    "write_lr": 0.35
+  },
+  "recipe_overrides": {
+    "betas": [
+      0.0,
+      0.95
+    ],
+    "d_lr_mult": 0.02,
+    "loss": "hinge",
+    "lr": 0.016,
+    "lr_decay_rate": 0.58,
+    "lr_decay_steps": 100,
+    "lr_schedule": "exponential",
+    "prior_update": "frozen"
+  },
+  "recipe_preset": "bcap_adam"
+}
+```
+
+Current `cuda`, seed 0: **INCOMPLETE**, 0/10 required passes (0 measured), 1/11 stretch passes (5 measured); qualified tier 0.
+
+Receipt identity: candidate_fingerprint `580cc26c65ec15e4bd30e64f24fd46ac7334068babbf2c3887aeeb757ee98537`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
+
+<a id="online-gail-bcap-loo-support-m32-required"></a>
+### Required evidence
+
+<a id="online-gail-bcap-loo-support-m32-tier-1-required"></a>
+#### Tier 1 required
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_img_round_robin_bars4`](../technique-inventory.md#seq_img_round_robin_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_dwell_bars4`](../technique-inventory.md#seq_img_dwell_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_translating_bar_next`](../technique-inventory.md#seq_img_translating_bar_next) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_fork_rollout`](../technique-inventory.md#seq_img_fork_rollout) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_variable_dwell_bars4`](../technique-inventory.md#seq_img_variable_dwell_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_rare_mode_bars4`](../technique-inventory.md#seq_img_rare_mode_bars4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_delayed_cue`](../technique-inventory.md#seq_img_delayed_cue) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_persistent_fork`](../technique-inventory.md#seq_img_persistent_fork) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_circle_orbit`](../technique-inventory.md#seq_img_circle_orbit) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_img_square_circle_cycle`](../technique-inventory.md#seq_img_square_circle_cycle) | **NOT_RUN** | — | no receipt | — | — |
+
+<a id="online-gail-bcap-loo-support-m32-stretch"></a>
+### Stretch evidence
+
+<a id="online-gail-bcap-loo-support-m32-tier-1-stretch"></a>
+#### Tier 1 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_dense4`](../technique-inventory.md#seq_minimal_dense4) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_minimal_tokens4`](../technique-inventory.md#seq_minimal_tokens4) | **NOT_RUN** | — | no receipt | — | — |
+
+<a id="online-gail-bcap-loo-support-m32-tier-2-stretch"></a>
+#### Tier 2 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_kernel2x2`](../technique-inventory.md#seq_minimal_kernel2x2) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_minimal_addition2bit`](../technique-inventory.md#seq_minimal_addition2bit) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_robotics_fetch_reach`](../technique-inventory.md#seq_robotics_fetch_reach) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_robotics_fetch_push`](../technique-inventory.md#seq_robotics_fetch_push) | **FAIL** | 0/5 | `position_delta_rmse_m=0.010528`; `relative_mse=0.73854`; `moving_direction_accuracy=0.74419`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75; position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-loo-support-m32/seq_robotics_fetch_push.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-m32_seq_robotics_fetch_push.gif) | 2026-12-12T21:18:52.904+00:00 |
+| [`seq_robotics_fetch_slide`](../technique-inventory.md#seq_robotics_fetch_slide) | **FAIL** | 0/5 | `position_delta_rmse_m=0.0052928`; `relative_mse=0.17051`; `moving_direction_accuracy=0.90196`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75; position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-loo-support-m32/seq_robotics_fetch_slide.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-m32_seq_robotics_fetch_slide.gif) | 2026-12-12T21:21:05.761+00:00 |
+| [`seq_robotics_fetch_pick_and_place`](../technique-inventory.md#seq_robotics_fetch_pick_and_place) | **PASS** | 5/5 | `position_delta_rmse_m=0.001428`; `relative_mse=0.012992`; `moving_direction_accuracy=0.91228`; `finite_fraction=1` | [receipt](../receipts/cuda/online-gail-bcap-loo-support-m32/seq_robotics_fetch_pick_and_place.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-m32_seq_robotics_fetch_pick_and_place.gif) | 2026-12-12T21:20:10.905+00:00 |
+| [`seq_robotics_hand_reach`](../technique-inventory.md#seq_robotics_hand_reach) | **FAIL** | 0/5 | `position_delta_rmse_m=0.0072764`; `relative_mse=0.78314`; `moving_direction_accuracy=0.65421`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75; position_delta_rmse_m <= 0.005 | [receipt](../receipts/cuda/online-gail-bcap-loo-support-m32/seq_robotics_hand_reach.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-m32_seq_robotics_hand_reach.gif) | 2026-12-12T21:19:54.688+00:00 |
+
+<a id="online-gail-bcap-loo-support-m32-tier-3-stretch"></a>
+#### Tier 3 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **NOT_RUN** | — | no receipt | — | — |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **FAIL** | 0/5 | `rollout_position_rmse_m=0.026728`; `horizon_relative_mse=0.13698`; `contact_consistency=0.61607`; `finite_fraction=1`; failed terminal bounds: contact_consistency >= 0.85; horizon_relative_mse <= 0.15; rollout_position_rmse_m <= 0.015 | [receipt](../receipts/cuda/online-gail-bcap-loo-support-m32/seq_rollout_planar_body_closed_loop.json) · [goal.gif](../gifs/online-gail-bcap-loo-support-m32_seq_rollout_planar_body_closed_loop.gif) | 2026-12-12T21:22:40.499+00:00 |
+
+Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-loo-support-m32 --device cuda`.
 
 <a id="refresh"></a>
 ## Refresh
