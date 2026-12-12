@@ -179,17 +179,19 @@ def test_real_repo_theory_graph_audits_cleanly():
     assert audit["summary"]["tasks"] == 20
     assert audit["summary"]["capabilities"] == 19
     assert audit["summary"]["principles"] == 3
-    assert audit["summary"]["theories"] == 7
+    assert audit["summary"]["theories"] == 8
 
     # Every real task deduces at least one theory through its capabilities
     for task_id in TASK_CAPABILITIES:
         assert audit["deduced_task_theories"][task_id], f"{task_id} deduced no theories"
+    assert "articulated-kinematic-spectral-bottleneck" in audit["deduced_task_theories"]["seq_robotics_hand_reach"]
+    assert "hybrid-contact-regime-switching" in audit["deduced_task_theories"]["seq_robotics_fetch_push"]
 
-    # Real open scientific gaps are surfaced cleanly
+    # Theory Discovery Loop closed unexplained & contested gaps; rollout isolation stays open
     assert "sustain_multi_step_closed_loop_physical_rollout" in audit["gaps"]["unisolated_capabilities"]
-    assert "predict_high_dof_articulated_kinematics" in audit["gaps"]["unexplained_capabilities"]
     assert "closed-loop-physical-rollout-stability" in audit["gaps"]["untested_theories"]
-    assert "hybrid-contact-regime-switching" in audit["gaps"]["contested_theories"]
+    assert audit["gaps"]["unexplained_capabilities"] == []
+    assert audit["gaps"]["contested_theories"] == []
 
     # Every capability passes mechanism bleed guard and docs/theory.md is pure
     for cap in caps["capabilities"]:

@@ -34,7 +34,7 @@ def test_validate_runs_theory_audit_and_rejects_broken_graph(tmp_path: Path, cap
     assert payload["status"] == "valid"
     assert payload["theory_audit"]["ok"] is True
     assert payload["theory_audit"]["capabilities"] == 19
-    assert payload["theory_audit"]["theories"] == 7
+    assert payload["theory_audit"]["theories"] == 8
     assert payload["theory_audit"]["error_count"] == 0
 
     # Injecting mechanism bleed into capabilities.json must fail StreamWorkspace.validate().

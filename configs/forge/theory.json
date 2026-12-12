@@ -31,7 +31,9 @@
         "generalize_compositional_discrete_arithmetic",
         "extrapolate_unseen_continuous_velocity",
         "predict_action_conditioned_continuous_kinematics",
-        "predict_coupled_grasp_and_impulsive_contact_motion"
+        "predict_coupled_grasp_and_impulsive_contact_motion",
+        "predict_nonprehensile_intermittent_contact_pushing",
+        "predict_high_dof_articulated_kinematics"
       ]
     },
     {
@@ -45,7 +47,8 @@
         "represent_conditional_multimodal_branching",
         "sustain_branch_coherent_closed_loop_rollout",
         "sustain_closed_loop_geometric_orbit",
-        "sustain_bidirectional_cross_domain_cycle"
+        "sustain_bidirectional_cross_domain_cycle",
+        "predict_high_dof_articulated_kinematics"
       ]
     }
   ],
@@ -139,13 +142,14 @@
     {
       "id": "hybrid-contact-regime-switching",
       "title": "Hybrid Contact-Discontinuity Regime Switching",
-      "status": "contested",
+      "status": "provisional",
       "doc_anchor": "6-hybrid-contact-discontinuity-regime-switching",
-      "statement": "Intermittent non-prehensile manipulation obeys a piecewise-smooth transition law whose sensitivity changes discontinuously across the zero-gap contact manifold between free-space actuator motion and stick-slip object pushing; globally smooth single-regime predictors blur across this boundary and under-predict object displacement.",
-      "falsifier": "A globally smooth single-regime online predictor without explicit contact-boundary partitioning achieves <= 5 mm joint actuator-and-object RMSE and >= 75% moving-direction accuracy on intermittent non-prehensile pushing within 480 chronological transitions.",
+      "statement": "Non-prehensile manipulation separates into smooth post-impulse ballistic glide (where object motion tracks pre-step velocity nearly linearly with zero action coupling) versus sustained intermittent pushing across coupled unilateral boundaries (actuator-object stick-slip contact, environmental support release, and actuator workspace stops). Globally smooth, non-equivariant predictors fail sustained pushing through two distinct mechanisms: blurring discontinuous active-contact Jacobians across zero gap and collapsing or exploding along zero-excitation axes during unobserved unilateral support release.",
+      "falsifier": "A globally smooth, non-inertial single-regime strictly online predictor without contact-boundary partitioning or isotropic inertial-continuation equivariance achieves <= 5 mm joint actuator-and-object RMSE, relative_mse <= 0.80, and >= 75% moving-direction accuracy across five terminal checks on sustained intermittent non-prehensile pushing within 480 chronological transitions; or, restricted strictly to in-support on-table transitions, explicit contact-gap partitioning fails to improve active-contact object RMSE or direction accuracy over an equal-capacity smooth single-regime predictor.",
       "predictions": [
-        "Error on non-prehensile pushing concentrates disproportionately on object displacement rather than free-space actuator displacement.",
-        "Explicitly separating pre-contact free-space and active-contact stick-slip local regimes reduces object displacement error below 5 mm without regressing smooth reaching or impulsive sliding."
+        "Impulsive ballistic sliding (action-decoupled post-strike glide with in-support boundary departures) is resolved below 5 mm by single-regime continuous predictors, whereas sustained non-prehensile pushing concentrates object error at active stick-slip impulses and unobserved unilateral support-release boundaries.",
+        "Decomposing held-out pushing error into in-support on-table transitions versus unobserved unilateral support-release transitions isolates a dominant normal-axis free-fall variance floor (~9+ mm if predicted displacement collapses toward zero) on top of on-table stick-slip and causal-compression error (~3-6 mm).",
+        "Factoring isotropic inertial velocity continuation (predicting contact acceleration residuals relative to pre-step velocity) together with bounded local conditioning across active-contact and workspace-stop boundaries lowers pushing RMSE below 5 mm without regressing smooth reaching, grasp-lift, or impulsive sliding."
       ],
       "capabilities": [
         "predict_nonprehensile_intermittent_contact_pushing"
@@ -164,6 +168,22 @@
       ],
       "capabilities": [
         "sustain_multi_step_closed_loop_physical_rollout"
+      ]
+    },
+    {
+      "id": "articulated-kinematic-spectral-bottleneck",
+      "title": "High-DoF Articulated Kinematic Spectral Bottlenecks",
+      "status": "provisional",
+      "doc_anchor": "8-high-dof-articulated-kinematic-spectral-bottlenecks",
+      "statement": "Predicting coordinated multi-effector displacements of a high-DoF articulated kinematic chain under strict batch_size=1 updates is limited primarily by a coupled two-sided spectral rank bottleneck rather than finite-sample count starvation alone: target-agnostic causal input compression below the input effective spectral rank aliases the articulated Jacobian row space into its nullspace (with unsupervised input-variance compression often worse than random projection), while greedy sub-rank target bases inflate truncation error above the Eckart-Young floor across broad multi-digit displacement spectra.",
+      "falsifier": "Either a strictly causal online learner restricted to a fixed, target-agnostic input compression of width d_c << r_eff(u) achieves <= 5 mm RMSE, relative_mse <= 0.80, and >= 75% moving-direction accuracy on high-DoF articulated kinematics (d_in >= 80, d_y >= 15) without target-aligned input adaptation or expanded channel rank; or a learner supplied with a full-rank (d_c >= r_eff(u)) or target-aligned (d_c >= rank(J)) causal state and full variance-aligned latent rank still fails to beat 5 mm within 480 chronological arrivals due to sample-count starvation alone.",
+      "predictions": [
+        "Holding a target-agnostic causal input bottleneck at d_c << r_eff(u) imposes a persistent relative-MSE floor near 1 - d_c / d_in that survives downstream nonlinear regression and order-of-magnitude increases in chronological sample count N.",
+        "Unsupervised input-variance compression into d_c = d_y dimensions degrades multi-effector accuracy below isotropic random projection whenever slow posture variance dominates faster actuator-velocity sensitivity, whereas target-aligned Jacobian row-space compression of the exact same width d_c = d_y reduces RMSE below 5 mm within 480 arrivals.",
+        "Expanding target-side latent basis utilization from greedily locked early-arrival subsets (k < d_z) to variance-aligned full latent rank (k = d_z) substantially lowers the irreducible Eckart-Young target floor and improves multi-effector accuracy even before input-channel expansion."
+      ],
+      "capabilities": [
+        "predict_high_dof_articulated_kinematics"
       ]
     }
   ]
