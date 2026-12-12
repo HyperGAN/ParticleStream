@@ -19,8 +19,10 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import importlib
 import json
 from pathlib import Path
+import sys
 from typing import Any
 
 BACKLOG_SCHEMA = "particlestream_discovery_backlog_v1"
@@ -200,6 +202,15 @@ def _extract_matrix_ids(entries: Any) -> list[str]:
     return out
 
 
+def _import_optional_submodule(fullname: str) -> Any:
+    if fullname in sys.modules:
+        return sys.modules[fullname]
+    try:
+        return importlib.import_module(fullname)
+    except ImportError:
+        return None
+
+
 def _load_optional_graph_state(
     root: Path,
     *,
@@ -208,16 +219,12 @@ def _load_optional_graph_state(
     studies: list[dict[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
     """Resolve audit, capability matrix, studies, and registries with lazy imports."""
-    tg_mod = None
-    studies_mod = None
-    try:
-        from . import theory_graph as tg_mod  # type: ignore[no-redef]
-    except ImportError:
-        tg_mod = None
-    try:
-        from . import studies as studies_mod  # type: ignore[no-redef]
-    except ImportError:
-        studies_mod = None
+    tg_mod = _import_optional_submodule("particlestream.theory_graph")
+    studies_mod = _import_optional_submodule("particlestream.studies")
+    has_theory_files = any(
+        (root / rel).is_file()
+        for rel in ("configs/forge/capabilities.json", "configs/forge/theory.json", "docs/theory.md")
+    )
 
     resolved_audit = audit
     if resolved_audit is None:
@@ -226,6 +233,16 @@ def _load_optional_graph_state(
                 resolved_audit = tg_mod.audit_theory_graph(root)
             except FileNotFoundError:
                 resolved_audit = _empty_audit()
+            else:
+                summary = resolved_audit.get("summary") if isinstance(resolved_audit, dict) else {}
+                if (
+                    not has_theory_files
+                    and not resolved_audit.get("ok")
+                    and not (summary or {}).get("capabilities")
+                    and not (summary or {}).get("theories")
+                    and not (summary or {}).get("tasks")
+                ):
+                    resolved_audit = _empty_audit()
         else:
             resolved_audit = _empty_audit()
 

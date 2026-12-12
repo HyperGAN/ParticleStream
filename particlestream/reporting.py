@@ -476,6 +476,64 @@ def compile_linked_reports(workspace, *, view_id=None, device=None, seed=0):
                           f"recipe is [`{best.id}`]({_recipe_link(best)}), with {p}/{total} required "
                           f"passes ({measured} measured). Complete missing evidence and address the recorded "
                           "failures without changing gates or selecting recipes per task.", ""])
+    has_theory_graph = (
+        (workspace.configs_dir / "capabilities.json").is_file()
+        and (workspace.configs_dir / "theory.json").is_file()
+    )
+    if has_theory_graph:
+        from .theory_graph import (
+            audit_theory_graph,
+            build_capability_matrix,
+            render_capability_matrix_markdown,
+            render_theory_hub_markdown,
+        )
+
+        lb_hint = {
+            "families": {
+                candidate.technique: {
+                    "candidate_id": candidate.id,
+                    "tasks": {
+                        tid: outcome["status"]
+                        for tid, outcome in _outcomes(qualifications[candidate.id])
+                    },
+                }
+                for candidate in representatives
+            }
+        }
+        matrix = build_capability_matrix(workspace.root, leaderboard=lb_hint)
+        audit = audit_theory_graph(workspace.root)
+        lines.extend([render_capability_matrix_markdown(matrix).rstrip(), ""])
+        summary = audit.get("summary", {})
+        gaps = audit.get("gaps", {})
+        lines.extend([
+            "## Theory Alignment & Open Discovery Gaps",
+            "",
+            "[Theory Hub](THEORY_HUB.md) · [Pure Theory](../../docs/theory.md) · "
+            "[Empirical Learnings](../../docs/theory-learnings.md) · "
+            "[Agent Loops](../../docs/agent-loops/README.md)",
+            "",
+            f"- **Graph audit:** `{'OK' if audit.get('ok') else 'ERRORS'}` "
+            f"({summary.get('principles', 0)} principles · {summary.get('theories', 0)} theories · "
+            f"{summary.get('capabilities', 0)} capabilities · {summary.get('tasks', 0)} tasks · "
+            f"{summary.get('isolated_edges', 0)} isolating edges)",
+            f"- **Unisolated capabilities ({len(gaps.get('unisolated_capabilities', []))}):** "
+            + (", ".join(f"`{c}`" for c in gaps.get("unisolated_capabilities", [])) or "_none_"),
+            f"- **Unexercised capabilities ({len(gaps.get('unexercised_capabilities', []))}):** "
+            + (", ".join(f"`{c}`" for c in gaps.get("unexercised_capabilities", [])) or "_none_"),
+            f"- **Unexplained capabilities ({len(gaps.get('unexplained_capabilities', []))}):** "
+            + (", ".join(f"`{c}`" for c in gaps.get("unexplained_capabilities", [])) or "_none_"),
+            f"- **Untested theories ({len(gaps.get('untested_theories', []))}):** "
+            + (", ".join(f"`{t}`" for t in gaps.get("untested_theories", [])) or "_none_"),
+            f"- **Contested theories ({len(gaps.get('contested_theories', []))}):** "
+            + (", ".join(f"`{t}`" for t in gaps.get("contested_theories", [])) or "_none_"),
+            "",
+            "Run `particlestream theory audit` and `particlestream discover backlog` to inspect or close open gaps.",
+            "",
+        ])
+        atomic_text(
+            workspace.reports_dir / "THEORY_HUB.md",
+            render_theory_hub_markdown(workspace.root, audit=audit, matrix=matrix),
+        )
     lines.extend(["## Historical declarations", "",
                   "These declarations are read-only because they lack the explicit no-replay policy "
                   "required by the current executor. Their saved artifacts remain available; stale "
@@ -513,7 +571,8 @@ def compile_linked_reports(workspace, *, view_id=None, device=None, seed=0):
                   f"# Regenerate this inventory and every linked explanation without training:",
                   f"particlestream compile --device {device}", "```", "",
                   "[Protocol](../../EXPERIMENTATION.md) · [Task contracts](EXPERIMENTS_BY_TIER.md) · "
-                  "[Experiment memory](EXPERIMENT_MEMORY.md) · [Historical interpretation](research-notes.md)", ""])
+                  "[Theory Hub](THEORY_HUB.md) · [Experiment memory](EXPERIMENT_MEMORY.md) · "
+                  "[Historical interpretation](research-notes.md)", ""])
     atomic_text(workspace.reports_dir / "technique-inventory.md", "\n".join(lines).rstrip() + "\n")
     family_paths = []
     for technique in sorted({c.technique for c in declarations.values()}):
