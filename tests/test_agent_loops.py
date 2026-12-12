@@ -817,7 +817,8 @@ def test_render_backlog_markdown_and_cli_smoke(tmp_path, capsys):
     assert out_hs["funnel"]["verified"] == 1
 
 
-def test_disk_fallback_loads_studies_without_studies_module(tmp_path):
+def test_disk_fallback_loads_studies_without_studies_module(tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "particlestream.studies", None)
     studies_dir = tmp_path / "configs/forge/studies"
     studies_dir.mkdir(parents=True)
     (studies_dir / "study-disk-hc.json").write_text(

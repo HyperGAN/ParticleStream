@@ -11,10 +11,12 @@
 
 Instead of training on shuffled i.i.d. minibatches or replay buffers, a ParticleStream learner observes a chronological stream **one frame at a time** (`batch_size=1` for both real and fake optimizer batches), serves a live prediction *before* the next observation arrives, and updates once from that single arrival using detached recurrent state.
 
-- **Single generated leaderboard**: [`reports/forge/technique-inventory.md`](reports/forge/technique-inventory.md)
-- **Declared task contracts**: [`reports/forge/EXPERIMENTS_BY_TIER.md`](reports/forge/EXPERIMENTS_BY_TIER.md)
-- **Compiled receipt digest**: [`reports/forge/EXPERIMENT_MEMORY.md`](reports/forge/EXPERIMENT_MEMORY.md)
-- **Detailed analysis & history**: [`reports/forge/research-notes.md`](reports/forge/research-notes.md) · [`EXPERIMENTATION.md`](EXPERIMENTATION.md) · [`RESEARCH_GLOSSARY.md`](RESEARCH_GLOSSARY.md)
+- **Single generated leaderboard**: [`reports/forge/technique-inventory.md`](reports/forge/technique-inventory.md) (with embedded Capability Matrix & open discovery gaps)
+- **Theory, Capability & Experiment Hub**: [`reports/forge/THEORY_HUB.md`](reports/forge/THEORY_HUB.md) · [`docs/theory.md`](docs/theory.md) · [`docs/theory-learnings.md`](docs/theory-learnings.md)
+- **Agent discovery loops & 2-worker Colab**: [`docs/agent-loops/README.md`](docs/agent-loops/README.md) · [`docs/forge-colab.md`](docs/forge-colab.md)
+- **Declared task contracts & receipt digest**: [`reports/forge/EXPERIMENTS_BY_TIER.md`](reports/forge/EXPERIMENTS_BY_TIER.md) · [`reports/forge/EXPERIMENT_MEMORY.md`](reports/forge/EXPERIMENT_MEMORY.md)
+- **Detailed analysis & protocol**: [`reports/forge/research-notes.md`](reports/forge/research-notes.md) · [`EXPERIMENTATION.md`](EXPERIMENTATION.md) · [`RESEARCH_GLOSSARY.md`](RESEARCH_GLOSSARY.md)
+- **Hugging Face surfaces**: [`HyperGAN/particlestream-forge-evidence`](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence) (Dataset) · [`HyperGAN/particlestream-leaderboard`](https://huggingface.co/spaces/HyperGAN/particlestream-leaderboard) (Static Space)
 
 ---
 
@@ -93,13 +95,24 @@ pip install -e .
 # Sync Tier 1 task, view, and candidate declarations into configs/forge/
 particlestream bootstrap
 
-# Validate all 20 tasks, views, and 44 candidates without launching training
+# Validate all 20 tasks, views, 58 candidates, and the Theory -> Capability <- Task graph
 particlestream validate
+particlestream theory audit
+particlestream theory matrix
+
+# Inspect the 4-loop discovery backlog & generate a self-contained agent loop prompt
+particlestream discover backlog
+particlestream loop prompt hill_climb
+
+# Dispatch refreshes across 2 Colab GPU workers & publish to Hugging Face (dry-run first)
+python ops/colab_forge.py plan --mode refresh --scope frontier --workers 2 --dry-run
+particlestream publish --dry-run --deploy-space
+python scripts/check_repo_bloat.py --summary
 
 # Run the qualifying global recipe across all 10 required Tier 1 tasks
 particlestream run online-feature-prior-bce --device cuda
 
-# Run the full test suite (oracle/destructive controls, RNG isolation, receipt audits)
+# Run the full test suite (oracle/destructive controls, RNG isolation, receipt & theory audits)
 pytest -q
 ```
 
@@ -208,7 +221,12 @@ See [`reports/forge/technique-inventory.md`](reports/forge/technique-inventory.m
 
 ## Repository Structure
 
-- [`particlestream/tier1.py`](particlestream/tier1.py) — Tier 1 task declarations (`TIER1_TASKS`), candidate specifications (`CANDIDATES`), `single_stream_stability` v6 view, and the `seq_image` adapter.
+- [`particlestream/forge.py`](particlestream/forge.py) — Unified `particlestream` CLI (`validate`, `run`, `compare`, `compile`, `theory`, `discover`, `loop`, `study`, `publish`) and `StreamWorkspace`.
+- [`particlestream/theory_graph.py`](particlestream/theory_graph.py) & [`particlestream/studies.py`](particlestream/studies.py) — Disintermediated `Theory -> Capability <- Task` graph, mechanism-bleed guards, Capability × Family matrix, and frozen study cards.
+- [`particlestream/agent_loops.py`](particlestream/agent_loops.py) & [`docs/agent-loops/README.md`](docs/agent-loops/README.md) — Executable 4-loop discovery engine (`experiment`, `capability`, `theory`, `hill_climb`) and playbooks.
+- [`particlestream/hf_publish.py`](particlestream/hf_publish.py), [`ops/hf_space/`](ops/hf_space/), & [`scripts/check_repo_bloat.py`](scripts/check_repo_bloat.py) — Hugging Face Dataset + Static Space publisher and Git bloat guard.
+- [`ops/colab_forge.py`](ops/colab_forge.py) & [`docs/forge-colab.md`](docs/forge-colab.md) — 2-worker Google Colab GPU orchestrator for Forge refreshes and targeted sweeps.
+- [`particlestream/tier1.py`](particlestream/tier1.py) — Tier 1 task declarations (`TIER1_TASKS`), candidate specifications (`CANDIDATES`), decoupled shared-harness hashing, and the `seq_image` adapter.
 - [`particlestream/challenges.py`](particlestream/challenges.py) — Sequential challenge streams (`VariableDwellBarsStream`, `RareModeBarsStream`, `DelayedCueStream`, `PersistentForkStream`, `CircleOrbitStream`), numerical scorers, and `render_circle_orbit_gif`.
 - [`particlestream/challenge_adapter.py`](particlestream/challenge_adapter.py) — Isolated evaluation and closed-loop rollout harnesses for Tier 1 challenges.
 - [`particlestream/online.py`](particlestream/online.py) — `OnlineSession` serving-before-arrival loop and strict batch-size-one / no-replay execution guards.

@@ -21,6 +21,8 @@ CANDIDATE = "online-bcap-adam"
 @pytest.fixture
 def mocked_workspace(tmp_path, monkeypatch):
     shutil.copytree(ROOT / "configs/forge", tmp_path / "configs/forge")
+    (tmp_path / "docs").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / "docs/theory.md", tmp_path / "docs/theory.md")
     workspace = StreamWorkspace(tmp_path, registry=REGISTRY)
     calls, compile_calls, outcomes = [], [], {}
 
