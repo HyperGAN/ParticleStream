@@ -121,10 +121,24 @@ def test_discover_backlog_and_loop_cli(tmp_path: Path, capsys):
     assert len(event["artifacts"]) == 2
     assert (ws_root / "runs/forge/loop-events.jsonl").is_file()
 
+    assert main([
+        "--root", str(ws_root), "loop", "log",
+        "--loop", "hill_climb",
+        "--action", "verify_control",
+        "--target", "predict_nonprehensile_intermittent_contact_pushing",
+        "--status", "audited",
+        "--study", "frontier-contact-push-regime",
+        "--summary", "Verified singular --artifact playbook syntax",
+        "--artifact", "reports/forge/THEORY_HUB.md",
+    ]) == 0
+    event2 = json.loads(capsys.readouterr().out)
+    assert event2["artifacts"] == ["reports/forge/THEORY_HUB.md"]
+
     assert main(["--root", str(ws_root), "loop", "history", "--limit", "5", "--json"]) == 0
     hist = json.loads(capsys.readouterr().out)
-    assert hist["total_events"] == 1
+    assert hist["total_events"] == 2
     assert hist["funnel"]["discovered"] == 1
+    assert hist["funnel"]["audited"] == 1
 
     assert main(["--root", str(ws_root), "loop", "history"]) == 0
     assert "Loop History" in capsys.readouterr().out
@@ -224,6 +238,20 @@ def test_publish_cli_dry_run_with_deploy_space_and_mocked_verify(tmp_path: Path,
     live_out = json.loads(capsys.readouterr().out)
     assert live_out["verification"]["ok"] is True
     assert live_out["verification"]["revision"] == "a" * 40
+
+    # Non-dry-run publish --verify must exit non-zero when verification fails.
+    monkeypatch.setattr(
+        hf_publish,
+        "verify_hf_surfaces",
+        lambda **kwargs: {"ok": False, "errors": ["space 404"]},
+    )
+    assert main([
+        "--root", str(ws_root), "publish", "--no-media", "--verify",
+        "--repo", "HyperGAN/particlestream-forge-evidence",
+        "--space-repo", "HyperGAN/particlestream-leaderboard",
+    ]) == 2
+    failed_out = json.loads(capsys.readouterr().out)
+    assert failed_out["verification"]["ok"] is False
 
 
 def test_compile_reports_embeds_capability_matrix_and_writes_theory_hub(tmp_path: Path):

@@ -284,7 +284,7 @@ def main(argv=None):
     loop_log.add_argument("--status", required=True)
     loop_log.add_argument("--study-id", "--study", dest="study_id", default=None)
     loop_log.add_argument("--summary", default="")
-    loop_log.add_argument("--artifacts", action="append", default=None)
+    loop_log.add_argument("--artifacts", "--artifact", dest="artifacts", action="append", default=None)
 
     loop_history = loop_sub.add_parser("history", help="Summarize recent loop runs, conversion funnel, and dead ends")
     loop_history.add_argument("--limit", type=int, default=20)
@@ -568,6 +568,8 @@ def main(argv=None):
                         revision=dataset_result.get("hf_revision"),
                     )
             print(json.dumps(json_safe(output), indent=2, sort_keys=True, allow_nan=False))
+            if args.verify and not args.dry_run and not output["verification"].get("ok"):
+                return 2
             return 0
         elif args.command == "compare":
             workspace.validate()
