@@ -1,18 +1,21 @@
 {
   "all_finite": true,
   "artifacts": {
+    "candidate_implementation": {
+      "gail_prior.py": "3a2c31ee0b818c004dbab621bb18ba78573f05a163dbf1e57797db84edb44d1e"
+    },
     "compute": {
       "critic_parameters": 9473,
-      "cuda_peak_allocated_bytes": 9582080,
+      "cuda_peak_allocated_bytes": 10037248,
       "evaluation_d_forwards": 0,
       "evaluation_g_forwards": 624,
-      "evaluation_seconds": 1.1955096238525584,
+      "evaluation_seconds": 2.43826701699993,
       "generator_parameters": 6385,
       "optimizer_updates": 192,
-      "process_peak_rss_kib": 2714968,
+      "process_peak_rss_kib": 2396496,
       "serving_d_forwards": 0,
       "serving_g_forwards": 192,
-      "training_and_evaluation_seconds": 3.7275722129270434,
+      "training_and_evaluation_seconds": 7.754498815000034,
       "training_d_forwards": 1152,
       "training_g_forwards": 384
     },
@@ -71,26 +74,21 @@
       }
     },
     "frozen_probe_eps": "zero",
-    "gif_sha256": "8cbba9b6cb327f038f89b64192c05202b6d9039fb5eb35b7e1f99cd46a0073ca",
+    "gif_sha256": "099c5d77af0fdcefab5bc5bee5c4421cb1661517e52b35c817fc4e91e56face9",
     "goal_gif": "gifs/online-gail-bcap-momentum_seq_minimal_addition2bit.gif",
     "implementation": {
       "_build_recipe": "deb6eb3635ce86cb6ff19b149b93a24b260d4fd6dbcae873dd62e8e363783048",
       "_init_module": "bfd182f41558d7bfe4287b00f9233248ddaedf515f4b3169923b05418033fad2",
-      "balanced_transport.py": "f0ce6eeeeaa1bbf69d0ed3b3f263b58bad64351e46485315c85ea19b631397c3",
       "challenge_adapter.py": "ce2a01269b6dea97b894211617f4afa08a985266b83d49e0d081e3a854c59f57",
       "challenges.py": "12bf028bd85af82af030729c325c43900de9679e4c63905f448778ebde87db11",
-      "feature_prior.py": "d0eac916455cb5d54530d09c6bd9aa8be25b7147de9c6bc966cc10faecfb59b7",
-      "gail_prior.py": "3a2c31ee0b818c004dbab621bb18ba78573f05a163dbf1e57797db84edb44d1e",
       "memory.py": "2507b132b0e3bf928022adc6300cf943e3279e5770ec4e870dde99ed46222087",
-      "minimal_adapter.py": "1f35220fa9764872c455b89a8e89204f8a43d804e3d997913ca106d2a9f717aa",
+      "minimal_adapter.py": "e5ea57c2e664b204e9b58dee90428a87056c66f2c141b4eb73ad688a1a8bc427",
       "minimal_online.py": "04a1c2fe5b9581f13a342c2f1af63778758edab2e4e8f32f8bc3fd0b4224abe7",
       "minimal_tasks.py": "1b732c4d20bec9bd4abe8fa3cee83776a3ec45ac5d7088bb420a43386dcd7864",
       "minimal_velocity.py": "04bbf58c8027a8a1eeffaf00b10cb993510ac4641c5f919b568b19b5f21ffc9e",
       "models.py": "f12130a1abc0339833f1c7a87dc479401a1d38e55b9879b6ebc1a5643dacbcaa",
       "online.py": "0dda4a54b7a56d60d882a584947a40534bb07436270daf1bbd71372ced19c2a7",
-      "residual_prior.py": "3efd5bb46bca5f7d8c60d57b02d75b70735c226240ad4251ec1adf318e7875aa",
       "streams.py": "c2920e6d1b3ec1e038f49f19e4b27aa681cbe037aae451bc1f6f9c54e4145fc6",
-      "subspace_prior.py": "de19f14aa5b51b486b1b2349d0d45d3752a67f89dfc82404a427efe631c385aa",
       "transport.py": "bd7aced2de55d79c3b189b095d380a0860f32078ae48a1f9d3625a2532e098ca"
     },
     "memory_policy": {
@@ -145,7 +143,7 @@
       "updates": 192,
       "warmup_arrivals": 192
     },
-    "particlegan_version": "0.9.7",
+    "particlegan_version": "0.18.0",
     "recipe_delta": {},
     "resolved_recipe": {
       "adam_variant": "pytorch",
@@ -174,6 +172,8 @@
       "birth_death_space": "data",
       "bispf_gate_overrides": [],
       "bispf_shape_gates": true,
+      "conditional_energy_samples": 8,
+      "conditional_energy_weight": 0.0,
       "conditioning": "scalar",
       "constraint_geometry_mode": "none",
       "continuous_policy": null,
@@ -197,8 +197,10 @@
       "encoder_mode": "none",
       "eps": 1e-08,
       "generator_gradient_response": "none",
+      "imputer_component_weight": 0.0,
       "input_noise_anneal_end": 0.1,
       "input_noise_std": 0.0,
+      "joint_reconstruction_weight": 0.0,
       "kappa_radial": 1.0,
       "kinetic_transport_local_weight": 0.0,
       "kinetic_transport_projections": 32,
@@ -218,6 +220,8 @@
       "lr_decay_steps": 50000,
       "lr_floor": 0.05,
       "lr_schedule": "cosine",
+      "masked_mixture_weight": 0.0,
+      "masked_transport_weight": 0.0,
       "model": "gan",
       "name": "bcap_adam",
       "network_lr_floor": 0.05,
@@ -262,10 +266,53 @@
       "reg_coeff_anneal_end": 0.2,
       "reg_coeff_end": null,
       "reg_every": 1,
+      "reg_fake_weight": 1.0,
       "reg_kappa": 1.0,
+      "reg_real_weight": 1.0,
       "reopen_anchor": "hold",
       "reopen_guard": null,
       "reopen_signal": "data",
+      "rgdt_conformal_horizon": true,
+      "rgdt_fiber_residual_weight": 0.0,
+      "rgdt_macro_slack_weight": 0.0,
+      "rgdt_manifold_chart_weight": 0.0,
+      "rhbi_ae_coord_whiten": false,
+      "rhbi_akt_horizon": false,
+      "rhbi_akt_mode": "sqrt",
+      "rhbi_beta_ell": 0.1,
+      "rhbi_c_max": 20.0,
+      "rhbi_chord_weight": 0.0,
+      "rhbi_cond_ot_mode": "kernel_ed",
+      "rhbi_cond_ot_weight": 0.0,
+      "rhbi_cond_step_damp": 0.0,
+      "rhbi_conditional_fibre": "joint",
+      "rhbi_critic_weight": 0.0,
+      "rhbi_cvx_mu_gain": 0.4,
+      "rhbi_eps": 0.1,
+      "rhbi_fibre_rel_blend": 0.0,
+      "rhbi_gamma_gauge": 0.0,
+      "rhbi_iters": 8,
+      "rhbi_lambda_floor": 0.0,
+      "rhbi_nn_quantile": 0.25,
+      "rhbi_rapidity_screening": true,
+      "rhbi_relativistic_weight": 0.0,
+      "rhbi_rho": 2.0,
+      "rhbi_scale_log_odds": false,
+      "rhbi_self_coupling": "hollow",
+      "rhbi_settle_beta": 0.0,
+      "rhbi_settle_mode": "residual",
+      "rhbi_simplex_chart_weight": 0.0,
+      "rhbi_simplex_curve_settle": false,
+      "rhbi_simplex_macro_settle": false,
+      "rhbi_simplex_weight": 0.0,
+      "rhbi_slack_gain": 0.0,
+      "rhbi_step_damp": 0.0,
+      "rhbi_support_completion": false,
+      "rhbi_tail_spill_gain": 0.0,
+      "rhbi_tau": 2.0,
+      "rhbi_thermal_shock_mu": 0.15,
+      "rhbi_thermal_tau": 0.0,
+      "rhbi_weight": 0.0,
       "routing_temperature": 0.25,
       "row_evidence_exclude": true,
       "row_evidence_gate": false,
@@ -276,6 +323,18 @@
       "serve_average": 0.0,
       "sigma_rel": 0.0,
       "standardize": false,
+      "t1_iso_weight": 0.6,
+      "t1_laguerre_lr": 0.015,
+      "t1_max_prototypes": 256,
+      "t1_prior_row_lr": 0.06,
+      "t1_pullback_weight": 0.0,
+      "t1c_chart_capacity": 256,
+      "t1c_chart_weight": 0.0,
+      "t1c_cond_drift_deconflict": false,
+      "t1c_grad_deconflict": 0.0,
+      "t1c_halo_mult": 2.1,
+      "t1c_multiscale_horizon": false,
+      "t1c_weight": 0.0,
       "table_release_rule": "any",
       "total_steps": 192,
       "training_precision": "float32",
@@ -295,7 +354,7 @@
       ],
       "weights": "live"
     },
-    "torch_version": "2.15.0+cu132",
+    "torch_version": "2.14.1+cu130",
     "transport": {
       "assignment_mass": [
         6.0,
@@ -806,7 +865,7 @@
       "generator_sampling": "current_observation_gail_posterior",
       "krr_count": 0,
       "last_advantage_gain": 1.2003923654556274,
-      "last_reconstruction_binary_cross_entropy": 0.0004013305006083101,
+      "last_reconstruction_binary_cross_entropy": 0.00040133052971214056,
       "last_style_bonus": 0.5718057155609131,
       "manipulator": {
         "class": "particlestream.gail_prior.GAILConditionalReconstruction",
@@ -893,24 +952,24 @@
     }
   },
   "binding": {
-    "adapter_source_sha256": "1f35220fa9764872c455b89a8e89204f8a43d804e3d997913ca106d2a9f717aa",
+    "adapter_source_sha256": "e5ea57c2e664b204e9b58dee90428a87056c66f2c141b4eb73ad688a1a8bc427",
     "candidate_fingerprint": "afe55ca27079ef913fe69606c46a3c962c6a9bdfd4a51da438d2be03a7426e0b",
     "device": "cuda",
-    "engine_source_sha256": "f9b1bdb63c640ec7f6bd3036bf40e71cbf2bae7cc3cf8019b6629f77ceda2774",
+    "engine_source_sha256": "1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f",
     "namespace": "particlegan_forge",
     "rng_version": "forge-rng-v1",
     "seed": 0,
-    "task_fingerprint": "f93af4c0b3aac6ea2ef75f9b764cdf45f393b42b8017ec3579c5f1d565cd8cb3"
+    "task_fingerprint": "206bbdb1c86aeb505465bcbb5f9232b290de0936dd3e9c1e909011780c222074"
   },
   "candidate_fingerprint": "afe55ca27079ef913fe69606c46a3c962c6a9bdfd4a51da438d2be03a7426e0b",
   "candidate_id": "online-gail-bcap-momentum",
-  "cohort_key": "fb1871a7edada4cff3809d7fae18d256b45487ce848717167a5640f93c25a878",
-  "completed_at": "2026-11-14T03:39:46.496+00:00",
+  "cohort_key": "3e3d7a6d010514ae415348a201b84b91cdce06646691c860118063fcead84b7b",
+  "completed_at": "2026-12-12T19:53:55.993+00:00",
   "completed_steps": 192,
   "cost": {
     "completed_steps": 192,
     "timeout_seconds": 300,
-    "wall_seconds": 5.7591
+    "wall_seconds": 12.0651
   },
   "device": "cuda",
   "error": null,
@@ -924,12 +983,12 @@
       "heldout_carry_accuracy": 0.0,
       "heldout_exact_accuracy": 0.0,
       "heldout_invalid_fraction": 0.0,
-      "heldout_min_bit_confidence": 8.257924832832941e-08,
-      "live_prequential_rmse": 0.002639953589095967,
+      "heldout_min_bit_confidence": 8.25782962010635e-08,
+      "live_prequential_rmse": 0.00263995281784446,
       "seen_carry_accuracy": 1.0,
       "seen_exact_accuracy": 1.0,
       "seen_invalid_fraction": 0.0,
-      "seen_min_bit_confidence": 0.9756010174751282
+      "seen_min_bit_confidence": 0.9756009578704834
     },
     "required_terminal_checks": 5,
     "status": "FAIL",
@@ -939,12 +998,12 @@
     "heldout_carry_accuracy": 0.0,
     "heldout_exact_accuracy": 0.0,
     "heldout_invalid_fraction": 0.0,
-    "heldout_min_bit_confidence": 8.257924832832941e-08,
-    "live_prequential_rmse": 0.002639953589095967,
+    "heldout_min_bit_confidence": 8.25782962010635e-08,
+    "live_prequential_rmse": 0.00263995281784446,
     "seen_carry_accuracy": 1.0,
     "seen_exact_accuracy": 1.0,
     "seen_invalid_fraction": 0.0,
-    "seen_min_bit_confidence": 0.9756010174751282
+    "seen_min_bit_confidence": 0.9756009578704834
   },
   "observations": [
     {
@@ -962,8 +1021,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 0.009272498078644276,
-        "live_prequential_rmse": 0.3007207829505205
+        "heldout_min_bit_confidence": 0.009272475726902485,
+        "live_prequential_rmse": 0.30072078481316566
       },
       "step": 16
     },
@@ -972,8 +1031,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 0.023240933194756508,
-        "live_prequential_rmse": 0.25820944644510746
+        "heldout_min_bit_confidence": 0.023240920156240463,
+        "live_prequential_rmse": 0.258209440857172
       },
       "step": 24
     },
@@ -982,8 +1041,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 0.00014180481957737356,
-        "live_prequential_rmse": 0.1844342639669776
+        "heldout_min_bit_confidence": 0.0001418044266756624,
+        "live_prequential_rmse": 0.1844342527911067
       },
       "step": 32
     },
@@ -992,8 +1051,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 3.4150701821999974e-07,
-        "live_prequential_rmse": 0.19365702290087938
+        "heldout_min_bit_confidence": 3.4150440342273214e-07,
+        "live_prequential_rmse": 0.1936570666730404
       },
       "step": 40
     },
@@ -1002,8 +1061,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 0.008468450047075748,
-        "live_prequential_rmse": 0.14208246394991875
+        "heldout_min_bit_confidence": 0.008468418382108212,
+        "live_prequential_rmse": 0.14208246115595102
       },
       "step": 48
     },
@@ -1012,8 +1071,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 7.380727993222536e-07,
-        "live_prequential_rmse": 0.10925140883773565
+        "heldout_min_bit_confidence": 7.380819511126901e-07,
+        "live_prequential_rmse": 0.10925139556638896
       },
       "step": 56
     },
@@ -1022,8 +1081,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 0.00046887187636457384,
-        "live_prequential_rmse": 0.12288289575371891
+        "heldout_min_bit_confidence": 0.0004688696644734591,
+        "live_prequential_rmse": 0.12288283207453787
       },
       "step": 64
     },
@@ -1032,8 +1091,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 2.5704524730940648e-08,
-        "live_prequential_rmse": 0.09715977206360549
+        "heldout_min_bit_confidence": 2.570413393243598e-08,
+        "live_prequential_rmse": 0.09715976181905717
       },
       "step": 72
     },
@@ -1042,8 +1101,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 1.1644223150142352e-06,
-        "live_prequential_rmse": 0.06988317624200135
+        "heldout_min_bit_confidence": 1.1644267488009064e-06,
+        "live_prequential_rmse": 0.06988318762159906
       },
       "step": 80
     },
@@ -1052,8 +1111,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 3.275173128258757e-07,
-        "live_prequential_rmse": 0.0663474943721667
+        "heldout_min_bit_confidence": 3.275220024079317e-07,
+        "live_prequential_rmse": 0.06634759611915797
       },
       "step": 88
     },
@@ -1062,8 +1121,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 1.3229155229055323e-05,
-        "live_prequential_rmse": 0.06112310430034995
+        "heldout_min_bit_confidence": 1.3229128853708971e-05,
+        "live_prequential_rmse": 0.06112311937613413
       },
       "step": 96
     },
@@ -1072,8 +1131,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 3.6790657986784936e-07,
-        "live_prequential_rmse": 0.013076242641545832
+        "heldout_min_bit_confidence": 3.6790552826460043e-07,
+        "live_prequential_rmse": 0.013076233968604356
       },
       "step": 104
     },
@@ -1083,7 +1142,7 @@
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
         "heldout_min_bit_confidence": 6.984669198573101e-08,
-        "live_prequential_rmse": 0.03360996945411898
+        "live_prequential_rmse": 0.033609946083743125
       },
       "step": 112
     },
@@ -1092,8 +1151,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 6.050165666238172e-07,
-        "live_prequential_rmse": 0.00935567179840291
+        "heldout_min_bit_confidence": 6.050142360436439e-07,
+        "live_prequential_rmse": 0.009355671070807148
       },
       "step": 120
     },
@@ -1102,8 +1161,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 5.673677705431146e-08,
-        "live_prequential_rmse": 0.006112573595601134
+        "heldout_min_bit_confidence": 5.6736674025614775e-08,
+        "live_prequential_rmse": 0.006112572009442374
       },
       "step": 128
     },
@@ -1112,8 +1171,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 9.922635513248679e-08,
-        "live_prequential_rmse": 0.005058811693743337
+        "heldout_min_bit_confidence": 9.922579380372554e-08,
+        "live_prequential_rmse": 0.005058808972535189
       },
       "step": 136
     },
@@ -1123,7 +1182,7 @@
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
         "heldout_min_bit_confidence": 1.1636934971193114e-07,
-        "live_prequential_rmse": 0.004000027485744795
+        "live_prequential_rmse": 0.004000024899141863
       },
       "step": 144
     },
@@ -1132,8 +1191,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 5.808281500208068e-08,
-        "live_prequential_rmse": 0.002173461041820701
+        "heldout_min_bit_confidence": 5.8082587628405236e-08,
+        "live_prequential_rmse": 0.002173460576159414
       },
       "step": 152
     },
@@ -1142,8 +1201,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 6.237737437686519e-08,
-        "live_prequential_rmse": 0.002970055695186602,
+        "heldout_min_bit_confidence": 6.237749516913027e-08,
+        "live_prequential_rmse": 0.002970054829347646,
         "seen_carry_accuracy": 1.0,
         "seen_exact_accuracy": 1.0,
         "seen_invalid_fraction": 0.0,
@@ -1157,11 +1216,11 @@
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
         "heldout_min_bit_confidence": 8.864175526923646e-08,
-        "live_prequential_rmse": 0.002826954678312177,
+        "live_prequential_rmse": 0.0028269543290662114,
         "seen_carry_accuracy": 1.0,
         "seen_exact_accuracy": 1.0,
         "seen_invalid_fraction": 0.0,
-        "seen_min_bit_confidence": 0.9745294451713562
+        "seen_min_bit_confidence": 0.9745295643806458
       },
       "step": 168
     },
@@ -1171,7 +1230,7 @@
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
         "heldout_min_bit_confidence": 5.8974421790480847e-08,
-        "live_prequential_rmse": 0.0017388126034347806,
+        "live_prequential_rmse": 0.001738812388794031,
         "seen_carry_accuracy": 1.0,
         "seen_exact_accuracy": 1.0,
         "seen_invalid_fraction": 0.0,
@@ -1184,8 +1243,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 5.802579039482225e-08,
-        "live_prequential_rmse": 0.0024241426654043607,
+        "heldout_min_bit_confidence": 5.802566960255717e-08,
+        "live_prequential_rmse": 0.0024241402607003693,
         "seen_carry_accuracy": 1.0,
         "seen_exact_accuracy": 1.0,
         "seen_invalid_fraction": 0.0,
@@ -1198,12 +1257,12 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 8.257924832832941e-08,
-        "live_prequential_rmse": 0.002639953589095967,
+        "heldout_min_bit_confidence": 8.25782962010635e-08,
+        "live_prequential_rmse": 0.00263995281784446,
         "seen_carry_accuracy": 1.0,
         "seen_exact_accuracy": 1.0,
         "seen_invalid_fraction": 0.0,
-        "seen_min_bit_confidence": 0.9756010174751282
+        "seen_min_bit_confidence": 0.9756009578704834
       },
       "step": 192
     }
@@ -1309,18 +1368,18 @@
     },
     "runtime": {
       "rng": "torch.Generator",
-      "torch": "2.15.0+cu132"
+      "torch": "2.14.1+cu130"
     },
     "seed": 0,
     "version": "forge-rng-v1"
   },
   "schema_version": 2,
   "seed": 0,
-  "task_fingerprint": "f93af4c0b3aac6ea2ef75f9b764cdf45f393b42b8017ec3579c5f1d565cd8cb3",
+  "task_fingerprint": "206bbdb1c86aeb505465bcbb5f9232b290de0936dd3e9c1e909011780c222074",
   "task_id": "seq_minimal_addition2bit",
   "technique": "GAIL-BCAP",
   "terminal_passing": 0,
-  "timestamp": "2026-11-14T03:39:46.496+00:00",
+  "timestamp": "2026-12-12T19:53:55.993+00:00",
   "unintended_rng_deviations": 0,
   "verdict": "FAIL"
 }

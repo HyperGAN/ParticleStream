@@ -1,7 +1,7 @@
 ---
 title: ParticleStream Leaderboard
 emoji: 🌊
-colorFrom: cyan
+colorFrom: blue
 colorTo: indigo
 sdk: static
 pinned: false

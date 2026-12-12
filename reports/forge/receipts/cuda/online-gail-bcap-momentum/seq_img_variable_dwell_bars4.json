@@ -1,22 +1,20 @@
 {
   "all_finite": true,
   "artifacts": {
-    "gif_sha256": "df34358251dd8708b8c9878d3210c01318421a0359c929350d6c3eaff2dca5f3",
+    "candidate_implementation": {
+      "gail_prior.py": "3a2c31ee0b818c004dbab621bb18ba78573f05a163dbf1e57797db84edb44d1e"
+    },
+    "gif_sha256": "6c821588afa7eef7f44230f320659bc0aea5d79a097344e6c1f4b533201f214f",
     "goal_gif": "gifs/online-gail-bcap-momentum_seq_img_variable_dwell_bars4.gif",
     "implementation": {
       "_build_recipe": "deb6eb3635ce86cb6ff19b149b93a24b260d4fd6dbcae873dd62e8e363783048",
       "_init_module": "bfd182f41558d7bfe4287b00f9233248ddaedf515f4b3169923b05418033fad2",
-      "balanced_transport.py": "f0ce6eeeeaa1bbf69d0ed3b3f263b58bad64351e46485315c85ea19b631397c3",
       "challenge_adapter.py": "ce2a01269b6dea97b894211617f4afa08a985266b83d49e0d081e3a854c59f57",
       "challenges.py": "12bf028bd85af82af030729c325c43900de9679e4c63905f448778ebde87db11",
-      "feature_prior.py": "d0eac916455cb5d54530d09c6bd9aa8be25b7147de9c6bc966cc10faecfb59b7",
-      "gail_prior.py": "3a2c31ee0b818c004dbab621bb18ba78573f05a163dbf1e57797db84edb44d1e",
       "memory.py": "2507b132b0e3bf928022adc6300cf943e3279e5770ec4e870dde99ed46222087",
       "models.py": "f12130a1abc0339833f1c7a87dc479401a1d38e55b9879b6ebc1a5643dacbcaa",
       "online.py": "0dda4a54b7a56d60d882a584947a40534bb07436270daf1bbd71372ced19c2a7",
-      "residual_prior.py": "3efd5bb46bca5f7d8c60d57b02d75b70735c226240ad4251ec1adf318e7875aa",
       "streams.py": "c2920e6d1b3ec1e038f49f19e4b27aa681cbe037aae451bc1f6f9c54e4145fc6",
-      "subspace_prior.py": "de19f14aa5b51b486b1b2349d0d45d3752a67f89dfc82404a427efe631c385aa",
       "transport.py": "bd7aced2de55d79c3b189b095d380a0860f32078ae48a1f9d3625a2532e098ca"
     },
     "memory_policy": {
@@ -67,7 +65,7 @@
       "updates": 480,
       "warmup_arrivals": 0
     },
-    "particlegan_version": "0.9.7",
+    "particlegan_version": "0.18.0",
     "resolved_recipe": {
       "adam_variant": "pytorch",
       "alpha_bar": [
@@ -95,6 +93,8 @@
       "birth_death_space": "data",
       "bispf_gate_overrides": [],
       "bispf_shape_gates": true,
+      "conditional_energy_samples": 8,
+      "conditional_energy_weight": 0.0,
       "conditioning": "scalar",
       "constraint_geometry_mode": "none",
       "continuous_policy": null,
@@ -118,8 +118,10 @@
       "encoder_mode": "none",
       "eps": 1e-08,
       "generator_gradient_response": "none",
+      "imputer_component_weight": 0.0,
       "input_noise_anneal_end": 0.1,
       "input_noise_std": 0.0,
+      "joint_reconstruction_weight": 0.0,
       "kappa_radial": 1.0,
       "kinetic_transport_local_weight": 0.0,
       "kinetic_transport_projections": 32,
@@ -139,6 +141,8 @@
       "lr_decay_steps": 50000,
       "lr_floor": 0.05,
       "lr_schedule": "cosine",
+      "masked_mixture_weight": 0.0,
+      "masked_transport_weight": 0.0,
       "model": "gan",
       "name": "bcap_adam",
       "network_lr_floor": 0.05,
@@ -183,10 +187,53 @@
       "reg_coeff_anneal_end": 0.2,
       "reg_coeff_end": null,
       "reg_every": 1,
+      "reg_fake_weight": 1.0,
       "reg_kappa": 1.0,
+      "reg_real_weight": 1.0,
       "reopen_anchor": "hold",
       "reopen_guard": null,
       "reopen_signal": "data",
+      "rgdt_conformal_horizon": true,
+      "rgdt_fiber_residual_weight": 0.0,
+      "rgdt_macro_slack_weight": 0.0,
+      "rgdt_manifold_chart_weight": 0.0,
+      "rhbi_ae_coord_whiten": false,
+      "rhbi_akt_horizon": false,
+      "rhbi_akt_mode": "sqrt",
+      "rhbi_beta_ell": 0.1,
+      "rhbi_c_max": 20.0,
+      "rhbi_chord_weight": 0.0,
+      "rhbi_cond_ot_mode": "kernel_ed",
+      "rhbi_cond_ot_weight": 0.0,
+      "rhbi_cond_step_damp": 0.0,
+      "rhbi_conditional_fibre": "joint",
+      "rhbi_critic_weight": 0.0,
+      "rhbi_cvx_mu_gain": 0.4,
+      "rhbi_eps": 0.1,
+      "rhbi_fibre_rel_blend": 0.0,
+      "rhbi_gamma_gauge": 0.0,
+      "rhbi_iters": 8,
+      "rhbi_lambda_floor": 0.0,
+      "rhbi_nn_quantile": 0.25,
+      "rhbi_rapidity_screening": true,
+      "rhbi_relativistic_weight": 0.0,
+      "rhbi_rho": 2.0,
+      "rhbi_scale_log_odds": false,
+      "rhbi_self_coupling": "hollow",
+      "rhbi_settle_beta": 0.0,
+      "rhbi_settle_mode": "residual",
+      "rhbi_simplex_chart_weight": 0.0,
+      "rhbi_simplex_curve_settle": false,
+      "rhbi_simplex_macro_settle": false,
+      "rhbi_simplex_weight": 0.0,
+      "rhbi_slack_gain": 0.0,
+      "rhbi_step_damp": 0.0,
+      "rhbi_support_completion": false,
+      "rhbi_tail_spill_gain": 0.0,
+      "rhbi_tau": 2.0,
+      "rhbi_thermal_shock_mu": 0.15,
+      "rhbi_thermal_tau": 0.0,
+      "rhbi_weight": 0.0,
       "routing_temperature": 0.25,
       "row_evidence_exclude": true,
       "row_evidence_gate": false,
@@ -197,6 +244,18 @@
       "serve_average": 0.0,
       "sigma_rel": 0.0,
       "standardize": false,
+      "t1_iso_weight": 0.6,
+      "t1_laguerre_lr": 0.015,
+      "t1_max_prototypes": 256,
+      "t1_prior_row_lr": 0.06,
+      "t1_pullback_weight": 0.0,
+      "t1c_chart_capacity": 256,
+      "t1c_chart_weight": 0.0,
+      "t1c_cond_drift_deconflict": false,
+      "t1c_grad_deconflict": 0.0,
+      "t1c_halo_mult": 2.1,
+      "t1c_multiscale_horizon": false,
+      "t1c_weight": 0.0,
       "table_release_rule": "any",
       "total_steps": 480,
       "training_precision": "float32",
@@ -204,7 +263,7 @@
       "ucd_weight": 0.02,
       "z_dim": 8
     },
-    "torch_version": "2.15.0+cu132",
+    "torch_version": "2.14.1+cu130",
     "transport": {
       "assignment_mass": [
         20.0,
@@ -329,9 +388,9 @@
       "gail_updates": 480,
       "generator_sampling": "current_observation_gail_posterior",
       "krr_count": 0,
-      "last_advantage_gain": 1.0671430826187134,
-      "last_reconstruction_binary_cross_entropy": 0.3258829712867737,
-      "last_style_bonus": 0.42309287190437317,
+      "last_advantage_gain": 1.0670806169509888,
+      "last_reconstruction_binary_cross_entropy": 0.3258934020996094,
+      "last_style_bonus": 0.422402948141098,
       "manipulator": {
         "class": "particlestream.gail_prior.GAILConditionalReconstruction",
         "config": {
@@ -404,9 +463,9 @@
       "probe_forwards": 0,
       "quantization_ema": 0.0,
       "residual_cov_trace": 0.0,
-      "return_mean": 0.7623823285102844,
-      "return_std": 0.027884649112820625,
-      "return_trace": 0.7699633836746216,
+      "return_mean": 0.7623811960220337,
+      "return_std": 0.0278843492269516,
+      "return_trace": 0.7699540853500366,
       "schedule_free_law": "live_weights_v1",
       "schedule_free_steps": 0,
       "serving_sampling": "row_midpoint_empirical_quantiles_v1",
@@ -417,24 +476,24 @@
     }
   },
   "binding": {
-    "adapter_source_sha256": "66d5710e6dd33f957e723c8ec5ed6bdc50d01d3482470691656c939f15e9deaa",
+    "adapter_source_sha256": "d46d703d869d453ff1115f8ebe9693cc23163bf07f22d42271cb0b700a2970cc",
     "candidate_fingerprint": "afe55ca27079ef913fe69606c46a3c962c6a9bdfd4a51da438d2be03a7426e0b",
     "device": "cuda",
-    "engine_source_sha256": "f9b1bdb63c640ec7f6bd3036bf40e71cbf2bae7cc3cf8019b6629f77ceda2774",
+    "engine_source_sha256": "1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f",
     "namespace": "particlegan_forge",
     "rng_version": "forge-rng-v1",
     "seed": 0,
-    "task_fingerprint": "269f174fc90d92397f5f2c6bebc722c92ed7f8314d2a280a705b09b85532722b"
+    "task_fingerprint": "a808d318041bd70131fe19d016ab5000e6da839215b36016b9a35a25f54163d9"
   },
   "candidate_fingerprint": "afe55ca27079ef913fe69606c46a3c962c6a9bdfd4a51da438d2be03a7426e0b",
   "candidate_id": "online-gail-bcap-momentum",
-  "cohort_key": "cd1c6a745a0f4d34b01a9e1d7e34a5cf90f07776b809e6677186a4fb391db9eb",
-  "completed_at": "2026-11-14T03:37:51.762+00:00",
+  "cohort_key": "f18b9fbf87a53d40ca1ba90dab16dbcdfdb8f90fc4d93e30a08b5c7c1316bb0d",
+  "completed_at": "2026-12-12T19:53:43.896+00:00",
   "completed_steps": 480,
   "cost": {
     "completed_steps": 480,
     "timeout_seconds": 300,
-    "wall_seconds": 7.9471
+    "wall_seconds": 16.1895
   },
   "device": "cuda",
   "error": null,
@@ -445,8 +504,8 @@
       "finite_template_tv": 0.0,
       "hq": 1.0,
       "live_predictions": 480.0,
-      "live_prequential_rmse": 0.457592,
-      "mean_rmse": 0.016884,
+      "live_prequential_rmse": 0.457601,
+      "mean_rmse": 0.016912,
       "modes": 4.0
     },
     "required_terminal_checks": 5,
@@ -457,8 +516,8 @@
     "finite_template_tv": 0.0,
     "hq": 1.0,
     "live_predictions": 480.0,
-    "live_prequential_rmse": 0.457592,
-    "mean_rmse": 0.016884,
+    "live_prequential_rmse": 0.457601,
+    "mean_rmse": 0.016912,
     "modes": 4.0
   },
   "observations": [
@@ -665,8 +724,8 @@
         "finite_template_tv": 0.03125,
         "hq": 1.0,
         "live_predictions": 380.0,
-        "live_prequential_rmse": 0.418891,
-        "mean_rmse": 0.022776,
+        "live_prequential_rmse": 0.418887,
+        "mean_rmse": 0.02278,
         "modes": 4.0
       },
       "step": 380
@@ -676,8 +735,8 @@
         "finite_template_tv": 0.03125,
         "hq": 1.0,
         "live_predictions": 400.0,
-        "live_prequential_rmse": 0.370927,
-        "mean_rmse": 0.02156,
+        "live_prequential_rmse": 0.370921,
+        "mean_rmse": 0.021565,
         "modes": 4.0
       },
       "step": 400
@@ -687,8 +746,8 @@
         "finite_template_tv": 0.03125,
         "hq": 1.0,
         "live_predictions": 420.0,
-        "live_prequential_rmse": 0.362617,
-        "mean_rmse": 0.02078,
+        "live_prequential_rmse": 0.362616,
+        "mean_rmse": 0.020778,
         "modes": 4.0
       },
       "step": 420
@@ -698,7 +757,7 @@
         "finite_template_tv": 0.0,
         "hq": 1.0,
         "live_predictions": 440.0,
-        "live_prequential_rmse": 0.340153,
+        "live_prequential_rmse": 0.340163,
         "mean_rmse": 0.014971,
         "modes": 4.0
       },
@@ -709,8 +768,8 @@
         "finite_template_tv": 0.03125,
         "hq": 1.0,
         "live_predictions": 460.0,
-        "live_prequential_rmse": 0.433245,
-        "mean_rmse": 0.014051,
+        "live_prequential_rmse": 0.433251,
+        "mean_rmse": 0.014053,
         "modes": 4.0
       },
       "step": 460
@@ -720,8 +779,8 @@
         "finite_template_tv": 0.0,
         "hq": 1.0,
         "live_predictions": 480.0,
-        "live_prequential_rmse": 0.457592,
-        "mean_rmse": 0.016884,
+        "live_prequential_rmse": 0.457601,
+        "mean_rmse": 0.016912,
         "modes": 4.0
       },
       "step": 480
@@ -836,18 +895,18 @@
     },
     "runtime": {
       "rng": "torch.Generator",
-      "torch": "2.15.0+cu132"
+      "torch": "2.14.1+cu130"
     },
     "seed": 0,
     "version": "forge-rng-v1"
   },
   "schema_version": 2,
   "seed": 0,
-  "task_fingerprint": "269f174fc90d92397f5f2c6bebc722c92ed7f8314d2a280a705b09b85532722b",
+  "task_fingerprint": "a808d318041bd70131fe19d016ab5000e6da839215b36016b9a35a25f54163d9",
   "task_id": "seq_img_variable_dwell_bars4",
   "technique": "GAIL-BCAP",
   "terminal_passing": 5,
-  "timestamp": "2026-11-14T03:37:51.762+00:00",
+  "timestamp": "2026-12-12T19:53:43.896+00:00",
   "unintended_rng_deviations": 0,
   "verdict": "PASS"
 }

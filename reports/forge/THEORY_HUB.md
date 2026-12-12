@@ -71,7 +71,7 @@ Each cell grades one representative global recipe per technique family strictly 
 | `preserve_rare_mode_calibrated_mass` | `seq_img_rare_mode_bars4` | PASS | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL |
 | `acquire_high_entropy_dense_patterns` | `seq_minimal_dense4` | PASS | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
 | `emit_calibrated_discrete_symbols` | `seq_minimal_tokens4` | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `disambiguate_short_term_kinematic_state` | `seq_img_translating_bar_next` | PASS | PASS | PASS | PASS | PASS | PASS | PASS | FAIL | FAIL |
+| `disambiguate_short_term_kinematic_state` | `seq_img_translating_bar_next` | PASS | PASS | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL |
 | `retain_delayed_cue_across_distractors` | `seq_img_delayed_cue` | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
 | `represent_conditional_multimodal_branching` | `seq_img_fork_rollout` | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
 | `sustain_branch_coherent_closed_loop_rollout` | `seq_img_persistent_fork` | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |

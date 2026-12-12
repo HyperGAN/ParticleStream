@@ -55,3 +55,15 @@ Even at `18/20` (`online-gail-bcap-kinematic-equivariant`), **two robotics tasks
 | `seq_robotics_fetch_push` (`predict_nonprehensile_intermittent_contact_pushing`) | `position_delta_rmse_m = 11.0 mm` (`gripper = 6.4 mm`, **`object = 14.2 mm`**), `relative_mse = 0.8056`, `moving_direction_accuracy = 67.44%`, `0/5` terminal | `<= 5.0 mm`, `rMSE <= 0.80`, `dir >= 75%` | **Contested theory** (`hybrid-contact-regime-switching`) -> **Recipe Hill-Climb & Theory Loop** (`configs/forge/studies/frontier-contact-push-regime.json`) |
 | `seq_robotics_hand_reach` (`predict_high_dof_articulated_kinematics`) | `position_delta_rmse_m = 7.5 mm` (vs persistence `8.2 mm`), `relative_mse = 0.8376`, `moving_direction_accuracy = 65.42%`, `0/5` terminal | `<= 5.0 mm`, `rMSE <= 0.80`, `dir >= 75%` | **Unexplained capability** (competing explanations: 83-DoF sample-complexity starvation in 480 steps vs 15-coord `8x8` raster capacity bottleneck) -> **Theory Discovery Loop** (`configs/forge/studies/frontier-high-dof-hand-reach-diagnosis.json`) |
 | `sustain_multi_step_closed_loop_physical_rollout` | _Not yet isolated by any task_ (all 5 robotics tasks test 1-step transitions only) | Multi-step physical rollout gates TBD | **Unisolated capability** + **Untested theory** (`closed-loop-physical-rollout-stability`) -> **Experiment Discovery Loop** |
+
+---
+
+## 5. `particlegan==0.18.0` Cross-GPU Cohort Refresh Note
+
+All 44 executable candidates × 20 tasks (`880/880` cells, `0 INVALID`, `0 NOT_RUN`, `208 PASS`, `672 FAIL`) were freshly re-run under `particlegan==0.18.0` (`torch==2.15.0+cu132`, `batch_size=1`, `seed=0`) across a cross-GPU cohort: **29 candidates (580 cells)** on 2× local NVIDIA RTX A6000 and **15 candidates (300 cells)** on 2× Colab GPUs (NVIDIA L4 + NVIDIA A100-SXM4-40GB), paired with fresh `0.18.0` controls (`20/20` oracle `PASS`, `45/45` destructive `FAIL`, `reports/forge/controls/controls-0.18.0.json`).
+
+- **878/880 cells reproduced prior `0.9.7` verdicts identically**, including all 15 Tier 1 qualifying candidates (`10/10` required) and Frontier 5 (`online-gail-bcap-kinematic-equivariant` at `18/20`).
+- **2/880 honest cross-GPU numerical boundary deltas** were observed on Colab hardware vs the earlier local RTX A6000 `0.9.7` cohort:
+  1. `online-gail-bcap-debiased-krr` / `seq_robotics_fetch_slide` (Colab L4): `position_delta_rmse_m = 0.005019 m` vs the `<= 0.005 m` gate (`19 µm` over threshold, `0/5` terminal checks -> `15/20` total on L4 vs `16/20` on RTX A6000; both Frontier 4b `dirichlet-sobolev` at `17/20` and Frontier 5 `kinematic-equivariant` at `18/20` continue to pass `seq_robotics_fetch_slide` `5/5`).
+  2. `online-fast-weight-bcap` / `seq_img_translating_bar_next` (Colab A100): `next_frame_rmse = 0.1484` (`1/5` terminal checks -> `0/20` total on A100 vs `1/20` on RTX A6000).
+
