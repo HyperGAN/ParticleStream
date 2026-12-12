@@ -16,7 +16,7 @@ DEFAULT_SPACE_ID = "HyperGAN/particlestream-leaderboard"
 DEFAULT_COMMIT_MESSAGE = "Deploy ParticleStream Forge Leaderboard Space"
 REQUIRED_FILES = ("README.md", "index.html", "app.js", "styles.css")
 REQUIRED_FRONTMATTER_KEYS = ("title", "emoji", "sdk", "pinned", "license", "short_description")
-ALLOWED_COLORS = frozenset({"red", "yellow", "green", "blue", "indigo", "purple", "pink", "gray", "cyan"})
+ALLOWED_COLORS = frozenset({"red", "yellow", "green", "blue", "indigo", "purple", "pink", "gray"})
 MAX_SHORT_DESCRIPTION_LEN = 60
 IGNORE_PATTERNS = (
     "deploy.py",

@@ -50,7 +50,7 @@
 
 ## Minimal and robotics probe sampling
 
-ParticleGAN/Forge 0.9.7 writes the generic `enumerated_prior_clean` label in its evaluation schema. For these probes, `host_definition.sampling` and the matching receipt artifact specify the actual latent law. All generated outputs omit additional output noise.
+ParticleGAN/Forge 0.18.0 writes the generic `enumerated_prior_clean` label in its evaluation schema. For these probes, `host_definition.sampling` and the matching receipt artifact specify the actual latent law. All generated outputs omit additional output noise.
 
 | Task | Latent law | Rows per case |
 | --- | --- | --- |
