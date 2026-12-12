@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ParticleStream Forge Leaderboard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">🌊</span>
+        <div>
+          <h1>ParticleStream Forge</h1>
+          <p class="subtitle">Sequential <code>batch_size=1</code> online generative &amp; world-model benchmarks</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="protocol-pill" id="protocol-pill">batch_size=1 · seed=0 · replay=none</span>
+        <a class="btn-link" id="link-github" href="https://github.com/HyperGAN/ParticleStream" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        <a class="btn-link" id="link-dataset" href="https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence" target="_blank" rel="noopener noreferrer">HF Dataset ↗</a>
+        <button class="btn-icon" id="theme-toggle" type="button" title="Toggle light/dark theme">☀️</button>
+      </div>
+    </div>
+    <div class="container prov-bar" id="prov-bar">
+      <span>Loading provenance…</span>
+    </div>
+  </header>
+
+  <nav class="tabbar" aria-label="Dashboard sections">
+    <div class="container tabbar-inner">
+      <button class="tab active" data-tab="leaderboard" type="button">Leaderboard</button>
+      <button class="tab" data-tab="capabilities" type="button">Capability Matrix</button>
+      <button class="tab" data-tab="theory" type="button">Theory Graph</button>
+      <button class="tab" data-tab="studies" type="button">Studies &amp; Media</button>
+    </div>
+  </nav>
+
+  <main class="container main-content">
+    <div class="banner error hidden" id="error-banner" role="alert"></div>
+    <section class="kpi-grid" id="kpi-grid" aria-label="Key metrics"></section>
+
+    <section class="panel" id="tab-leaderboard">
+      <div class="toolbar">
+        <div class="seg-group" id="lb-mode-group">
+          <button class="seg active" data-mode="families" type="button">Representatives</button>
+          <button class="seg" data-mode="all" type="button">All Executable</button>
+          <button class="seg" data-mode="historical" type="button">Historical</button>
+        </div>
+        <select id="filter-tier" aria-label="Filter by tier">
+          <option value="all">All tiers</option>
+          <option value="1">Tier 1</option>
+          <option value="2">Tier 2</option>
+          <option value="3">Tier 3</option>
+        </select>
+        <select id="filter-adapter" aria-label="Filter by adapter">
+          <option value="all">All adapters</option>
+          <option value="seq_image">seq_image</option>
+          <option value="minimal_probe">minimal_probe</option>
+          <option value="gym_robotics">gym_robotics</option>
+        </select>
+        <input id="lb-search" type="search" placeholder="Search technique or recipe…" aria-label="Search recipes">
+      </div>
+      <div class="table-wrap" id="lb-table-wrap"></div>
+      <div class="detail-card hidden" id="candidate-detail"></div>
+    </section>
+
+    <section class="panel hidden" id="tab-capabilities">
+      <div class="panel-header">
+        <div>
+          <h2>Problem-Side Capability Matrix</h2>
+          <p class="muted">Graded strictly from tasks declaring each capability in <code>isolates</code> with verified <code>isolation_metrics</code> gate witnesses.</p>
+        </div>
+        <input id="cap-search" type="search" placeholder="Filter capabilities…" aria-label="Filter capabilities">
+      </div>
+      <div class="table-wrap" id="cap-matrix-wrap"></div>
+      <div class="detail-card hidden" id="cap-detail"></div>
+    </section>
+
+    <section class="panel hidden" id="tab-theory">
+      <div class="panel-header">
+        <div>
+          <h2>Theory ↔ Capability ↔ Experiment Graph</h2>
+          <p class="muted">Tasks bind only to problem-side capabilities; theory-to-task links are deduced automatically.</p>
+        </div>
+        <span class="pill" id="theory-audit-badge">Audit</span>
+      </div>
+      <div class="gaps-grid" id="theory-gaps"></div>
+      <div id="theory-principles"></div>
+      <div id="theory-list"></div>
+    </section>
+
+    <section class="panel hidden" id="tab-studies">
+      <div class="panel-header">
+        <div>
+          <h2>Research Studies</h2>
+          <p class="muted">Frozen study cards recording hypothesis, preregistered prediction, falsifier, and readout.</p>
+        </div>
+      </div>
+      <div id="studies-list"></div>
+
+      <div class="panel-header media-header">
+        <div>
+          <h2>Actual-Training <code>goal.gif</code> Gallery</h2>
+          <p class="muted">Streamed directly from the Hugging Face Dataset (never committed to Git).</p>
+        </div>
+        <div class="toolbar inline">
+          <select id="media-family" aria-label="Filter media by family"><option value="all">All families</option></select>
+          <select id="media-task" aria-label="Filter media by task"><option value="all">All tasks</option></select>
+          <select id="media-verdict" aria-label="Filter media by verdict">
+            <option value="all">All verdicts</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+          </select>
+        </div>
+      </div>
+      <div class="media-grid" id="media-grid"></div>
+    </section>
+
+    <section class="caveats-box" id="caveats-box"></section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>ParticleStream Forge · Strict <code>batch_size=1</code> sequential evaluation</span>
+      <a id="footer-data-url" href="https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/main/data/leaderboard.json" target="_blank" rel="noopener noreferrer">data/leaderboard.json ↗</a>
+    </div>
+  </footer>
+
+  <div class="modal-backdrop hidden" id="gif-modal" role="dialog" aria-modal="true" aria-labelledby="gif-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="gif-modal-title">Training GIF</h3>
+        <button class="btn-icon" id="gif-modal-close" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="gif-modal-body"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
