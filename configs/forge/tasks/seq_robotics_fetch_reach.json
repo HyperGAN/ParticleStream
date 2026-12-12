@@ -1,5 +1,11 @@
 {
   "adapter": "gym_robotics",
+  "capabilities": {
+    "exercises": [],
+    "isolates": [
+      "predict_action_conditioned_continuous_kinematics"
+    ]
+  },
   "description": "Predict action-conditioned physical motion in FetchReach-v4 on held-out simulator episodes.",
   "evaluation": {
     "eval_output_noise": "clean",
@@ -122,6 +128,13 @@
     "steps": 480
   },
   "id": "seq_robotics_fetch_reach",
+  "isolation_metrics": {
+    "predict_action_conditioned_continuous_kinematics": [
+      "position_delta_rmse_m",
+      "relative_mse",
+      "moving_direction_accuracy"
+    ]
+  },
   "namespace": "particlegan_forge",
   "resources": {
     "cpu_threads": 1,

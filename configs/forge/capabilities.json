@@ -1,0 +1,293 @@
+{
+  "schema": "particlestream_capabilities_v1",
+  "schema_version": 1,
+  "epistemic_status": "provisional_evolving",
+  "description": "Problem-side catalog of observable learning demands posed by strict batch_size=1 chronological streams. Capabilities state what a learner must accomplish, never which algorithm, optimizer, or model mechanism is used.",
+  "capabilities": [
+    {
+      "id": "acquire_multimodal_stream_support",
+      "title": "Multimodal Support Acquisition from Sequential Arrivals",
+      "description": "Acquire full coverage and balanced occupancy across multiple discrete target modes presented one observation at a time in deterministic cyclic order without batch shuffling.",
+      "domain_scope": "online_distribution",
+      "primary_observables": [
+        "hq",
+        "modes",
+        "finite_template_tv"
+      ],
+      "bypass_risks": [
+        "High average sample fidelity can mask missing modes or severe occupancy imbalance.",
+        "Single-checkpoint passes hide late-step oscillation under single-arrival updates."
+      ]
+    },
+    {
+      "id": "retain_modes_across_correlated_dwells",
+      "title": "Mode Retention Across Correlated Dwell Blocks",
+      "description": "Preserve coverage and balanced occupancy of previously visited modes during prolonged or variable-length runs of repeated arrivals from a single active mode.",
+      "domain_scope": "online_distribution",
+      "primary_observables": [
+        "hq",
+        "modes",
+        "finite_template_tv"
+      ],
+      "bypass_risks": [
+        "Evaluating only immediately after a uniform cycle hides catastrophic forgetting during long homogeneous blocks.",
+        "Measuring support count alone misses probability-mass drift toward the latest active block."
+      ]
+    },
+    {
+      "id": "preserve_rare_mode_calibrated_mass",
+      "title": "Rare-Mode Support and Calibrated Occupancy Preservation",
+      "description": "Retain an infrequent target mode presented at low arrival proportion alongside frequent modes while keeping its generated probability mass calibrated within tight upper and lower bounds.",
+      "domain_scope": "online_distribution",
+      "primary_observables": [
+        "support_modes",
+        "rare_mass",
+        "finite_template_tv",
+        "hq"
+      ],
+      "bypass_risks": [
+        "Total variation against a skewed target can appear modest even when the minority mode disappears completely.",
+        "Over-correcting to uniform occupancy violates upper rare-mass bounds."
+      ]
+    },
+    {
+      "id": "acquire_high_entropy_dense_patterns",
+      "title": "High-Entropy Dense Pattern Acquisition",
+      "description": "Acquire and accurately serve multiple arbitrary dense two-dimensional pixel patterns under a tight chronological update budget without collapsing fine-grained spatial structure.",
+      "domain_scope": "online_distribution",
+      "primary_observables": [
+        "valid_fraction",
+        "modes",
+        "mass_tv"
+      ],
+      "bypass_risks": [
+        "Low-dimensional structured templates such as axis-aligned bars can be fit through narrow coordinate shortcuts that fail on arbitrary dense patterns."
+      ]
+    },
+    {
+      "id": "emit_calibrated_discrete_symbols",
+      "title": "Calibrated Discrete Symbol Emission",
+      "description": "Learn and serve distinct symbolic token categories from chronological arrivals with unambiguous raw categorical confidence rather than blurred intermediate outputs.",
+      "domain_scope": "online_distribution",
+      "primary_observables": [
+        "valid_fraction",
+        "modes",
+        "mass_tv"
+      ],
+      "bypass_risks": [
+        "Argmax decoding alone accepts low-confidence noisy outputs that fail strict raw one-hot validity checks."
+      ]
+    },
+    {
+      "id": "disambiguate_short_term_kinematic_state",
+      "title": "Short-Term Kinematic Disambiguation from Causal History",
+      "description": "Infer latent motion direction from preceding observations when the instantaneous frame is identical across opposite trajectories, predicting the next spatial position accurately.",
+      "domain_scope": "causal_memory",
+      "primary_observables": [
+        "next_frame_rmse",
+        "direction_acc"
+      ],
+      "bypass_risks": [
+        "Low pixel error across boundary turns can mask chance-level directional accuracy on ambiguous interior frames."
+      ]
+    },
+    {
+      "id": "retain_delayed_cue_across_distractors",
+      "title": "Delayed Cue Retention Across Identical Distractors",
+      "description": "Store an early informative signal and recall the corresponding future outcome accurately after multiple consecutive pixel-identical uninformative intervening frames.",
+      "domain_scope": "causal_memory",
+      "primary_observables": [
+        "outcome_accuracy",
+        "prediction_rmse"
+      ],
+      "bypass_risks": [
+        "One-step temporal differencing solves adjacent-frame motion but erases cues once intervening observations are identical."
+      ]
+    },
+    {
+      "id": "represent_conditional_multimodal_branching",
+      "title": "Conditional Multimodal Future Branching",
+      "description": "Generate balanced, distinct valid future branches conditioned on an identical causal history state rather than averaging competing outcomes into an invalid midpoint.",
+      "domain_scope": "stochastic_rollout",
+      "primary_observables": [
+        "within_state_modes",
+        "branch_tv",
+        "hq"
+      ],
+      "bypass_risks": [
+        "Marginal diversity across different conditioning histories does not demonstrate multimodal branching from the same state.",
+        "Evaluating only one branch history hides spurious conditioning leakage from the previous episode."
+      ]
+    },
+    {
+      "id": "sustain_branch_coherent_closed_loop_rollout",
+      "title": "Branch-Coherent Multi-Step Closed-Loop Rollout",
+      "description": "Maintain stochastic branch balance and single-trajectory identity over multiple self-fed future steps without teacher forcing or mid-rollout branch switching.",
+      "domain_scope": "stochastic_rollout",
+      "primary_observables": [
+        "trajectory_consistency",
+        "within_state_modes",
+        "branch_tv",
+        "hq"
+      ],
+      "bypass_risks": [
+        "Per-depth marginal balance can pass even when individual rollouts hop randomly between branches across consecutive steps."
+      ]
+    },
+    {
+      "id": "sustain_closed_loop_geometric_orbit",
+      "title": "Closed-Loop Geometric Orbit Rollout",
+      "description": "Sustain an accurate multi-step closed-loop spatial orbit over an eight-waypoint cycle by feeding generated predictions back as subsequent observations without spatial drift.",
+      "domain_scope": "stochastic_rollout",
+      "primary_observables": [
+        "orbit_rmse",
+        "xy_rmse",
+        "step_accuracy",
+        "orbit_completion",
+        "waypoint_modes"
+      ],
+      "bypass_risks": [
+        "One-step teacher-forced accuracy can look strong even when closed-loop self-feeding drifts off-manifold within two steps."
+      ]
+    },
+    {
+      "id": "sustain_bidirectional_cross_domain_cycle",
+      "title": "Bidirectional Closed-Loop Cross-Domain Translation",
+      "description": "Maintain synchronized closed-loop multi-step progression while translating bidirectionally between two distinct geometric domains without losing correspondence or phase.",
+      "domain_scope": "stochastic_rollout",
+      "primary_observables": [
+        "cycle_rmse",
+        "s2c_rmse",
+        "c2s_rmse",
+        "step_accuracy",
+        "cycle_completion",
+        "waypoint_modes"
+      ],
+      "bypass_risks": [
+        "Low single-direction error can mask asymmetric collapse or phase desynchronization when closed-loop outputs cross back to the source domain."
+      ]
+    },
+    {
+      "id": "generalize_local_spatial_operator_to_unseen_inputs",
+      "title": "Held-Out Local Spatial Operator Generalization",
+      "description": "Learn a continuous local spatial response function from a small chronological set of input-output pairs and predict accurate pixel-wise outputs on unseen input patches.",
+      "domain_scope": "compositional_generalization",
+      "primary_observables": [
+        "heldout_response_rmse",
+        "heldout_max_abs_error",
+        "seen_response_rmse"
+      ],
+      "bypass_risks": [
+        "Memorizing the twelve training patches yields near-zero seen error while failing completely on the four held-out patches.",
+        "Low mean error can hide localized worst-pixel violations caught by max absolute error."
+      ]
+    },
+    {
+      "id": "generalize_compositional_discrete_arithmetic",
+      "title": "Held-Out Compositional Discrete Arithmetic",
+      "description": "Infer exact multi-bit symbolic addition rules including carry propagation from seen operand pairs and produce high-confidence exact answers on unseen operand combinations.",
+      "domain_scope": "compositional_generalization",
+      "primary_observables": [
+        "heldout_exact_accuracy",
+        "heldout_min_bit_confidence",
+        "seen_exact_accuracy"
+      ],
+      "bypass_risks": [
+        "Nearest-exemplar memorization achieves perfect accuracy on seen pairs while failing unseen carry combinations.",
+        "Bitwise majority accuracy hides single-bit carry failures caught by exact whole-output accuracy."
+      ]
+    },
+    {
+      "id": "extrapolate_unseen_continuous_velocity",
+      "title": "Continuous Velocity Inference and Out-of-Hull Extrapolation",
+      "description": "Infer continuous object velocity from a short observed prefix and roll out multiple future frames accurately at both interpolated speeds and extrapolated speeds outside the training speed range.",
+      "domain_scope": "compositional_generalization",
+      "primary_observables": [
+        "extrapolation_centroid_rmse",
+        "extrapolation_speed_error",
+        "extrapolation_direction_accuracy",
+        "interpolation_centroid_rmse"
+      ],
+      "bypass_risks": [
+        "Interpolating between seen speeds can succeed through convex blending while failing whenever target speed exceeds the training hull.",
+        "Blurred multi-peak density smears can minimize pixel error while failing centroid accuracy and point validity."
+      ]
+    },
+    {
+      "id": "predict_action_conditioned_continuous_kinematics",
+      "title": "Action-Conditioned Continuous End-Effector Kinematics",
+      "description": "Predict millimetre-accurate one-step continuous three-dimensional end-effector displacement conditioned on current physical state and low-amplitude action commands on held-out episodes.",
+      "domain_scope": "physical_dynamics",
+      "primary_observables": [
+        "position_delta_rmse_m",
+        "relative_mse",
+        "moving_direction_accuracy",
+        "finite_fraction"
+      ],
+      "bypass_risks": [
+        "Predicting zero displacement yields small raw error on slow steps unless gated by relative MSE against persistence and moving-coordinate sign accuracy.",
+        "Ignoring action inputs passes only on unforced drift and fails opposite-action controls."
+      ]
+    },
+    {
+      "id": "predict_coupled_grasp_and_impulsive_contact_motion",
+      "title": "Coupled Grasp and Impulsive-Contact Physical Motion",
+      "description": "Predict millimetre-accurate joint actuator and object displacements across grasp-lift coupling and high-velocity impulsive sliding impacts on held-out simulator episodes.",
+      "domain_scope": "physical_dynamics",
+      "primary_observables": [
+        "position_delta_rmse_m",
+        "relative_mse",
+        "moving_direction_accuracy",
+        "finite_fraction"
+      ],
+      "bypass_risks": [
+        "Tracking actuator coordinates alone can appear accurate when object motion is small unless joint gripper-and-object error and direction are gated.",
+        "Clipped bounded encodings fail fast sliding impulses."
+      ]
+    },
+    {
+      "id": "predict_nonprehensile_intermittent_contact_pushing",
+      "title": "Non-Prehensile Intermittent Contact Pushing Dynamics",
+      "description": "Predict coupled actuator and object displacements across intermittent non-prehensile contact boundaries where free-space approach switches abruptly into stick-slip object pushing.",
+      "domain_scope": "physical_dynamics",
+      "primary_observables": [
+        "position_delta_rmse_m",
+        "relative_mse",
+        "moving_direction_accuracy",
+        "finite_fraction"
+      ],
+      "bypass_risks": [
+        "Accurate free-space actuator tracking masks severe object-motion under-prediction near contact onset unless both gripper and object displacements are jointly bounded."
+      ]
+    },
+    {
+      "id": "predict_high_dof_articulated_kinematics",
+      "title": "High-Degree-of-Freedom Articulated Multi-Joint Kinematics",
+      "description": "Predict coordinated multi-fingertip continuous displacements from high-dimensional articulated joint states and twenty-dimensional control commands within a finite chronological arrival budget.",
+      "domain_scope": "physical_dynamics",
+      "primary_observables": [
+        "position_delta_rmse_m",
+        "relative_mse",
+        "moving_direction_accuracy",
+        "finite_fraction"
+      ],
+      "bypass_risks": [
+        "Small per-step fingertip motion lets near-persistence predictions score near baseline error unless relative MSE and moving-direction accuracy are strictly enforced."
+      ]
+    },
+    {
+      "id": "sustain_multi_step_closed_loop_physical_rollout",
+      "title": "Multi-Step Closed-Loop Physical World-Model Rollout",
+      "description": "Feed predicted continuous physical states back alongside future action sequences over multiple horizon steps without compounding directional drift or contact-boundary divergence.",
+      "domain_scope": "physical_dynamics",
+      "primary_observables": [
+        "rollout_position_rmse_m",
+        "horizon_relative_mse",
+        "contact_consistency"
+      ],
+      "bypass_risks": [
+        "One-step held-out transition accuracy does not guarantee stability when predicted states replace simulator states over multi-step horizons."
+      ]
+    }
+  ]
+}

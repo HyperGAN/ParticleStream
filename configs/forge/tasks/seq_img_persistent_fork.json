@@ -1,5 +1,14 @@
 {
   "adapter": "seq_image",
+  "capabilities": {
+    "exercises": [
+      "represent_conditional_multimodal_branching",
+      "retain_delayed_cue_across_distractors"
+    ],
+    "isolates": [
+      "sustain_branch_coherent_closed_loop_rollout"
+    ]
+  },
   "description": "Generate both three-step fork futures while preserving each particle's branch without teacher forcing.",
   "evaluation": {
     "eval_output_noise": "clean",
@@ -78,6 +87,13 @@
     "steps": 480
   },
   "id": "seq_img_persistent_fork",
+  "isolation_metrics": {
+    "sustain_branch_coherent_closed_loop_rollout": [
+      "trajectory_consistency",
+      "within_state_modes",
+      "branch_tv"
+    ]
+  },
   "namespace": "particlegan_forge",
   "resources": {
     "cpu_threads": 1,

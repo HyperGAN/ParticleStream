@@ -1,5 +1,14 @@
 {
   "adapter": "seq_image",
+  "capabilities": {
+    "exercises": [
+      "acquire_multimodal_stream_support",
+      "preserve_rare_mode_calibrated_mass"
+    ],
+    "isolates": [
+      "retain_modes_across_correlated_dwells"
+    ]
+  },
   "description": "Retain four modes across balanced variable dwell blocks of 4\u201332 arriving frames.",
   "evaluation": {
     "eval_output_noise": "clean",
@@ -69,6 +78,13 @@
     "steps": 480
   },
   "id": "seq_img_variable_dwell_bars4",
+  "isolation_metrics": {
+    "retain_modes_across_correlated_dwells": [
+      "hq",
+      "modes",
+      "finite_template_tv"
+    ]
+  },
   "namespace": "particlegan_forge",
   "resources": {
     "cpu_threads": 1,

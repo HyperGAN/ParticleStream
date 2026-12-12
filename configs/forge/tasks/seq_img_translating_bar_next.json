@@ -1,5 +1,13 @@
 {
   "adapter": "seq_image",
+  "capabilities": {
+    "exercises": [
+      "extrapolate_unseen_continuous_velocity"
+    ],
+    "isolates": [
+      "disambiguate_short_term_kinematic_state"
+    ]
+  },
   "description": "Predict the next 8x8 frame of a bouncing bar from ambiguous interior frames using memory (batch_size=1).",
   "evaluation": {
     "eval_output_noise": "clean",
@@ -63,6 +71,12 @@
     "steps": 480
   },
   "id": "seq_img_translating_bar_next",
+  "isolation_metrics": {
+    "disambiguate_short_term_kinematic_state": [
+      "next_frame_rmse",
+      "direction_acc"
+    ]
+  },
   "namespace": "particlegan_forge",
   "resources": {
     "cpu_threads": 1,

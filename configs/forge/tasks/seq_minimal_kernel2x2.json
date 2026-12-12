@@ -1,5 +1,13 @@
 {
   "adapter": "minimal_probe",
+  "capabilities": {
+    "exercises": [
+      "acquire_high_entropy_dense_patterns"
+    ],
+    "isolates": [
+      "generalize_local_spatial_operator_to_unseen_inputs"
+    ]
+  },
   "description": "Learn one local kernel response on twelve patches and evaluate four unseen patches.",
   "evaluation": {
     "eval_output_noise": "clean",
@@ -149,6 +157,12 @@
     "steps": 192
   },
   "id": "seq_minimal_kernel2x2",
+  "isolation_metrics": {
+    "generalize_local_spatial_operator_to_unseen_inputs": [
+      "heldout_response_rmse",
+      "heldout_max_abs_error"
+    ]
+  },
   "namespace": "particlegan_forge",
   "resources": {
     "cpu_threads": 1,

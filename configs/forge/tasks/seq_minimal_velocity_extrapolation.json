@@ -1,5 +1,14 @@
 {
   "adapter": "minimal_probe",
+  "capabilities": {
+    "exercises": [
+      "disambiguate_short_term_kinematic_state",
+      "sustain_closed_loop_geometric_orbit"
+    ],
+    "isolates": [
+      "extrapolate_unseen_continuous_velocity"
+    ]
+  },
   "description": "Predict three unseen-speed point frames from three observed frames, separating interpolation from extrapolation.",
   "evaluation": {
     "eval_output_noise": "clean",
@@ -166,6 +175,14 @@
     "steps": 384
   },
   "id": "seq_minimal_velocity_extrapolation",
+  "isolation_metrics": {
+    "extrapolate_unseen_continuous_velocity": [
+      "extrapolation_centroid_rmse",
+      "extrapolation_speed_error",
+      "extrapolation_direction_accuracy",
+      "interpolation_centroid_rmse"
+    ]
+  },
   "namespace": "particlegan_forge",
   "resources": {
     "cpu_threads": 1,

@@ -1,5 +1,13 @@
 {
   "adapter": "seq_image",
+  "capabilities": {
+    "exercises": [
+      "acquire_multimodal_stream_support"
+    ],
+    "isolates": [
+      "represent_conditional_multimodal_branching"
+    ]
+  },
   "description": "Cover both Left and Right future branches from the same stem memory state across particles (batch_size=1).",
   "evaluation": {
     "eval_output_noise": "clean",
@@ -70,6 +78,13 @@
     "steps": 480
   },
   "id": "seq_img_fork_rollout",
+  "isolation_metrics": {
+    "represent_conditional_multimodal_branching": [
+      "within_state_modes",
+      "branch_tv",
+      "hq"
+    ]
+  },
   "namespace": "particlegan_forge",
   "resources": {
     "cpu_threads": 1,

@@ -1,5 +1,14 @@
 {
   "adapter": "minimal_probe",
+  "capabilities": {
+    "exercises": [
+      "acquire_multimodal_stream_support",
+      "generalize_compositional_discrete_arithmetic"
+    ],
+    "isolates": [
+      "emit_calibrated_discrete_symbols"
+    ]
+  },
   "description": "Serve four integer token IDs with strict raw one-hot confidence.",
   "evaluation": {
     "eval_output_noise": "clean",
@@ -176,6 +185,13 @@
     "steps": 96
   },
   "id": "seq_minimal_tokens4",
+  "isolation_metrics": {
+    "emit_calibrated_discrete_symbols": [
+      "valid_fraction",
+      "modes",
+      "mass_tv"
+    ]
+  },
   "namespace": "particlegan_forge",
   "resources": {
     "cpu_threads": 1,

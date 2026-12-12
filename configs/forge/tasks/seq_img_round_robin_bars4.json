@@ -1,5 +1,11 @@
 {
   "adapter": "seq_image",
+  "capabilities": {
+    "exercises": [],
+    "isolates": [
+      "acquire_multimodal_stream_support"
+    ]
+  },
   "description": "Acquire and hold all 4 8x8 bar modes from a deterministic round-robin stream (batch_size=1, dwell=1).",
   "evaluation": {
     "eval_output_noise": "clean",
@@ -68,6 +74,13 @@
     "steps": 480
   },
   "id": "seq_img_round_robin_bars4",
+  "isolation_metrics": {
+    "acquire_multimodal_stream_support": [
+      "hq",
+      "modes",
+      "finite_template_tv"
+    ]
+  },
   "namespace": "particlegan_forge",
   "resources": {
     "cpu_threads": 1,

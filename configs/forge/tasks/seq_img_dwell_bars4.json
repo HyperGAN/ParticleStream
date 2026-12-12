@@ -1,5 +1,13 @@
 {
   "adapter": "seq_image",
+  "capabilities": {
+    "exercises": [
+      "acquire_multimodal_stream_support"
+    ],
+    "isolates": [
+      "retain_modes_across_correlated_dwells"
+    ]
+  },
   "description": "Retain all 4 8x8 bar modes across correlated blocks of dwell=16 identical frames (batch_size=1).",
   "evaluation": {
     "eval_output_noise": "clean",
@@ -68,6 +76,13 @@
     "steps": 480
   },
   "id": "seq_img_dwell_bars4",
+  "isolation_metrics": {
+    "retain_modes_across_correlated_dwells": [
+      "hq",
+      "modes",
+      "finite_template_tv"
+    ]
+  },
   "namespace": "particlegan_forge",
   "resources": {
     "cpu_threads": 1,
