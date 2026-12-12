@@ -1,5 +1,14 @@
 {
   "adapter": "seq_image",
+  "capabilities": {
+    "exercises": [
+      "acquire_multimodal_stream_support",
+      "retain_modes_across_correlated_dwells"
+    ],
+    "isolates": [
+      "preserve_rare_mode_calibrated_mass"
+    ]
+  },
   "description": "Retain a rare fourth mode in a sequential stream with exact 5:5:5:1 frequencies.",
   "evaluation": {
     "eval_output_noise": "clean",
@@ -79,6 +88,13 @@
     "steps": 480
   },
   "id": "seq_img_rare_mode_bars4",
+  "isolation_metrics": {
+    "preserve_rare_mode_calibrated_mass": [
+      "support_modes",
+      "rare_mass",
+      "finite_template_tv"
+    ]
+  },
   "namespace": "particlegan_forge",
   "resources": {
     "cpu_threads": 1,

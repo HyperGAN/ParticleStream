@@ -1,0 +1,31 @@
+{
+  "candidate": "tbd-contact-regime-global-recipe",
+  "competing_explanation": "Object under-prediction on FetchPush (14.2 mm object RMSE vs 6.4 mm gripper RMSE) may stem from insufficient local basis capacity or noisy single-arrival gradient updates within 480 steps rather than an irreducible piecewise-smooth contact discontinuity.",
+  "control": "online-gail-bcap-kinematic-equivariant",
+  "created_at": "2026-12-12T00:00:00Z",
+  "falsifier": "Explicit contact-boundary conditioning fails to reduce seq_robotics_fetch_push object displacement RMSE below 5.0 mm or causes regression on any of the 18 currently passing tasks under the unchanged global recipe.",
+  "hypothesis": "Intermittent non-prehensile pushing fails because a globally smooth single-regime conditional predictor blurs the discontinuous Jacobian jump across the zero-gap gripper-object contact manifold; partitioning local conditional prediction across pre-contact and active-contact regimes will recover object displacement without hurting free-space kinematics.",
+  "id": "frontier-contact-push-regime",
+  "loop_type": "hill_climb",
+  "prediction": "One unchanged global recipe adding contact-regime conditioning passes seq_robotics_fetch_push (position_delta_rmse_m <= 0.005, relative_mse <= 0.80, moving_direction_accuracy >= 0.75 across all 5 terminal checks) while preserving all 10/10 required tasks and 8/10 existing stretch passes (reaching >= 19/20).",
+  "protocol": {
+    "batch_size": 1,
+    "replay_policy": "none",
+    "seed": 0
+  },
+  "readout": null,
+  "receipt_refs": [],
+  "schema": "particlestream_study_v1",
+  "schema_version": 1,
+  "status": "planned",
+  "target_capabilities": [
+    "predict_nonprehensile_intermittent_contact_pushing"
+  ],
+  "target_tasks": [
+    "seq_robotics_fetch_push"
+  ],
+  "target_theories": [
+    "hybrid-contact-regime-switching"
+  ],
+  "title": "Isolate and Resolve Non-Prehensile Contact-Boundary Under-Prediction on FetchPush"
+}

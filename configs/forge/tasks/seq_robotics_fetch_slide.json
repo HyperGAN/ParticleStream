@@ -1,5 +1,14 @@
 {
   "adapter": "gym_robotics",
+  "capabilities": {
+    "exercises": [
+      "predict_action_conditioned_continuous_kinematics",
+      "predict_nonprehensile_intermittent_contact_pushing"
+    ],
+    "isolates": [
+      "predict_coupled_grasp_and_impulsive_contact_motion"
+    ]
+  },
   "description": "Predict action-conditioned physical motion in FetchSlide-v4 on held-out simulator episodes.",
   "evaluation": {
     "eval_output_noise": "clean",
@@ -122,6 +131,13 @@
     "steps": 480
   },
   "id": "seq_robotics_fetch_slide",
+  "isolation_metrics": {
+    "predict_coupled_grasp_and_impulsive_contact_motion": [
+      "position_delta_rmse_m",
+      "relative_mse",
+      "moving_direction_accuracy"
+    ]
+  },
   "namespace": "particlegan_forge",
   "resources": {
     "cpu_threads": 1,

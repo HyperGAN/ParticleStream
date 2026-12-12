@@ -1,5 +1,13 @@
 {
   "adapter": "minimal_probe",
+  "capabilities": {
+    "exercises": [
+      "emit_calibrated_discrete_symbols"
+    ],
+    "isolates": [
+      "generalize_compositional_discrete_arithmetic"
+    ]
+  },
   "description": "Add two-bit operands on held-out operand combinations.",
   "evaluation": {
     "eval_output_noise": "clean",
@@ -182,6 +190,12 @@
     "steps": 192
   },
   "id": "seq_minimal_addition2bit",
+  "isolation_metrics": {
+    "generalize_compositional_discrete_arithmetic": [
+      "heldout_exact_accuracy",
+      "heldout_min_bit_confidence"
+    ]
+  },
   "namespace": "particlegan_forge",
   "resources": {
     "cpu_threads": 1,

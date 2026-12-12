@@ -1,5 +1,14 @@
 {
   "adapter": "minimal_probe",
+  "capabilities": {
+    "exercises": [
+      "acquire_multimodal_stream_support",
+      "generalize_local_spatial_operator_to_unseen_inputs"
+    ],
+    "isolates": [
+      "acquire_high_entropy_dense_patterns"
+    ]
+  },
   "description": "Acquire four arbitrary dense 8x8 patterns without replay.",
   "evaluation": {
     "eval_output_noise": "clean",
@@ -164,6 +173,13 @@
     "steps": 96
   },
   "id": "seq_minimal_dense4",
+  "isolation_metrics": {
+    "acquire_high_entropy_dense_patterns": [
+      "valid_fraction",
+      "modes",
+      "mass_tv"
+    ]
+  },
   "namespace": "particlegan_forge",
   "resources": {
     "cpu_threads": 1,

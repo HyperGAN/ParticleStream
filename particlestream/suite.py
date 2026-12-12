@@ -43,6 +43,8 @@ def bootstrap_workspace(root: Path | str) -> StreamWorkspace:
             atomic_text(archive, previous)
     for task in ALL_TASKS:
         workspace.register_task(task)
+    from .task_capabilities import apply_task_capability_bindings
+    apply_task_capability_bindings(workspace.tasks_dir)
     workspace.register_view(PRIMARY_VIEW)
     for candidate in CANDIDATES:
         workspace.register_candidate(candidate)

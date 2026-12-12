@@ -1,5 +1,14 @@
 {
   "adapter": "seq_image",
+  "capabilities": {
+    "exercises": [
+      "sustain_closed_loop_geometric_orbit",
+      "disambiguate_short_term_kinematic_state"
+    ],
+    "isolates": [
+      "sustain_bidirectional_cross_domain_cycle"
+    ]
+  },
   "description": "Translate bidirectionally between an 8-waypoint square perimeter and an 8-waypoint circular orbit in closed loop without teacher forcing (CycleGAN S<->C).",
   "evaluation": {
     "eval_output_noise": "clean",
@@ -96,6 +105,14 @@
     "steps": 480
   },
   "id": "seq_img_square_circle_cycle",
+  "isolation_metrics": {
+    "sustain_bidirectional_cross_domain_cycle": [
+      "cycle_rmse",
+      "s2c_rmse",
+      "c2s_rmse",
+      "cycle_completion"
+    ]
+  },
   "namespace": "particlegan_forge",
   "resources": {
     "cpu_threads": 1,

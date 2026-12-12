@@ -1,5 +1,15 @@
 {
   "adapter": "seq_image",
+  "capabilities": {
+    "exercises": [
+      "disambiguate_short_term_kinematic_state",
+      "sustain_branch_coherent_closed_loop_rollout",
+      "extrapolate_unseen_continuous_velocity"
+    ],
+    "isolates": [
+      "sustain_closed_loop_geometric_orbit"
+    ]
+  },
   "description": "Trace an 8-waypoint circular orbit in real time by predicting subsequent (x, y) point frames across a closed-loop 8-step rollout without teacher forcing.",
   "evaluation": {
     "eval_output_noise": "clean",
@@ -82,6 +92,13 @@
     "steps": 480
   },
   "id": "seq_img_circle_orbit",
+  "isolation_metrics": {
+    "sustain_closed_loop_geometric_orbit": [
+      "orbit_rmse",
+      "orbit_completion",
+      "waypoint_modes"
+    ]
+  },
   "namespace": "particlegan_forge",
   "resources": {
     "cpu_threads": 1,
