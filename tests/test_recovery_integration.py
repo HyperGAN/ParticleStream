@@ -1,5 +1,4 @@
 """The opt-in recovery mechanisms execute through the same public online path."""
-import hashlib
 import json
 from pathlib import Path
 
@@ -7,6 +6,7 @@ import pytest
 from particlegan_forge import CandidateSpec
 
 from particlestream.tier1 import TIER1_TASKS, bootstrap_workspace
+from tests._artifact_check import assert_manifest_entry_verified
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,14 +16,14 @@ def test_pre_recovery_evidence_is_preserved_byte_for_byte():
     manifest = json.loads((ROOT / "reports/forge/cohorts/pre-recovery/manifest.json").read_text())
     assert len(manifest) == 256
     for relative, expected in manifest.items():
-        assert hashlib.sha256((ROOT / relative).read_bytes()).hexdigest() == expected, relative
+        assert_manifest_entry_verified(ROOT, relative, expected)
 
 
 def test_first_all_eight_passing_cohort_is_preserved_before_view_promotion():
     manifest = json.loads((ROOT / "reports/forge/cohorts/feature-prior-view4/manifest.json").read_text())
     assert len(manifest) == 16
     for relative, expected in manifest.items():
-        assert hashlib.sha256((ROOT / relative).read_bytes()).hexdigest() == expected, relative
+        assert_manifest_entry_verified(ROOT, relative, expected)
 
 
 def test_recovery_preserves_task_architectures_budgets_and_numerical_gates():

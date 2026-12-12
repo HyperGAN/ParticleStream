@@ -670,3 +670,202 @@ def test_evict_preserves_unverified_gifs(tmp_path):
     assert ev["deleted_count"] == 3
     assert stray.is_file()
 
+
+def test_archive_traces_indexes_cohort_gifs_and_eviction_preserves_cohort_jsons(tmp_path):
+    pytest.importorskip("pyarrow")
+    ws = _make_synthetic_workspace(tmp_path, with_theory=True, with_traces=True)
+
+    # Populate a historical cohort directory with GIFs + compact JSONs that must survive eviction.
+    cohort = ws / "reports/forge/cohorts/pre-recovery"
+    (cohort / "gifs").mkdir(parents=True)
+    (cohort / "receipts/cuda/online-bcap-test").mkdir(parents=True)
+    cohort_gif = cohort / "gifs/online-bcap-test_seq_img_toy_req.gif"
+    cohort_gif_bytes = MINIMAL_GIF + b"cohort-gif-bytes"
+    cohort_gif.write_bytes(cohort_gif_bytes)
+    cohort_gif_sha = hashlib.sha256(cohort_gif_bytes).hexdigest()
+    cohort_tasks = cohort / "tasks.json"
+    cohort_tasks.write_text('{"seq_img_toy_req": {}}\n', encoding="utf-8")
+    cohort_receipt = cohort / "receipts/cuda/online-bcap-test/seq_img_toy_req.json"
+    cohort_receipt.write_text('{"verdict": "PASS"}\n', encoding="utf-8")
+    cohort_manifest = cohort / "manifest.json"
+    cohort_manifest.write_text(
+        json.dumps({
+            "reports/forge/cohorts/pre-recovery/gifs/online-bcap-test_seq_img_toy_req.gif": cohort_gif_sha,
+            "reports/forge/cohorts/pre-recovery/tasks.json": hashlib.sha256(cohort_tasks.read_bytes()).hexdigest(),
+            "reports/forge/cohorts/pre-recovery/receipts/cuda/online-bcap-test/seq_img_toy_req.json": hashlib.sha256(
+                cohort_receipt.read_bytes()
+            ).hexdigest(),
+        })
+        + "\n",
+        encoding="utf-8",
+    )
+
+    fake_rev = "f" * 40
+
+    class FakeHfApi:
+        def create_repo(self, **kwargs):
+            pass
+
+        def create_commit(self, **kwargs):
+            return SimpleNamespace(oid=fake_rev)
+
+    live = hf_publish.publish_hf_dataset(ws, dry_run=False, archive_traces=True, api=FakeHfApi())
+    assert live["hf_revision"] == fake_rev
+    assert live["archive_index_path"] == hf_publish.DEFAULT_ARCHIVE_INDEX_RELPATH.as_posix()
+    # Compact publication receipt omits verbose per-member archive map.
+    assert "members" not in live["archives"][0]
+
+    arch_index = json.loads((ws / hf_publish.DEFAULT_ARCHIVE_INDEX_RELPATH).read_text(encoding="utf-8"))
+    assert arch_index["schema"] == hf_publish.ARCHIVE_INDEX_SCHEMA
+    assert arch_index["hf_revision"] == fake_rev
+    members = arch_index["archives"][0]["members"]
+    assert "reports/forge/traces/online-bcap-test_seq_img_toy_req.json" in members
+    assert "reports/forge/cohorts/pre-recovery/gifs/online-bcap-test_seq_img_toy_req.gif" in members
+    assert members["reports/forge/cohorts/pre-recovery/gifs/online-bcap-test_seq_img_toy_req.gif"]["sha256"] == cohort_gif_sha
+    # Compact cohort JSONs are NOT archived or evicted.
+    assert "reports/forge/cohorts/pre-recovery/tasks.json" not in members
+    assert "reports/forge/cohorts/pre-recovery/manifest.json" not in members
+
+    # Add an unarchived cohort GIF after publish; eviction must skip it.
+    unverified_cohort_gif = cohort / "gifs/unverified_extra.gif"
+    unverified_cohort_gif.write_bytes(MINIMAL_GIF + b"not-archived")
+
+    ev_dry = hf_publish.evict_local_bloat(ws, apply=False)
+    assert ev_dry["evictable_gifs"] == 3
+    assert ev_dry["evictable_cohort_gifs"] == 1
+    assert ev_dry["unverified_cohort_gifs"] == 1
+    assert ev_dry["evictable_trace_files"] == 1
+
+    ev_apply = hf_publish.evict_local_bloat(ws, apply=True)
+    assert ev_apply["deleted_count"] == 5
+    assert not cohort_gif.exists()
+    assert not (ws / "reports/forge/traces/online-bcap-test_seq_img_toy_req.json").exists()
+    assert unverified_cohort_gif.is_file()
+    # Cohort JSONs remain intact on disk.
+    assert cohort_tasks.is_file()
+    assert cohort_receipt.is_file()
+    assert cohort_manifest.is_file()
+
+
+def test_reporting_uses_local_gifs_when_present_and_hf_urls_when_evicted(tmp_path):
+    pytest.importorskip("pyarrow")
+    from particlestream.forge import StreamWorkspace
+    from particlestream.reporting import compile_linked_reports
+    from particlestream.suite import REGISTRY
+
+    ws = _make_synthetic_workspace(tmp_path, with_theory=False, with_traces=False)
+    workspace = StreamWorkspace(ws, registry=REGISTRY)
+    fake_rev = "1" * 40
+
+    class FakeHfApi:
+        def create_repo(self, **kwargs):
+            pass
+
+        def create_commit(self, **kwargs):
+            return SimpleNamespace(oid=fake_rev)
+
+    # Publish live manifests while local GIFs are still on disk.
+    hf_publish.publish_hf_dataset(ws, dry_run=False, api=FakeHfApi())
+
+    # While local GIFs exist, reporting keeps local relative paths.
+    compile_linked_reports(workspace, view_id="single_stream_stability", device="cuda")
+    inv_local = (ws / "reports/forge/technique-inventory.md").read_text(encoding="utf-8")
+    fam_local = (ws / "reports/forge/families/bcap.md").read_text(encoding="utf-8")
+    assert "[goal.gif](gifs/online-bcap-test_seq_img_toy_req.gif)" in inv_local
+    assert "[goal.gif](../gifs/online-bcap-test_seq_img_toy_req.gif)" in fam_local
+    assert "huggingface.co/datasets/" not in inv_local
+
+    # Evict local GIFs -> reporting seamlessly resolves links to pinned HF Dataset URLs.
+    hf_publish.evict_local_bloat(ws, apply=True)
+    compile_linked_reports(workspace, view_id="single_stream_stability", device="cuda")
+    inv_hf = (ws / "reports/forge/technique-inventory.md").read_text(encoding="utf-8")
+    fam_hf = (ws / "reports/forge/families/bcap.md").read_text(encoding="utf-8")
+    expected_url = (
+        f"https://huggingface.co/datasets/{hf_publish.DEFAULT_DATASET_REPO}/resolve/"
+        f"{fake_rev}/media/forge/leaderboard/bcap/online-bcap-test/seq_img_toy_req.gif"
+    )
+    assert f"[goal.gif]({expected_url})" in inv_hf
+    assert f"[goal.gif]({expected_url})" in fam_hf
+
+    # Dry-run receipt must NOT produce HF URLs (falls back cleanly to relative path).
+    rec_path = ws / hf_publish.DEFAULT_PUBLICATION_RECEIPT_RELPATH
+    rec_doc = json.loads(rec_path.read_text(encoding="utf-8"))
+    rec_doc["dry_run"] = True
+    rec_path.write_text(json.dumps(rec_doc), encoding="utf-8")
+    compile_linked_reports(workspace, view_id="single_stream_stability", device="cuda")
+    inv_dry = (ws / "reports/forge/technique-inventory.md").read_text(encoding="utf-8")
+    assert "huggingface.co/datasets/" not in inv_dry
+
+
+def test_artifact_check_local_evicted_and_fail_closed(tmp_path):
+    pytest.importorskip("pyarrow")
+    from tests._artifact_check import (
+        assert_gif_verified,
+        assert_manifest_entry_verified,
+        assert_trace_verified,
+    )
+
+    ws = _make_synthetic_workspace(tmp_path, with_theory=False, with_traces=True)
+    cohort_gif_rel = "reports/forge/cohorts/pre-recovery/gifs/online-bcap-test_seq_img_toy_req.gif"
+    (ws / cohort_gif_rel).parent.mkdir(parents=True, exist_ok=True)
+    (ws / cohort_gif_rel).write_bytes(MINIMAL_GIF + b"cohort-v1")
+
+    gif_rel = "reports/forge/gifs/online-bcap-test_seq_img_toy_req.gif"
+    trace_rel = "reports/forge/traces/online-bcap-test_seq_img_toy_req.json"
+    receipt_rel = "reports/forge/receipts/cuda/online-bcap-test/seq_img_toy_req.json"
+
+    gif_sha = hashlib.sha256((ws / gif_rel).read_bytes()).hexdigest()
+    cohort_gif_sha = hashlib.sha256((ws / cohort_gif_rel).read_bytes()).hexdigest()
+    trace_sha = hashlib.sha256((ws / trace_rel).read_bytes()).hexdigest()
+    receipt_sha = hashlib.sha256((ws / receipt_rel).read_bytes()).hexdigest()
+
+    # Pre-eviction: all verified locally on disk.
+    assert assert_gif_verified(ws, gif_rel, gif_sha, candidate_id="online-bcap-test", task_id="seq_img_toy_req", expected_frames=1, expected_size=(1, 1), check_buffers=True) == "local"
+    assert assert_manifest_entry_verified(ws, cohort_gif_rel, cohort_gif_sha) == "local"
+    assert assert_trace_verified(ws, trace_rel, trace_sha) == "local"
+    assert assert_manifest_entry_verified(ws, receipt_rel, receipt_sha) == "local"
+
+    # Publish & evict -> GIFs, cohort GIFs, and traces verify via live HF manifests.
+    fake_rev = "2" * 40
+
+    class FakeHfApi:
+        def create_repo(self, **kwargs):
+            pass
+
+        def create_commit(self, **kwargs):
+            return SimpleNamespace(oid=fake_rev)
+
+    hf_publish.publish_hf_dataset(ws, dry_run=False, archive_traces=True, api=FakeHfApi())
+    hf_publish.evict_local_bloat(ws, apply=True)
+
+    assert assert_gif_verified(ws, gif_rel, gif_sha, candidate_id="online-bcap-test", task_id="seq_img_toy_req", expected_frames=24, expected_size=(900, 300), check_buffers=True) == "hf_manifest"
+    # Also works without explicit candidate_id/task_id (manifest-entry path).
+    assert assert_manifest_entry_verified(ws, gif_rel, gif_sha) == "hf_manifest"
+    assert assert_manifest_entry_verified(ws, cohort_gif_rel, cohort_gif_sha) == "hf_manifest"
+    assert assert_trace_verified(ws, trace_rel, trace_sha) == "hf_manifest"
+    assert assert_manifest_entry_verified(ws, receipt_rel, receipt_sha) == "local"
+
+    # Fail closed on SHA-256 mismatch.
+    with pytest.raises(AssertionError, match="SHA-256 mismatch"):
+        assert_gif_verified(ws, gif_rel, "0" * 64, candidate_id="online-bcap-test", task_id="seq_img_toy_req")
+    with pytest.raises(AssertionError, match="SHA-256 mismatch"):
+        assert_trace_verified(ws, trace_rel, "0" * 64)
+
+    # Fail closed when non-evictable receipt JSON is deleted.
+    (ws / receipt_rel).unlink()
+    with pytest.raises(AssertionError, match="Required non-evictable artifact missing"):
+        assert_manifest_entry_verified(ws, receipt_rel, receipt_sha)
+
+    # Fail closed when HF receipt is dry_run=True or missing.
+    rec_path = ws / hf_publish.DEFAULT_PUBLICATION_RECEIPT_RELPATH
+    rec_doc = json.loads(rec_path.read_text(encoding="utf-8"))
+    rec_doc["dry_run"] = True
+    rec_path.write_text(json.dumps(rec_doc), encoding="utf-8")
+    with pytest.raises(AssertionError, match="not a live publish"):
+        assert_gif_verified(ws, gif_rel, gif_sha, candidate_id="online-bcap-test", task_id="seq_img_toy_req")
+
+    rec_path.unlink()
+    with pytest.raises(AssertionError, match="no HF publication receipt"):
+        assert_trace_verified(ws, trace_rel, trace_sha)
+
+
