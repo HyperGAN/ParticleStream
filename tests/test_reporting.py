@@ -10,7 +10,7 @@ import pytest
 from particlestream.family_documentation import validate_family_documentation
 from particlestream.forge import StreamWorkspace
 from particlestream.reporting import compile_linked_reports
-from particlestream.suite import REGISTRY
+from particlestream.suite import ALL_TASKS, REGISTRY
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,7 +32,7 @@ def test_every_technique_recipe_and_count_link_reaches_its_generated_section(wor
     assert active.count("| `INCOMPLETE` |") == 44
     assert historical.count("| READ_ONLY |") == 14
     assert "`stream-bcap-adam`" not in active
-    assert "[0/10*]" in active and "0/20" in active
+    assert "[0/10*]" in active and f"0/{len(ALL_TASKS)}" in active
     assert not (workspace.reports_dir / "leaderboard.md").exists()
     validated_docs = validate_family_documentation(ROOT)
     assert len(validated_docs) == 9
@@ -115,4 +115,4 @@ def test_refresh_progress_is_dated_and_does_not_hide_missing_source_bound_result
     assert "in progress, 1/600 runs recorded" in text
     assert audit["started_at"] in text
     assert "1 oracle PASS, 1 destructive FAIL" in text
-    assert "`INCOMPLETE`" in text and "0/20" in text
+    assert "`INCOMPLETE`" in text and f"0/{len(ALL_TASKS)}" in text

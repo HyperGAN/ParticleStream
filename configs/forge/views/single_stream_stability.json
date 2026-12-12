@@ -119,13 +119,19 @@
       "order": 19,
       "qualification_tier": 3,
       "task": "seq_minimal_velocity_extrapolation"
+    },
+    {
+      "importance": "stretch",
+      "order": 20,
+      "qualification_tier": 3,
+      "task": "seq_rollout_planar_body_closed_loop"
     }
   ],
   "evidence_scope": "ordinary",
   "goal": "single_stream_stability",
   "id": "single_stream_stability",
   "namespace": "particlegan_forge",
-  "policy_change_reason": "Replace the robotics tasks' capped affine target encoding with one shared invertible arctangent map after a fast Slide transition exceeded the range; preserve all recipes, physical gates, budgets, required tasks and minimal probes.",
-  "revision": 10,
+  "policy_change_reason": "Add Tier 3 stretch task seq_rollout_planar_body_closed_loop to isolate multi-step closed-loop physical rollout stability across contact transitions; preserve all 20 existing tasks, recipes, physical gates, budgets, and receipts unchanged.",
+  "revision": 11,
   "schema_version": 1
 }

@@ -257,7 +257,7 @@ Declared changes:
 }
 ```
 
-Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 8/10 stretch passes (10 measured); qualified tier 1.
+Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 8/11 stretch passes (10 measured); qualified tier 1.
 
 Receipt identity: candidate_fingerprint `250be395355f9ac93b461304d505dfbc9f598bbb58ae7a6014a8af15aa132a67`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
 
@@ -310,6 +310,7 @@ Receipt identity: candidate_fingerprint `250be395355f9ac93b461304d505dfbc9f598bb
 | Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
 | --- | --- | --- | --- | --- | --- |
 | [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **PASS** | 5/5 | `interpolation_centroid_rmse=0.0039757`; `interpolation_speed_error=0.0080746`; `interpolation_raw_rmse=0.0034644`; `interpolation_point_validity=1`; `interpolation_direction_accuracy=1`; `extrapolation_centroid_rmse=0.005258`; `extrapolation_speed_error=0.0047053`; `extrapolation_raw_rmse=0.0042621`; `extrapolation_point_validity=1`; `extrapolation_direction_accuracy=1` | [receipt](../receipts/cuda/online-gail-bcap-kinematic-equivariant/seq_minimal_velocity_extrapolation.json) · [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/63c771e7acc808815b4f48823e1036bc71e37a37/media/forge/leaderboard/gail-bcap/online-gail-bcap-kinematic-equivariant/seq_minimal_velocity_extrapolation.gif) | 2026-12-12T19:08:22.422+00:00 |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
 
 Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-kinematic-equivariant --device cuda`.
 
@@ -422,7 +423,7 @@ Declared changes:
 }
 ```
 
-Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 7/10 stretch passes (10 measured); qualified tier 1.
+Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 7/11 stretch passes (10 measured); qualified tier 1.
 
 Receipt identity: candidate_fingerprint `04100a48f4c807277b1724817cae0485aef9a9daa4224b909c2a2a2cbdcf4815`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
 
@@ -475,6 +476,7 @@ Receipt identity: candidate_fingerprint `04100a48f4c807277b1724817cae0485aef9a9d
 | Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
 | --- | --- | --- | --- | --- | --- |
 | [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **FAIL** | 0/5 | `interpolation_centroid_rmse=0.10058`; `interpolation_speed_error=0.07278`; `interpolation_raw_rmse=0.064798`; `interpolation_point_validity=0.45833`; `interpolation_direction_accuracy=0.83333`; `extrapolation_centroid_rmse=0.12037`; `extrapolation_speed_error=0.15241`; `extrapolation_raw_rmse=0.056619`; `extrapolation_point_validity=0.60417`; `extrapolation_direction_accuracy=0.95833`; failed terminal bounds: extrapolation_centroid_rmse <= 0.01; extrapolation_direction_accuracy == 1.0; extrapolation_point_validity == 1.0; extrapolation_speed_error <= 0.01; interpolation_centroid_rmse <= 0.01; interpolation_direction_accuracy == 1.0; interpolation_point_validity == 1.0; interpolation_speed_error <= 0.01 | [receipt](../receipts/cuda/online-gail-bcap-dirichlet-sobolev/seq_minimal_velocity_extrapolation.json) · [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/63c771e7acc808815b4f48823e1036bc71e37a37/media/forge/leaderboard/gail-bcap/online-gail-bcap-dirichlet-sobolev/seq_minimal_velocity_extrapolation.gif) | 2026-12-12T19:07:57.097+00:00 |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
 
 Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-dirichlet-sobolev --device cuda`.
 
@@ -591,7 +593,7 @@ Declared changes:
 }
 ```
 
-Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 5/10 stretch passes (10 measured); qualified tier 1.
+Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 5/11 stretch passes (10 measured); qualified tier 1.
 
 Receipt identity: candidate_fingerprint `a14066d191780029061ca8c25c65cb5a4920ccd917b59a85f8c2df74d140b842`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
 
@@ -644,6 +646,7 @@ Receipt identity: candidate_fingerprint `a14066d191780029061ca8c25c65cb5a4920ccd
 | Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
 | --- | --- | --- | --- | --- | --- |
 | [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **FAIL** | 0/5 | `interpolation_centroid_rmse=0.10058`; `interpolation_speed_error=0.072781`; `interpolation_raw_rmse=0.064798`; `interpolation_point_validity=0.45833`; `interpolation_direction_accuracy=0.83333`; `extrapolation_centroid_rmse=0.12037`; `extrapolation_speed_error=0.15241`; `extrapolation_raw_rmse=0.056619`; `extrapolation_point_validity=0.60417`; `extrapolation_direction_accuracy=0.95833`; failed terminal bounds: extrapolation_centroid_rmse <= 0.01; extrapolation_direction_accuracy == 1.0; extrapolation_point_validity == 1.0; extrapolation_speed_error <= 0.01; interpolation_centroid_rmse <= 0.01; interpolation_direction_accuracy == 1.0; interpolation_point_validity == 1.0; interpolation_speed_error <= 0.01 | [receipt](../receipts/cuda/online-gail-bcap-debiased-krr/seq_minimal_velocity_extrapolation.json) · [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/63c771e7acc808815b4f48823e1036bc71e37a37/media/forge/leaderboard/gail-bcap/online-gail-bcap-debiased-krr/seq_minimal_velocity_extrapolation.gif) | 2026-12-12T19:48:39.024+00:00 |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
 
 Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-debiased-krr --device cuda`.
 
@@ -750,7 +753,7 @@ Declared changes:
 }
 ```
 
-Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 5/10 stretch passes (10 measured); qualified tier 1.
+Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 5/11 stretch passes (10 measured); qualified tier 1.
 
 Receipt identity: candidate_fingerprint `2e1c3ffe405a476e8406c6379d8a4fe7c58d0b5b6fe4962be9448d8942636544`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
 
@@ -803,6 +806,7 @@ Receipt identity: candidate_fingerprint `2e1c3ffe405a476e8406c6379d8a4fe7c58d0b5
 | Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
 | --- | --- | --- | --- | --- | --- |
 | [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **FAIL** | 0/5 | `interpolation_centroid_rmse=0.24602`; `interpolation_speed_error=0.18841`; `interpolation_raw_rmse=0.21804`; `interpolation_point_validity=0.27083`; `interpolation_direction_accuracy=0.60417`; `extrapolation_centroid_rmse=0.30081`; `extrapolation_speed_error=0.46714`; `extrapolation_raw_rmse=0.083446`; `extrapolation_point_validity=0.20833`; `extrapolation_direction_accuracy=0.58333`; failed terminal bounds: extrapolation_centroid_rmse <= 0.01; extrapolation_direction_accuracy == 1.0; extrapolation_point_validity == 1.0; extrapolation_speed_error <= 0.01; interpolation_centroid_rmse <= 0.01; interpolation_direction_accuracy == 1.0; interpolation_point_validity == 1.0; interpolation_raw_rmse <= 0.12; interpolation_speed_error <= 0.01 | [receipt](../receipts/cuda/online-gail-bcap-schedule-free/seq_minimal_velocity_extrapolation.json) · [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/63c771e7acc808815b4f48823e1036bc71e37a37/media/forge/leaderboard/gail-bcap/online-gail-bcap-schedule-free/seq_minimal_velocity_extrapolation.gif) | 2026-12-12T19:16:05.116+00:00 |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
 
 Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-schedule-free --device cuda`.
 
@@ -926,7 +930,7 @@ Declared changes:
 }
 ```
 
-Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 4/10 stretch passes (10 measured); qualified tier 1.
+Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 4/11 stretch passes (10 measured); qualified tier 1.
 
 Receipt identity: candidate_fingerprint `d96fb63fec9c8c74e8f183b6682a366630ca5b3e57f40634841f672d62f681f2`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
 
@@ -979,6 +983,7 @@ Receipt identity: candidate_fingerprint `d96fb63fec9c8c74e8f183b6682a366630ca5b3
 | Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
 | --- | --- | --- | --- | --- | --- |
 | [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **FAIL** | 0/5 | `interpolation_centroid_rmse=0.24674`; `interpolation_speed_error=0.17978`; `interpolation_raw_rmse=0.19548`; `interpolation_point_validity=0.22917`; `interpolation_direction_accuracy=0.60417`; `extrapolation_centroid_rmse=0.33368`; `extrapolation_speed_error=0.54564`; `extrapolation_raw_rmse=0.091077`; `extrapolation_point_validity=0.10417`; `extrapolation_direction_accuracy=0.54167`; failed terminal bounds: extrapolation_centroid_rmse <= 0.01; extrapolation_direction_accuracy == 1.0; extrapolation_point_validity == 1.0; extrapolation_speed_error <= 0.01; interpolation_centroid_rmse <= 0.01; interpolation_direction_accuracy == 1.0; interpolation_point_validity == 1.0; interpolation_raw_rmse <= 0.12; interpolation_speed_error <= 0.01 | [receipt](../receipts/cuda/online-gail-bcap-subspace/seq_minimal_velocity_extrapolation.json) · [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/63c771e7acc808815b4f48823e1036bc71e37a37/media/forge/leaderboard/gail-bcap/online-gail-bcap-subspace/seq_minimal_velocity_extrapolation.gif) | 2026-12-12T19:26:31.094+00:00 |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
 
 Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-subspace --device cuda`.
 
@@ -1072,7 +1077,7 @@ Declared changes:
 }
 ```
 
-Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 3/10 stretch passes (10 measured); qualified tier 1.
+Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 3/11 stretch passes (10 measured); qualified tier 1.
 
 Receipt identity: candidate_fingerprint `50ab4ca17b2b680a1436cd54833b15defa85c64c55449060db323306ac152727`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
 
@@ -1125,6 +1130,7 @@ Receipt identity: candidate_fingerprint `50ab4ca17b2b680a1436cd54833b15defa85c64
 | Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
 | --- | --- | --- | --- | --- | --- |
 | [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **FAIL** | 0/5 | `interpolation_centroid_rmse=0.048682`; `interpolation_speed_error=0.050803`; `interpolation_raw_rmse=0.041675`; `interpolation_point_validity=0.25`; `interpolation_direction_accuracy=0.91667`; `extrapolation_centroid_rmse=0.30931`; `extrapolation_speed_error=0.37855`; `extrapolation_raw_rmse=0.081928`; `extrapolation_point_validity=0.16667`; `extrapolation_direction_accuracy=0.66667`; failed terminal bounds: extrapolation_centroid_rmse <= 0.01; extrapolation_direction_accuracy == 1.0; extrapolation_point_validity == 1.0; extrapolation_raw_rmse <= 0.12; extrapolation_speed_error <= 0.01; interpolation_centroid_rmse <= 0.01; interpolation_direction_accuracy == 1.0; interpolation_point_validity == 1.0; interpolation_speed_error <= 0.01 | [receipt](../receipts/cuda/online-gail-bcap-snr/seq_minimal_velocity_extrapolation.json) · [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/63c771e7acc808815b4f48823e1036bc71e37a37/media/forge/leaderboard/gail-bcap/online-gail-bcap-snr/seq_minimal_velocity_extrapolation.gif) | 2026-12-12T19:57:58.510+00:00 |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
 
 Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-snr --device cuda`.
 
@@ -1224,7 +1230,7 @@ Declared changes:
 }
 ```
 
-Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 3/10 stretch passes (10 measured); qualified tier 1.
+Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 3/11 stretch passes (10 measured); qualified tier 1.
 
 Receipt identity: candidate_fingerprint `bb4ebe57e0f98a9054030c0e09f83523f6a79c2856e10f6472ec0fe6a6308d3a`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
 
@@ -1277,6 +1283,7 @@ Receipt identity: candidate_fingerprint `bb4ebe57e0f98a9054030c0e09f83523f6a79c2
 | Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
 | --- | --- | --- | --- | --- | --- |
 | [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **FAIL** | 0/5 | `interpolation_centroid_rmse=0.051051`; `interpolation_speed_error=0.056314`; `interpolation_raw_rmse=0.036744`; `interpolation_point_validity=0`; `interpolation_direction_accuracy=0.83333`; `extrapolation_centroid_rmse=0.26227`; `extrapolation_speed_error=0.24693`; `extrapolation_raw_rmse=0.080967`; `extrapolation_point_validity=0.16667`; `extrapolation_direction_accuracy=0.66667`; failed terminal bounds: extrapolation_centroid_rmse <= 0.01; extrapolation_direction_accuracy == 1.0; extrapolation_point_validity == 1.0; extrapolation_speed_error <= 0.01; interpolation_centroid_rmse <= 0.01; interpolation_direction_accuracy == 1.0; interpolation_point_validity == 1.0; interpolation_speed_error <= 0.01 | [receipt](../receipts/cuda/online-gail-bcap-spike-slab/seq_minimal_velocity_extrapolation.json) · [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/63c771e7acc808815b4f48823e1036bc71e37a37/media/forge/leaderboard/gail-bcap/online-gail-bcap-spike-slab/seq_minimal_velocity_extrapolation.gif) | 2026-12-12T19:15:29.400+00:00 |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
 
 Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-spike-slab --device cuda`.
 
@@ -1357,7 +1364,7 @@ Declared changes:
 }
 ```
 
-Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 1/10 stretch passes (10 measured); qualified tier 1.
+Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 1/11 stretch passes (10 measured); qualified tier 1.
 
 Receipt identity: candidate_fingerprint `010caed96830d115255257866a111e9acaa9a94c950a4fa54bfcf0510dc48592`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
 
@@ -1410,6 +1417,7 @@ Receipt identity: candidate_fingerprint `010caed96830d115255257866a111e9acaa9a94
 | Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
 | --- | --- | --- | --- | --- | --- |
 | [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **FAIL** | 0/5 | `interpolation_centroid_rmse=0.035795`; `interpolation_speed_error=0.04004`; `interpolation_raw_rmse=0.029099`; `interpolation_point_validity=0.75`; `interpolation_direction_accuracy=0.91667`; `extrapolation_centroid_rmse=0.077977`; `extrapolation_speed_error=0.060972`; `extrapolation_raw_rmse=0.050648`; `extrapolation_point_validity=0.5`; `extrapolation_direction_accuracy=1`; failed terminal bounds: extrapolation_centroid_rmse <= 0.01; extrapolation_point_validity == 1.0; extrapolation_speed_error <= 0.01; interpolation_centroid_rmse <= 0.01; interpolation_direction_accuracy == 1.0; interpolation_point_validity == 1.0; interpolation_speed_error <= 0.01 | [receipt](../receipts/cuda/online-gail-bcap-bce/seq_minimal_velocity_extrapolation.json) · [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/63c771e7acc808815b4f48823e1036bc71e37a37/media/forge/leaderboard/gail-bcap/online-gail-bcap-bce/seq_minimal_velocity_extrapolation.gif) | 2026-12-12T19:17:33.758+00:00 |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
 
 Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-bce --device cuda`.
 
@@ -1502,7 +1510,7 @@ Declared changes:
 }
 ```
 
-Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 1/10 stretch passes (10 measured); qualified tier 1.
+Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 1/11 stretch passes (10 measured); qualified tier 1.
 
 Receipt identity: candidate_fingerprint `1bce0bff0efab1534109b49a04efa41ef80284b4489bb6ab68d3037476cf84bf`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
 
@@ -1555,6 +1563,7 @@ Receipt identity: candidate_fingerprint `1bce0bff0efab1534109b49a04efa41ef80284b
 | Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
 | --- | --- | --- | --- | --- | --- |
 | [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **FAIL** | 0/5 | `interpolation_centroid_rmse=0.027139`; `interpolation_speed_error=0.034556`; `interpolation_raw_rmse=0.023079`; `interpolation_point_validity=0.75`; `interpolation_direction_accuracy=1`; `extrapolation_centroid_rmse=0.084573`; `extrapolation_speed_error=0.071573`; `extrapolation_raw_rmse=0.060125`; `extrapolation_point_validity=0.5`; `extrapolation_direction_accuracy=1`; failed terminal bounds: extrapolation_centroid_rmse <= 0.01; extrapolation_direction_accuracy == 1.0; extrapolation_point_validity == 1.0; extrapolation_speed_error <= 0.01; interpolation_centroid_rmse <= 0.01; interpolation_direction_accuracy == 1.0; interpolation_point_validity == 1.0; interpolation_speed_error <= 0.01 | [receipt](../receipts/cuda/online-gail-bcap-hinge/seq_minimal_velocity_extrapolation.json) · [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/63c771e7acc808815b4f48823e1036bc71e37a37/media/forge/leaderboard/gail-bcap/online-gail-bcap-hinge/seq_minimal_velocity_extrapolation.gif) | 2026-12-12T19:15:54.436+00:00 |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
 
 Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-hinge --device cuda`.
 
@@ -1634,7 +1643,7 @@ Declared changes:
 }
 ```
 
-Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 1/10 stretch passes (10 measured); qualified tier 1.
+Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 1/11 stretch passes (10 measured); qualified tier 1.
 
 Receipt identity: candidate_fingerprint `afe55ca27079ef913fe69606c46a3c962c6a9bdfd4a51da438d2be03a7426e0b`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
 
@@ -1687,6 +1696,7 @@ Receipt identity: candidate_fingerprint `afe55ca27079ef913fe69606c46a3c962c6a9bd
 | Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
 | --- | --- | --- | --- | --- | --- |
 | [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **FAIL** | 0/5 | `interpolation_centroid_rmse=0.031232`; `interpolation_speed_error=0.037349`; `interpolation_raw_rmse=0.025588`; `interpolation_point_validity=0.66667`; `interpolation_direction_accuracy=1`; `extrapolation_centroid_rmse=0.073497`; `extrapolation_speed_error=0.03789`; `extrapolation_raw_rmse=0.053371`; `extrapolation_point_validity=0.58333`; `extrapolation_direction_accuracy=1`; failed terminal bounds: extrapolation_centroid_rmse <= 0.01; extrapolation_point_validity == 1.0; extrapolation_speed_error <= 0.01; interpolation_centroid_rmse <= 0.01; interpolation_direction_accuracy == 1.0; interpolation_point_validity == 1.0; interpolation_speed_error <= 0.01 | [receipt](../receipts/cuda/online-gail-bcap-momentum/seq_minimal_velocity_extrapolation.json) · [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/63c771e7acc808815b4f48823e1036bc71e37a37/media/forge/leaderboard/gail-bcap/online-gail-bcap-momentum/seq_minimal_velocity_extrapolation.gif) | 2026-12-12T19:54:52.244+00:00 |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
 
 Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-gail-bcap-momentum --device cuda`.
 

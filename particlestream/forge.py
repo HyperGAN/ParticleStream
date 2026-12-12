@@ -123,11 +123,13 @@ class StreamWorkspace(ForgeWorkspace):
         from .tier1 import IMPLEMENTATION, _build_recipe
         from .minimal_adapter import implementation
         from .robotics_adapter import implementation as robotics_implementation
+        from .rollout_adapter import implementation as rollout_implementation
         for task in self.load_tasks().values():
             if task.batch_size != 1:
                 raise ValueError("every experiment requires sequential batch_size=1")
             self.registry.get_adapter(task.adapter)
             expected = (robotics_implementation(IMPLEMENTATION) if task.adapter == "gym_robotics" else
+                        rollout_implementation(IMPLEMENTATION) if task.adapter == "physical_rollout" else
                         implementation(IMPLEMENTATION) if task.adapter == "minimal_probe" else IMPLEMENTATION)
             if task.host_definition.get("implementation") != expected:
                 raise ValueError("stale task implementation; run particlestream bootstrap")
@@ -184,7 +186,10 @@ class StreamWorkspace(ForgeWorkspace):
             content += "\nInterpretation and historical evidence: [research notes](research-notes.md).\n"
         atomic_text(memory, content)
         tier_guide = self.reports_dir / "EXPERIMENTS_BY_TIER.md"
-        probe_tasks = [task for task in self.load_tasks().values() if task.adapter in {"minimal_probe", "gym_robotics"}]
+        probe_tasks = [
+            task for task in self.load_tasks().values()
+            if task.adapter in {"minimal_probe", "gym_robotics", "physical_rollout"}
+        ]
         if probe_tasks and tier_guide.is_file():
             note = (
                 "\n## Minimal and robotics probe sampling\n\n"
@@ -224,6 +229,10 @@ def main(argv=None):
     robotics.add_argument("--candidate", default="online-feature-prior-bce")
     robotics.add_argument("--device", choices=("cpu", "cuda", "auto"), default="cpu")
     robotics.add_argument("--controls-only", action="store_true")
+    rollout = commands.add_parser("rollout")
+    rollout.add_argument("--candidate", default="online-gail-bcap-kinematic-equivariant")
+    rollout.add_argument("--device", choices=("cpu", "cuda", "auto"), default="cpu")
+    rollout.add_argument("--controls-only", action="store_true")
     retier = commands.add_parser("retier")
     retier.add_argument("view")
     retier.add_argument("--task", required=True)
@@ -380,6 +389,20 @@ def main(argv=None):
             else:
                 result = {}
                 for task in ROBOTICS_TASKS:
+                    receipt = workspace.run_task(args.candidate, task.id, device=args.device)
+                    result[task.id] = {name: receipt[name] for name in ("verdict", "terminal_passing", "cost", "live", "error")}
+                    workspace.compile_reports(view_id=PRIMARY_VIEW.id, device=args.device)
+                    if receipt["verdict"] in {"INVALID", "INCOMPLETE"}:
+                        raise RuntimeError(f"{task.id}: {receipt['verdict']}: {receipt['error']}; fix execution before continuing")
+        elif args.command == "rollout":
+            from .suite import ROLLOUT_TASKS
+            from .rollout_adapter import validate_controls
+            workspace.validate()
+            if args.controls_only:
+                result = validate_controls(ROLLOUT_TASKS)
+            else:
+                result = {}
+                for task in ROLLOUT_TASKS:
                     receipt = workspace.run_task(args.candidate, task.id, device=args.device)
                     result[task.id] = {name: receipt[name] for name in ("verdict", "terminal_passing", "cost", "live", "error")}
                     workspace.compile_reports(view_id=PRIMARY_VIEW.id, device=args.device)

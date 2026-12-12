@@ -168,7 +168,7 @@ Declared changes:
 }
 ```
 
-Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 1/10 stretch passes (10 measured); qualified tier 1.
+Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 1/11 stretch passes (10 measured); qualified tier 1.
 
 Receipt identity: candidate_fingerprint `4f8ec6b6bf449a96ce37bc21303963338f80dc20d6dcf3e72e59f9777f8ddd41`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
 
@@ -221,6 +221,7 @@ Receipt identity: candidate_fingerprint `4f8ec6b6bf449a96ce37bc21303963338f80dc2
 | Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
 | --- | --- | --- | --- | --- | --- |
 | [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **FAIL** | 0/5 | `interpolation_centroid_rmse=0.029967`; `interpolation_speed_error=0.039319`; `interpolation_raw_rmse=0.026119`; `interpolation_point_validity=0.83333`; `interpolation_direction_accuracy=0.91667`; `extrapolation_centroid_rmse=0.083345`; `extrapolation_speed_error=0.074005`; `extrapolation_raw_rmse=0.053561`; `extrapolation_point_validity=0.58333`; `extrapolation_direction_accuracy=1`; failed terminal bounds: extrapolation_centroid_rmse <= 0.01; extrapolation_direction_accuracy == 1.0; extrapolation_point_validity == 1.0; extrapolation_speed_error <= 0.01; interpolation_centroid_rmse <= 0.01; interpolation_direction_accuracy == 1.0; interpolation_point_validity == 1.0; interpolation_speed_error <= 0.01 | [receipt](../receipts/cuda/online-feature-prior-bce/seq_minimal_velocity_extrapolation.json) · [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/63c771e7acc808815b4f48823e1036bc71e37a37/media/forge/leaderboard/featureprior-bcap/online-feature-prior-bce/seq_minimal_velocity_extrapolation.gif) | 2026-12-12T19:05:36.644+00:00 |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **NOT_RUN** | — | no receipt | — | — |
 
 Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-feature-prior-bce --device cuda`.
 

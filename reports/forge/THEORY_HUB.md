@@ -6,15 +6,15 @@
 ParticleStream decouples evolving theory from fixed `batch_size=1` benchmarks through strictly problem-side **capabilities** (`Theory -> Capability <- Task`). Task-to-theory alignment and open research gaps below are deduced automatically.
 
 - **Audit status:** `OK` (0 errors)
-- **Graph size:** 3 principles · 7 theories · 19 capabilities · 20 tasks (20 isolating edges, 29 exercising edges)
+- **Graph size:** 3 principles · 8 theories · 19 capabilities · 21 tasks (21 isolating edges, 31 exercising edges)
 
 ## Cross-Cutting Principles
 
 | Principle | Bound capabilities | Pure theory |
 | --- | --- | --- |
 | **Strict Single-Arrival Causality** (`strict-online-causality`) | `acquire_multimodal_stream_support`, `retain_modes_across_correlated_dwells`, `preserve_rare_mode_calibrated_mass`, `disambiguate_short_term_kinematic_state`, `retain_delayed_cue_across_distractors`, `sustain_branch_coherent_closed_loop_rollout`, `predict_action_conditioned_continuous_kinematics` | [§](../../docs/theory.md#principle-a-strict-single-arrival-causality) |
-| **Representation Signal-to-Noise and Geometric Equivariance** (`representation-snr-and-invariance`) | `acquire_high_entropy_dense_patterns`, `generalize_local_spatial_operator_to_unseen_inputs`, `generalize_compositional_discrete_arithmetic`, `extrapolate_unseen_continuous_velocity`, `predict_action_conditioned_continuous_kinematics`, `predict_coupled_grasp_and_impulsive_contact_motion` | [§](../../docs/theory.md#principle-b-representation-signal-to-noise-and-geometric-equivariance) |
-| **Causal State Sufficiency and Shortcut Avoidance** (`causal-sufficiency-vs-shortcut-collapse`) | `disambiguate_short_term_kinematic_state`, `retain_delayed_cue_across_distractors`, `represent_conditional_multimodal_branching`, `sustain_branch_coherent_closed_loop_rollout`, `sustain_closed_loop_geometric_orbit`, `sustain_bidirectional_cross_domain_cycle` | [§](../../docs/theory.md#principle-c-causal-state-sufficiency-and-shortcut-avoidance) |
+| **Representation Signal-to-Noise and Geometric Equivariance** (`representation-snr-and-invariance`) | `acquire_high_entropy_dense_patterns`, `generalize_local_spatial_operator_to_unseen_inputs`, `generalize_compositional_discrete_arithmetic`, `extrapolate_unseen_continuous_velocity`, `predict_action_conditioned_continuous_kinematics`, `predict_coupled_grasp_and_impulsive_contact_motion`, `predict_nonprehensile_intermittent_contact_pushing`, `predict_high_dof_articulated_kinematics` | [§](../../docs/theory.md#principle-b-representation-signal-to-noise-and-geometric-equivariance) |
+| **Causal State Sufficiency and Shortcut Avoidance** (`causal-sufficiency-vs-shortcut-collapse`) | `disambiguate_short_term_kinematic_state`, `retain_delayed_cue_across_distractors`, `represent_conditional_multimodal_branching`, `sustain_branch_coherent_closed_loop_rollout`, `sustain_closed_loop_geometric_orbit`, `sustain_bidirectional_cross_domain_cycle`, `predict_high_dof_articulated_kinematics` | [§](../../docs/theory.md#principle-c-causal-state-sufficiency-and-shortcut-avoidance) |
 
 ## Modular Theories
 
@@ -24,9 +24,10 @@ ParticleStream decouples evolving theory from fixed `batch_size=1` benchmarks th
 | **Causal History Disambiguation and Distractor-Invariant Recall** (`causal-memory-disambiguation`) | `active` | `disambiguate_short_term_kinematic_state`, `retain_delayed_cue_across_distractors` | 2 | 6 | [§](../../docs/theory.md#2-causal-history-disambiguation-and-distractor-invariant-recall) |
 | **Conditional Multimodal Branching and Closed-Loop Trajectory Coherence** (`stochastic-branching-and-closed-loop-coherence`) | `active` | `represent_conditional_multimodal_branching`, `sustain_branch_coherent_closed_loop_rollout`, `sustain_closed_loop_geometric_orbit`, `sustain_bidirectional_cross_domain_cycle` | 4 | 5 | [§](../../docs/theory.md#3-conditional-multimodal-branching-and-closed-loop-trajectory-coherence) |
 | **Compositional Structure and Out-of-Support Kinematic Extrapolation** (`compositional-and-kinematic-generalization`) | `active` | `generalize_local_spatial_operator_to_unseen_inputs`, `generalize_compositional_discrete_arithmetic`, `extrapolate_unseen_continuous_velocity` | 3 | 7 | [§](../../docs/theory.md#4-compositional-structure-and-out-of-support-kinematic-extrapolation) |
-| **Action-Conditioned Continuous Physical Transition Identifiability** (`continuous-physical-transition-identifiability`) | `active` | `predict_action_conditioned_continuous_kinematics`, `predict_coupled_grasp_and_impulsive_contact_motion` | 3 | 5 | [§](../../docs/theory.md#5-action-conditioned-continuous-physical-transition-identifiability) |
-| **Hybrid Contact-Discontinuity Regime Switching** (`hybrid-contact-regime-switching`) | `contested` | `predict_nonprehensile_intermittent_contact_pushing` | 1 | 2 | [§](../../docs/theory.md#6-hybrid-contact-discontinuity-regime-switching) |
-| **Closed-Loop Physical Rollout Stability Beyond One-Step Accuracy** (`closed-loop-physical-rollout-stability`) | `proposed` | `sustain_multi_step_closed_loop_physical_rollout` | 0 | 0 | [§](../../docs/theory.md#7-closed-loop-physical-rollout-stability-beyond-one-step-accuracy) |
+| **Action-Conditioned Continuous Physical Transition Identifiability** (`continuous-physical-transition-identifiability`) | `active` | `predict_action_conditioned_continuous_kinematics`, `predict_coupled_grasp_and_impulsive_contact_motion` | 3 | 6 | [§](../../docs/theory.md#5-action-conditioned-continuous-physical-transition-identifiability) |
+| **Hybrid Contact-Discontinuity Regime Switching** (`hybrid-contact-regime-switching`) | `provisional` | `predict_nonprehensile_intermittent_contact_pushing` | 1 | 3 | [§](../../docs/theory.md#6-hybrid-contact-discontinuity-regime-switching) |
+| **Closed-Loop Physical Rollout Stability Beyond One-Step Accuracy** (`closed-loop-physical-rollout-stability`) | `proposed` | `sustain_multi_step_closed_loop_physical_rollout` | 1 | 1 | [§](../../docs/theory.md#7-closed-loop-physical-rollout-stability-beyond-one-step-accuracy) |
+| **High-DoF Articulated Kinematic Spectral Bottlenecks** (`articulated-kinematic-spectral-bottleneck`) | `provisional` | `predict_high_dof_articulated_kinematics` | 1 | 1 | [§](../../docs/theory.md#8-high-dof-articulated-kinematic-spectral-bottlenecks) |
 
 ## Problem-Side Capabilities & Gate Witnesses
 
@@ -46,19 +47,19 @@ ParticleStream decouples evolving theory from fixed `batch_size=1` benchmarks th
 | `generalize_local_spatial_operator_to_unseen_inputs` | `compositional_generalization` | `compositional-and-kinematic-generalization` | `seq_minimal_kernel2x2` (heldout_response_rmse, heldout_max_abs_error) | `seq_minimal_dense4` |
 | `generalize_compositional_discrete_arithmetic` | `compositional_generalization` | `compositional-and-kinematic-generalization` | `seq_minimal_addition2bit` (heldout_exact_accuracy, heldout_min_bit_confidence) | `seq_minimal_tokens4` |
 | `extrapolate_unseen_continuous_velocity` | `compositional_generalization` | `compositional-and-kinematic-generalization` | `seq_minimal_velocity_extrapolation` (extrapolation_centroid_rmse, extrapolation_speed_error, extrapolation_direction_accuracy, interpolation_centroid_rmse) | `seq_img_circle_orbit`, `seq_img_translating_bar_next` |
-| `predict_action_conditioned_continuous_kinematics` | `physical_dynamics` | `continuous-physical-transition-identifiability` | `seq_robotics_fetch_reach` (position_delta_rmse_m, relative_mse, moving_direction_accuracy) | `seq_robotics_fetch_pick_and_place`, `seq_robotics_fetch_push`, `seq_robotics_fetch_slide`, `seq_robotics_hand_reach` |
+| `predict_action_conditioned_continuous_kinematics` | `physical_dynamics` | `continuous-physical-transition-identifiability` | `seq_robotics_fetch_reach` (position_delta_rmse_m, relative_mse, moving_direction_accuracy) | `seq_robotics_fetch_pick_and_place`, `seq_robotics_fetch_push`, `seq_robotics_fetch_slide`, `seq_robotics_hand_reach`, `seq_rollout_planar_body_closed_loop` |
 | `predict_coupled_grasp_and_impulsive_contact_motion` | `physical_dynamics` | `continuous-physical-transition-identifiability` | `seq_robotics_fetch_pick_and_place` (position_delta_rmse_m, relative_mse, moving_direction_accuracy); `seq_robotics_fetch_slide` (position_delta_rmse_m, relative_mse, moving_direction_accuracy) | `seq_robotics_fetch_push` |
-| `predict_nonprehensile_intermittent_contact_pushing` | `physical_dynamics` | `hybrid-contact-regime-switching` | `seq_robotics_fetch_push` (position_delta_rmse_m, relative_mse, moving_direction_accuracy) | `seq_robotics_fetch_slide` |
-| `predict_high_dof_articulated_kinematics` | `physical_dynamics` | _unexplained_ | `seq_robotics_hand_reach` (position_delta_rmse_m, relative_mse, moving_direction_accuracy) | — |
-| `sustain_multi_step_closed_loop_physical_rollout` | `physical_dynamics` | `closed-loop-physical-rollout-stability` | _unisolated_ | — |
+| `predict_nonprehensile_intermittent_contact_pushing` | `physical_dynamics` | `hybrid-contact-regime-switching` | `seq_robotics_fetch_push` (position_delta_rmse_m, relative_mse, moving_direction_accuracy) | `seq_robotics_fetch_slide`, `seq_rollout_planar_body_closed_loop` |
+| `predict_high_dof_articulated_kinematics` | `physical_dynamics` | `articulated-kinematic-spectral-bottleneck` | `seq_robotics_hand_reach` (position_delta_rmse_m, relative_mse, moving_direction_accuracy) | — |
+| `sustain_multi_step_closed_loop_physical_rollout` | `physical_dynamics` | `closed-loop-physical-rollout-stability` | `seq_rollout_planar_body_closed_loop` (rollout_position_rmse_m, horizon_relative_mse, contact_consistency) | — |
 
 ## Open Research & Discovery Gaps
 
-- **Unisolated capabilities (1):** `sustain_multi_step_closed_loop_physical_rollout`
-- **Unexercised capabilities (1):** `sustain_multi_step_closed_loop_physical_rollout`
-- **Unexplained capabilities (1):** `predict_high_dof_articulated_kinematics`
-- **Untested theories (1):** `closed-loop-physical-rollout-stability`
-- **Contested theories (1):** `hybrid-contact-regime-switching`
+- **Unisolated capabilities (0):** _none_
+- **Unexercised capabilities (0):** _none_
+- **Unexplained capabilities (0):** _none_
+- **Untested theories (0):** _none_
+- **Contested theories (0):** _none_
 
 ## Capability Matrix
 
@@ -84,8 +85,8 @@ Each cell grades one representative global recipe per technique family strictly 
 | `predict_coupled_grasp_and_impulsive_contact_motion` | `seq_robotics_fetch_pick_and_place`, `seq_robotics_fetch_slide` | PASS | PARTIAL (1/2) | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
 | `predict_nonprehensile_intermittent_contact_pushing` | `seq_robotics_fetch_push` | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
 | `predict_high_dof_articulated_kinematics` | `seq_robotics_hand_reach` | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `sustain_multi_step_closed_loop_physical_rollout` | _none_ | NO_PROBE | NO_PROBE | NO_PROBE | NO_PROBE | NO_PROBE | NO_PROBE | NO_PROBE | NO_PROBE | NO_PROBE |
+| `sustain_multi_step_closed_loop_physical_rollout` | `seq_rollout_planar_body_closed_loop` | NOT_RUN | NOT_RUN | NOT_RUN | NOT_RUN | NOT_RUN | NOT_RUN | NOT_RUN | NOT_RUN | NOT_RUN |
 
 **Representative recipes:** GAIL-BCAP=`online-gail-bcap-kinematic-equivariant`, SubspacePrior-BCAP=`online-subspace-prior`, ResidualPrior-BCAP=`online-residual-prior-linear-key`, FeaturePrior-BCAP=`online-feature-prior-bce`, BCAP=`online-bcap-balanced-bce`, BISPF=`online-bispf-frozen`, FastWeight-BCAP=`online-fast-weight-bcap`, Global-Stream-BCAP=`online-fast-weight-bcap-ns`, KA2=`online-ka2`
 
-**Coverage:** 18/19 capabilities isolated (1 unisolated).
+**Coverage:** 19/19 capabilities isolated (0 unisolated).

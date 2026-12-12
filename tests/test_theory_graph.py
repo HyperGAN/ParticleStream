@@ -170,13 +170,13 @@ def test_real_repo_theory_graph_audits_cleanly():
 
     assert caps["schema"] == CAPABILITIES_SCHEMA
     assert theory["schema"] == THEORY_SCHEMA
-    assert len(bindings) == 20
+    assert len(bindings) == 21
     assert set(bindings) == set(TASK_CAPABILITIES)
 
     audit = audit_theory_graph(REPO_ROOT)
     assert audit["ok"] is True, f"Unexpected audit errors: {audit['errors']}"
     assert audit["errors"] == []
-    assert audit["summary"]["tasks"] == 20
+    assert audit["summary"]["tasks"] == 21
     assert audit["summary"]["capabilities"] == 19
     assert audit["summary"]["principles"] == 3
     assert audit["summary"]["theories"] == 8
@@ -187,10 +187,11 @@ def test_real_repo_theory_graph_audits_cleanly():
     assert "articulated-kinematic-spectral-bottleneck" in audit["deduced_task_theories"]["seq_robotics_hand_reach"]
     assert "hybrid-contact-regime-switching" in audit["deduced_task_theories"]["seq_robotics_fetch_push"]
 
-    # Theory Discovery Loop closed unexplained & contested gaps; rollout isolation stays open
-    assert "sustain_multi_step_closed_loop_physical_rollout" in audit["gaps"]["unisolated_capabilities"]
-    assert "closed-loop-physical-rollout-stability" in audit["gaps"]["untested_theories"]
+    # All five structural research-gap lists are now closed across 21 tasks and 8 theories.
+    assert audit["gaps"]["unisolated_capabilities"] == []
+    assert audit["gaps"]["unexercised_capabilities"] == []
     assert audit["gaps"]["unexplained_capabilities"] == []
+    assert audit["gaps"]["untested_theories"] == []
     assert audit["gaps"]["contested_theories"] == []
 
     # Every capability passes mechanism bleed guard and docs/theory.md is pure
@@ -218,20 +219,22 @@ def test_real_repo_capability_matrix_and_renderers():
     matrix = build_capability_matrix(REPO_ROOT)
 
     assert matrix["summary"]["capabilities"] == 19
-    assert matrix["summary"]["isolated_capabilities"] == 18
-    assert matrix["summary"]["unisolated_capabilities"] == 1
+    assert matrix["summary"]["isolated_capabilities"] == 19
+    assert matrix["summary"]["unisolated_capabilities"] == 0
     assert len(matrix["families"]) >= 1
     assert matrix["families"][0] == "GAIL-BCAP"
     if "SubspacePrior-BCAP" in matrix["families"] and "ResidualPrior-BCAP" in matrix["families"]:
         assert matrix["families"].index("SubspacePrior-BCAP") < matrix["families"].index("ResidualPrior-BCAP")
 
-    # Unisolated capability reports NO_PROBE for every family
+    # Newly isolated closed-loop rollout probe starts unmeasured (not_run) rather than no_probe.
     for fam in matrix["families"]:
-        assert matrix["cells"]["sustain_multi_step_closed_loop_physical_rollout"][fam]["status"] == "no_probe"
+        assert matrix["cells"]["sustain_multi_step_closed_loop_physical_rollout"][fam]["status"] in {
+            "not_run", "pass", "fail", "partial",
+        }
 
     matrix_md = render_capability_matrix_markdown(matrix)
     assert "## Capability Matrix" in matrix_md
-    assert "NO_PROBE" in matrix_md
+    assert "sustain_multi_step_closed_loop_physical_rollout" in matrix_md
     assert "GAIL-BCAP" in matrix_md
 
     hub_md = render_theory_hub_markdown(REPO_ROOT, audit=audit, matrix=matrix)
@@ -248,7 +251,7 @@ def test_bootstrap_workspace_preserves_inline_task_capabilities(tmp_path: Path):
 
     ws = bootstrap_workspace(tmp_path)
     tasks_dir = ws.tasks_dir
-    assert len(list(tasks_dir.glob("*.json"))) == 20
+    assert len(list(tasks_dir.glob("*.json"))) == 21
     for path in sorted(tasks_dir.glob("*.json")):
         raw = json.loads(path.read_text(encoding="utf-8"))
         assert raw["capabilities"] == TASK_CAPABILITIES[path.stem]["capabilities"]
