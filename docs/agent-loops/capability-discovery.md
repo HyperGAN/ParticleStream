@@ -24,8 +24,8 @@ particlestream loop prompt --loop capability [--target <capability_or_task_id>]
    - Forbidden terms (enforced by `check_mechanism_bleed` in `particlestream/theory_graph.py`): algorithm, optimizer, prior, and recipe names (`bcap`, `gail`, `transport`, `subspace`, `residual`, `ema`, `adam`, `dualnorm`, `unified`, `bispf`, `ka2`, `replay`, `krr`, `rls`, etc.).
    - Valid examples: `predict_discontinuous_contact_impulse`, `retain_nonuniform_mode_mass_under_dwell`, `disambiguate_velocity_from_single_frame_history`.
 3. **Register or split the capability in `configs/forge/capabilities.json`.**
-   - Specify `id` (snake_case), `title`, `description`, `domain_scope`, `primary_observables` (non-empty), `bypass_risks` (concrete shortcuts that could fake a pass), and `theory_anchors`.
-   - Leave `theory_anchors: []` if no existing theory explains the demand yet — that cleanly queues a follow-up `theory` discovery loop instead of inventing premature math.
+   - Specify `id` (snake_case), `title`, `description`, `domain_scope`, `primary_observables` (non-empty), and `bypass_risks` (concrete shortcuts that could fake a pass).
+   - Keep theory links strictly unidirectional in `configs/forge/theory.json` (`theory -> capabilities`) rather than duplicating links on capabilities; leaving a new capability unbound in `configs/forge/theory.json` automatically surfaces it under `unexplained_capabilities` and queues a follow-up `theory` discovery loop instead of inventing premature math.
 4. **Update inline task bindings.**
    - Update `particlestream/task_capabilities.py` and task JSONs under `configs/forge/tasks/` so:
      - Tasks with direct discriminating gates and controls list the capability in `capabilities.isolates` AND map it in `isolation_metrics` to declared task threshold names.

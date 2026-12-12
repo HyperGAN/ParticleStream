@@ -26,7 +26,7 @@ particlestream loop prompt --loop theory [--target <theory_or_capability_id>]
 3. **Update the machine-readable theory registry (`configs/forge/theory.json`).**
    - Use the flat schema (`principles` + `theories` — never duplicate numbered `laws`/`sub_laws` or `legacy_aliases`).
    - Every theory entry declares: `id`, `title`, `status` (`active | provisional | contested | superseded`), `doc_anchor`, `statement`, `falsifier`, `predictions` (preregistered quantitative predictions on untouched or contrasting tasks), and `capabilities` (IDs from `configs/forge/capabilities.json`).
-   - Update `theory_anchors` on newly explained capabilities in `configs/forge/capabilities.json` to point to `docs/theory.md#<doc_anchor>`.
+   - Adding a capability ID to a theory's `capabilities` list in `configs/forge/theory.json` closes the unidirectional `theory -> capability` link and clears `unexplained_capabilities` (never duplicate reverse links inside `configs/forge/capabilities.json`).
 4. **Update the empirical record (`docs/theory-learnings.md`).**
    - Record concrete receipts, margins, falsified-claim postmortems, dead ends, and remaining open questions separately from pure theory.
    - Moving a hypothesis into `docs/theory.md` never elevates its empirical status; only preregistered predictions surviving untouched controls do.

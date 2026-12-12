@@ -7,8 +7,8 @@ history/conversion-rate summarization across four closed discovery loops:
 - ``experiment``: close unisolated capabilities, untested theories, or bypassable tasks
 - ``capability``: diagnose unexplained frontier failures or shortcut passes into new
   strictly problem-side capabilities
-- ``theory``: explain empirical capabilities lacking theory anchors or revise contested
-  theories with concrete falsifiers and preregistered predictions
+- ``theory``: explain empirical capabilities unbound in ``configs/forge/theory.json`` or revise
+  contested theories with concrete falsifiers and preregistered predictions
 - ``hill_climb``: close highest-leverage failing isolated capabilities on the frontier
   candidate using one global recipe and a frozen study card
 
@@ -731,10 +731,13 @@ def _collect_hill_climb_items(
                 fam for fam, c in fam_map.items()
                 if isinstance(c, dict) and str(c.get("status") or "").lower() in {"fail", "partial"}
             )
-            open_hc = [
-                s for s in _studies_matching(studies, loop_type="hill_climb", capability_id=cap_id)
-                if _study_status(s) in _OPEN_STUDY_STATUSES
-            ]
+            open_hc = sorted(
+                (
+                    s for s in _studies_matching(studies, loop_type="hill_climb", capability_id=cap_id)
+                    if _study_status(s) in _OPEN_STUDY_STATUSES
+                ),
+                key=lambda s: str(s.get("id") or ""),
+            )
 
             if f_status in {"fail", "partial"}:
                 seen_caps.add(cap_id)
@@ -937,7 +940,7 @@ def _loop_procedure_steps(loop_type: str) -> list[str]:
         "capability": [
             "Inspect failing receipts, trajectories, and margins on the target tasks to isolate the concrete failure mechanism.",
             "Formulate a strictly problem-side capability (what the learner must do, never how) passing the mechanism-bleed guard.",
-            "Document primary_observables and bypass_risks in configs/forge/capabilities.json (leave theory_anchors empty if explanation is open).",
+            "Document primary_observables and bypass_risks in configs/forge/capabilities.json (do not duplicate theory links here; leaving it unbound in configs/forge/theory.json surfaces it under unexplained_capabilities).",
             "Update task isolates/exercises and isolation_metrics bindings, verify graph audit passes, and log the loop event.",
         ],
         "theory": [

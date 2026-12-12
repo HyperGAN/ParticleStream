@@ -255,7 +255,21 @@ def _rich_matrix() -> dict:
 def _rich_studies() -> list[dict]:
     return [
         {
-            "id": "study-fetch-push-contact",
+            "id": "study-fetch-push-contact-b",
+            "title": "Second competing hill-climb study on FetchPush contact impulse",
+            "loop_type": "hill_climb",
+            "status": "ready",
+            "candidate": "online-gail-bcap-contact-v2",
+            "control": "online-gail-bcap-kinematic-equivariant",
+            "target_capabilities": ["cap_contact_push"],
+            "target_theories": ["theory_contact_impulse"],
+            "target_tasks": ["seq_robotics_fetch_push"],
+            "hypothesis": "Alternate piecewise-linear contact prior reduces FetchPush error.",
+            "prediction": "position_delta_rmse_m <= 0.005 on 5/5 terminal checks",
+            "falsifier": "position_delta_rmse_m > 0.005 or regression on any required Tier 1 task",
+        },
+        {
+            "id": "study-fetch-push-contact-a",
             "title": "Close FetchPush non-prehensile contact impulse gap",
             "loop_type": "hill_climb",
             "status": "planned",
@@ -433,6 +447,15 @@ def test_build_discovery_backlog_deterministic_across_input_order(tmp_path):
     b1 = build_discovery_backlog(tmp_path, audit=audit1, matrix=matrix1, studies=studies1)
     b2 = build_discovery_backlog(tmp_path, audit=audit2, matrix=matrix2, studies=studies2)
     assert b1 == b2
+
+    # Explicitly confirm >1 open hill_climb studies on cap_contact_push deterministically
+    # select the lexicographically first study ID ("study-fetch-push-contact-a") regardless of input order.
+    hc1 = next(i for i in b1["items"] if i["id"] == "hill_climb:capability:cap_contact_push")
+    hc2 = next(i for i in b2["items"] if i["id"] == "hill_climb:capability:cap_contact_push")
+    assert hc1["evidence"]["open_studies"] == ["study-fetch-push-contact-a", "study-fetch-push-contact-b"]
+    assert hc1["evidence"]["study_candidate"] == "online-gail-bcap-contact-v1"
+    assert hc2["evidence"]["study_candidate"] == "online-gail-bcap-contact-v1"
+    assert hc1["suggested_commands"] == hc2["suggested_commands"]
 
 
 def test_build_discovery_backlog_filtering_limit_and_validation(tmp_path):
