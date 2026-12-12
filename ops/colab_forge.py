@@ -287,6 +287,20 @@ def select_candidates(
     raise ValueError(f"Unsupported scope {scope!r}; choose from all, frontier, core")
 
 
+def _resolve_reports_artifact(reports_root: Path, rel: Any, *, label: str) -> Path:
+    """Validate that an artifact relative path stays strictly inside reports/forge."""
+    if not isinstance(rel, str) or not rel.strip():
+        raise ValueError(f"Invalid {label} artifact path: {rel!r}")
+    rel_path = Path(rel)
+    if rel.startswith("/") or rel_path.is_absolute() or ".." in rel_path.parts:
+        raise ValueError(f"Unsafe {label} artifact path: {rel!r}")
+    base = reports_root.resolve()
+    resolved = (base / rel_path).resolve()
+    if not resolved.is_relative_to(base):
+        raise ValueError(f"{label} artifact path escapes reports/forge: {rel!r}")
+    return resolved
+
+
 def _receipt_gif_valid(reports_dir: Path, receipt_path: Path) -> bool:
     if not receipt_path.is_file():
         return False
@@ -295,8 +309,13 @@ def _receipt_gif_valid(reports_dir: Path, receipt_path: Path) -> bool:
     except (OSError, json.JSONDecodeError):
         return False
     gif_rel, gif_sha = arts.get("goal_gif"), arts.get("gif_sha256")
-    gif_path = reports_dir / gif_rel if gif_rel else None
-    return bool(gif_path and gif_sha and gif_path.is_file() and hashlib.sha256(gif_path.read_bytes()).hexdigest() == str(gif_sha))
+    if not gif_rel or not gif_sha:
+        return False
+    try:
+        gif_path = _resolve_reports_artifact(reports_dir, gif_rel, label="GIF")
+    except ValueError:
+        return False
+    return gif_path.is_file() and hashlib.sha256(gif_path.read_bytes()).hexdigest() == str(gif_sha)
 
 
 def inspect_receipt_coverage(
@@ -642,15 +661,15 @@ def build_remote_driver_script(
                     emit("task_started", index=idx, total=len(CFG["items"]), candidate_id=cid, task_id=tid)
                     rec = ws.run_task(cid, tid, device=CFG["device"], seed=0)
                     verdict, arts = rec.get("verdict"), (rec.get("artifacts") or {{}})
-                    rels = [f"reports/forge/receipts/{{cohort}}/{{cid}}/{{tid}}.json"]
-                    if arts.get("goal_gif"): rels.append(f"reports/forge/{{arts['goal_gif']}}")
-                    if arts.get("simulator_trace"): rels.append(f"reports/forge/{{arts['simulator_trace']}}")
-                    files.extend((rel, ROOT / rel) for rel in rels if (ROOT / rel).is_file())
                     results.append({{"candidate_id": cid, "task_id": tid, "verdict": verdict, "wall_seconds": (rec.get("cost") or {{}}).get("wall_seconds")}})
                     emit("task_completed", index=idx, total=len(CFG["items"]), candidate_id=cid, task_id=tid, verdict=verdict)
                     if verdict in {{"INVALID", "INCOMPLETE"}} and CFG["stop_on_invalid"]:
                         rc = 2
                         break
+                    rels = [f"reports/forge/receipts/{{cohort}}/{{cid}}/{{tid}}.json"]
+                    if arts.get("goal_gif"): rels.append(f"reports/forge/{{arts['goal_gif']}}")
+                    if arts.get("simulator_trace"): rels.append(f"reports/forge/{{arts['simulator_trace']}}")
+                    files.extend((rel, ROOT / rel) for rel in rels if (ROOT / rel).is_file())
             mpath = Path("/content/shard_manifest.json")
             mpath.write_text(json.dumps({{"worker": CFG["worker_name"], "mode": CFG["mode"], "device": cohort, "seed": 0, "batch_size": 1, "results": results}}, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
             files.append(("shard_manifest.json", mpath))
@@ -743,8 +762,9 @@ def merge_worker_tarball(root: Path, tar_path: Path, *, allow_invalid: bool = Fa
             raise ValueError(f"Receipt path {rkey} does not match candidate_id/task_id")
         if int(rec["seed"]) != PROTOCOL_SEED:
             raise ValueError(f"Receipt {rkey} violates protocol seed=0 (got {rec['seed']!r})")
-        if str(rec["verdict"]) in {"INVALID", "INCOMPLETE"} and not allow_invalid:
-            raise ValueError(f"Refusing to merge {rec['verdict']} receipt {rkey}")
+        verdict = str(rec["verdict"])
+        if verdict in {"INVALID", "INCOMPLETE"} and not allow_invalid:
+            raise ValueError(f"Refusing to merge {verdict} receipt {rkey}")
         arts = rec["artifacts"]
         if not isinstance(arts, dict):
             raise ValueError(f"Receipt {rkey} artifacts must be an object")
@@ -754,13 +774,19 @@ def merge_worker_tarball(root: Path, tar_path: Path, *, allow_invalid: bool = Fa
         online = arts.get("online_execution")
         if isinstance(online, dict) and any(int(online.get(k, 1)) > PROTOCOL_BATCH_SIZE for k in ("max_real_batch", "max_fake_batch")):
             raise ValueError(f"Receipt {rkey} violates sequential batch_size=1")
+        if verdict in {"PASS", "FAIL"} and (not arts.get("goal_gif") or not arts.get("gif_sha256")):
+            raise ValueError(f"Receipt {rkey} ({verdict}) missing required goal_gif and gif_sha256")
         for rel_k, sha_k, label in (("goal_gif", "gif_sha256", "GIF"), ("simulator_trace", "simulator_trace_sha256", "Trace")):
-            if arts.get(rel_k) and arts.get(sha_k):
-                akey = f"reports/forge/{arts[rel_k]}"
-                abytes = staged[akey] if akey in staged else ((root / akey).read_bytes() if (root / akey).is_file() else None)
+            rel_val, sha_val = arts.get(rel_k), arts.get(sha_k)
+            if bool(rel_val) != bool(sha_val):
+                raise ValueError(f"Receipt {rkey} has half-specified {label} artifact ({rel_k}/{sha_k})")
+            if rel_val:
+                resolved_art = _resolve_reports_artifact(reports_root, rel_val, label=label)
+                akey = str(resolved_art.relative_to(root))
+                abytes = staged[akey] if akey in staged else (resolved_art.read_bytes() if resolved_art.is_file() else None)
                 if abytes is None:
                     raise ValueError(f"Receipt {rkey} missing expected {label} {akey}")
-                if hashlib.sha256(abytes).hexdigest() != str(arts[sha_k]):
+                if hashlib.sha256(abytes).hexdigest() != str(sha_val):
                     raise ValueError(f"{label} SHA-256 mismatch for {akey}")
 
     gifs, traces, receipts = [], [], []

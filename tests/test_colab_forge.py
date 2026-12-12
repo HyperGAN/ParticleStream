@@ -474,9 +474,16 @@ def test_merge_worker_tarball_imports_valid_receipt_gif_trace_and_controls(tmp_p
         ("batch_gt_1", lambda r, g: ({**r, "artifacts": {**r["artifacts"], "resolved_recipe": {"batch_size": 8}}}, g), "batch_size=1"),
         ("invalid_verdict", lambda r, g: ({**r, "verdict": "INVALID"}, g), "Refusing to merge INVALID"),
         ("id_path_mismatch", lambda r, g: ({**r, "task_id": "other_task"}, g), "does not match"),
+        ("missing_goal_gif_on_pass", lambda r, g: ({**r, "artifacts": {k: v for k, v in r["artifacts"].items() if k not in {"goal_gif", "gif_sha256"}}}, g), "missing required goal_gif and gif_sha256"),
+        ("half_specified_gif", lambda r, g: ({**r, "artifacts": {k: v for k, v in r["artifacts"].items() if k != "gif_sha256"}}, g), "missing required goal_gif and gif_sha256"),
+        ("half_specified_trace", lambda r, g: ({**r, "artifacts": {**r["artifacts"], "simulator_trace": "traces/only_path.json"}}, g), "half-specified Trace"),
+        ("gif_path_traversal", lambda r, g: ({**r, "artifacts": {**r["artifacts"], "goal_gif": "../../secret.txt"}}, g), "Unsafe GIF artifact path"),
+        ("gif_abs_path", lambda r, g: ({**r, "artifacts": {**r["artifacts"], "goal_gif": "/etc/passwd"}}, g), "Unsafe GIF artifact path"),
+        ("trace_path_traversal", lambda r, g: ({**r, "artifacts": {**r["artifacts"], "simulator_trace": "../../secret.txt", "simulator_trace_sha256": hashlib.sha256(b"x").hexdigest()}}, g), "Unsafe Trace artifact path"),
     ],
 )
 def test_merge_worker_tarball_fails_closed_without_writing_files(tmp_path: Path, case_name: str, modifier: Any, err_match: str):
+    (tmp_path / "secret.txt").write_bytes(b"x")
     gif_bytes = b"GIF89a-good"
     base_receipt = {
         "candidate_id": "online-gail-frontier",
@@ -520,6 +527,93 @@ def test_merge_worker_tarball_rejects_symlinks_traversal_and_bad_controls(tmp_pa
     )
     with pytest.raises(ValueError, match="expected PASS"):
         cf.merge_worker_tarball(tmp_path, bad_ctrl_tar)
+
+
+def test_remote_driver_stop_on_invalid_preserves_prior_valid_receipts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """When stop_on_invalid=True hits INVALID on item 2, item 1's valid receipt is packed and merges cleanly."""
+    import types
+
+    remote_root = tmp_path / "remote_repo"
+    (remote_root / "reports/forge").mkdir(parents=True)
+    tar_out = tmp_path / "shard-out.tar.gz"
+    manifest_out = tmp_path / "shard_manifest.json"
+    hb_out = tmp_path / "hb"
+    done_out = tmp_path / "done"
+
+    driver_src = cf.build_remote_driver_script(
+        mode="candidates",
+        shard_items=[
+            {"candidate_id": "online-gail-frontier", "task_id": "seq_img_bars", "batch_size": 1},
+            {"candidate_id": "online-gail-frontier", "task_id": "seq_rob_push", "batch_size": 1},
+            {"candidate_id": "online-gail-frontier", "task_id": "seq_min_tok", "batch_size": 1},
+        ],
+        device="cuda",
+        view_id=cf.DEFAULT_VIEW,
+        worker_name="ps-l4-w1-stoptest",
+        tar_remote=str(tar_out),
+        seed=0,
+        stop_on_invalid=True,
+    )
+    # Rewrite hardcoded /content paths to tmp_path so we execute the exact generated driver offline.
+    patched_src = (
+        driver_src
+        .replace('Path("/content/ParticleStream")', f"Path({str(remote_root)!r})")
+        .replace('Path("/content/forge_heartbeat")', f"Path({str(hb_out)!r})")
+        .replace('Path("/content/forge_job.done")', f"Path({str(done_out)!r})")
+        .replace('Path("/content/shard_manifest.json")', f"Path({str(manifest_out)!r})")
+        .replace('Path("/content/watchdog.log")', f"Path({str(tmp_path / 'watchdog.log')!r})")
+    )
+
+    class DriverWorkspace:
+        def __init__(self, root: Path, *, registry: Any = None) -> None:
+            self.root = root
+            self.reports_dir = root / "reports/forge"
+
+        def validate(self) -> dict[str, Any]:
+            return {"status": "valid"}
+
+        def load_tasks(self) -> dict[str, FakeTask]:
+            return {
+                "seq_img_bars": FakeTask("seq_img_bars", batch_size=1),
+                "seq_rob_push": FakeTask("seq_rob_push", batch_size=1),
+                "seq_min_tok": FakeTask("seq_min_tok", batch_size=1),
+            }
+
+        def run_task(self, cid: str, tid: str, *, device: str = "cuda", seed: int = 0) -> dict[str, Any]:
+            assert seed == 0
+            if tid == "seq_img_bars":
+                rpath = _write_receipt_and_gif(self.reports_dir, cid, tid, device=device, verdict="PASS")
+                return json.loads(rpath.read_text(encoding="utf-8"))
+            if tid == "seq_rob_push":
+                rpath = _write_receipt_and_gif(self.reports_dir, cid, tid, device=device, verdict="INVALID")
+                return json.loads(rpath.read_text(encoding="utf-8"))
+            raise AssertionError("driver must stop after INVALID before item 3")
+
+    fake_tiers = types.ModuleType("particlegan_forge.tiers")
+    fake_tiers.resolve_device = lambda d: "cuda" if d != "cpu" else "cpu"
+    fake_forge = types.ModuleType("particlestream.forge")
+    fake_forge.StreamWorkspace = DriverWorkspace
+    fake_refresh = types.ModuleType("particlestream.refresh")
+    fake_refresh.validate_controls = lambda _t: {}
+    fake_suite = types.ModuleType("particlestream.suite")
+    fake_suite.REGISTRY = object()
+
+    monkeypatch.setitem(__import__("sys").modules, "particlegan_forge.tiers", fake_tiers)
+    monkeypatch.setitem(__import__("sys").modules, "particlestream.forge", fake_forge)
+    monkeypatch.setitem(__import__("sys").modules, "particlestream.refresh", fake_refresh)
+    monkeypatch.setitem(__import__("sys").modules, "particlestream.suite", fake_suite)
+
+    ns: dict[str, Any] = {"__name__": "test_driver"}
+    exec(compile(patched_src, "<driver>", "exec"), ns)
+    rc = ns["main"]()
+    assert rc == 2
+
+    local_root = tmp_path / "local_repo"
+    merged = cf.merge_worker_tarball(local_root, tar_out, allow_invalid=False)
+    assert merged["receipts_imported"] == ["reports/forge/receipts/cuda/online-gail-frontier/seq_img_bars.json"]
+    assert merged["gifs_imported"] == ["reports/forge/gifs/online-gail-frontier_seq_img_bars.gif"]
+    assert not (local_root / "reports/forge/receipts/cuda/online-gail-frontier/seq_rob_push.json").exists()
+    assert [r["verdict"] for r in merged["shard_manifest"]["results"]] == ["PASS", "INVALID"]
 
 
 # ---------------------------------------------------------------------------
