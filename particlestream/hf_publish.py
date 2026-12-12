@@ -247,7 +247,21 @@ def _load_theory_and_studies(
         if (root / "configs/forge/capabilities.json").is_file() and (root / "configs/forge/theory.json").is_file():
             caps_doc, theory_doc = tg.load_capabilities(root), tg.load_theory(root)
             audit = _call_optional(tg.audit_theory_graph, root, tasks=tasks_raw, receipts=receipt_docs)
-            lb_hint = {"families": families_summary, "candidates": list(candidates_by_id.values())}
+            lb_hint = {
+                "families": {
+                    fam["technique"]: {
+                        "candidate_id": fam["representative_id"],
+                        "tasks": {
+                            tid: outcome["status"]
+                            for tid, outcome in (
+                                (candidates_by_id.get(fam["representative_id"]) or {}).get("task_outcomes", {})
+                            ).items()
+                        },
+                    }
+                    for fam in families_summary
+                    if fam.get("representative_id")
+                }
+            }
             matrix = _call_optional(tg.build_capability_matrix, root, leaderboard=lb_hint, receipts=receipt_docs)
             state = {
                 "capabilities": list(caps_doc.get("capabilities") or []),

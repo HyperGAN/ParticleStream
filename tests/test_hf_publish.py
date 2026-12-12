@@ -602,10 +602,30 @@ def test_collect_leaderboard_payload_delegates_to_theory_and_studies_modules(tmp
         called.append("audit_theory_graph")
         or {"ok": True, "errors": [], "gaps": {"unisolated_capabilities": []}, "deduced_task_theories": {"seq_img_toy_req": ["t_mod"]}, "deduced_theory_tasks": {"t_mod": ["seq_img_toy_req"]}, "summary": {}}
     )
-    fake_tg.build_capability_matrix = lambda root, leaderboard=None, receipts=None: (
+    captured_lb = {}
+
+    def _fake_matrix(root, leaderboard=None, receipts=None):
         called.append("build_capability_matrix")
-        or {"capabilities": ["c_mod"], "families": ["BCAP"], "cells": {"c_mod": {"BCAP": {"status": "pass", "passing_tasks": ["seq_img_toy_req"], "failing_tasks": [], "isolated_tasks": ["seq_img_toy_req"]}}}, "summary": {}}
-    )
+        captured_lb.clear()
+        if isinstance(leaderboard, dict):
+            captured_lb.update(leaderboard)
+        return {
+            "capabilities": ["c_mod"],
+            "families": ["BCAP"],
+            "cells": {
+                "c_mod": {
+                    "BCAP": {
+                        "status": "pass",
+                        "passing_tasks": ["seq_img_toy_req"],
+                        "failing_tasks": [],
+                        "isolated_tasks": ["seq_img_toy_req"],
+                    }
+                }
+            },
+            "summary": {},
+        }
+
+    fake_tg.build_capability_matrix = _fake_matrix
 
     fake_st = ModuleType("particlestream.studies")
     fake_st.list_studies = lambda root: (called.append("list_studies") or [{"id": "st_mod", "title": "Study From Module"}])
@@ -615,6 +635,10 @@ def test_collect_leaderboard_payload_delegates_to_theory_and_studies_modules(tmp
 
     payload = hf_publish.collect_leaderboard_payload(ws, device="cuda")
     assert called == ["load_capabilities", "load_theory", "audit_theory_graph", "build_capability_matrix", "list_studies"]
+    assert captured_lb["families"]["BCAP"] == {
+        "candidate_id": "online-bcap-test",
+        "tasks": {"seq_img_toy_req": "PASS", "seq_minimal_toy_stretch": "FAIL"},
+    }
     assert payload["capabilities"][0]["id"] == "c_mod"
     assert payload["theories"][0]["id"] == "t_mod"
     assert payload["studies"][0]["id"] == "st_mod"
