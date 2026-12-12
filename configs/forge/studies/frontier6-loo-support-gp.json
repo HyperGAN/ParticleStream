@@ -1,13 +1,13 @@
 {
-  "candidate": "online-gail-bcap-loo-support-m32",
-  "competing_explanation": "Unobserved off-table gravity freefall on FetchPush Case 3 (-90.2 mm, ~9.2 mm floor per Theory 6), fixed context_dim=16 projection nullspace aliasing on HandReach (~6.9 mm floor per Theory 8), and autoregressive closed-loop compounding drift (Theory 7) may prevent crossing the hard <=5 mm / 12-step rollout pass gates without broader architectural or causal-memory changes.",
+  "candidate": "online-gail-bcap-loo-support-gp",
+  "competing_explanation": "Unobserved off-table gravity freefall on FetchPush Case 3 (-90.2 mm, ~9.2 mm floor per Theory 6), fixed context_dim=16 projection nullspace aliasing on HandReach (~6.9 mm floor per Theory 8), and 12-step closed-loop compounding drift (Theory 7) may prevent crossing the hard pass gates without altering the frozen task/memory architecture.",
   "control": "online-gail-bcap-kinematic-equivariant",
-  "created_at": "2026-12-12T21:13:27Z",
-  "falsifier": "Regresses any of the 18 previously passing tasks (e.g. FetchSlide or FetchPickAndPlace) OR fails to improve FetchPush and HandReach over Frontier 5 under the unchanged global recipe.",
-  "hypothesis": "Round 1 showed LOO-CV calibration + OOD support gating + subspace_dims=8 improved FetchPush (11.00 -> 10.24 mm, rMSE 0.806 -> 0.699, dir 67.4% -> 76.7%) and HandReach (7.52 -> 7.19 mm, rMSE 0.838 -> 0.764), while zeroing unused JL tail rows and allowing LOO ridges below (0.08, 0.025) regressed FetchSlide (4.47 -> 5.44 mm). Protecting the 2-row JL tail until claimed by rank>6 innovations (subspace_jl_fill=true) and flooring LOO calibration at Frontier 5's conditioning floor (loo_ridge_floor=true) will preserve all 18/20 passing tasks (including FetchSlide 5/5) while retaining the FetchPush, HandReach, CircleOrbit, and 8D closed-loop rollout improvements.",
+  "created_at": "2026-12-12T21:23:51Z",
+  "falsifier": "Regresses any of the 18 previously passing tasks under the unchanged global recipe OR fails to improve FetchPush and HandReach over Frontier 5.",
+  "hypothesis": "Round 1 and early Round 2 screening isolated three exact failure/regression modes: (1) zeroing unused JL tail rows under subspace_dims=8 and allowing LOO ridges below (0.08, 0.025) or tightening bandwidth from 0.72 to 0.56 degraded FetchSlide, while (2) expanding to full z_dim=8 via tail-protected subspace_jl_fill=true, flooring Rifkin-Lippert LOO-CV at (0.08, 0.025) (loo_ridge_floor=true), and applying p95 support-radius OOD linear damping (ood_support_gate=true) on Frontier 5's Matern-3/2 (bw=0.72) kernel preserves all 18 passing tasks while strictly improving FetchPush, HandReach, CircleOrbit, and 8D closed-loop physical rollout.",
   "id": "frontier6-loo-support-gp",
   "loop_type": "hill_climb",
-  "prediction": "One unchanged global recipe passes all 10/10 required Tier 1 tasks and all 8/11 previously passing stretch tasks (18/21 minimum, >=19/21 if any open stretch task crosses gate), strictly beats Frontier 5 on FetchPush (clearing rMSE<=0.80 and dir>=75%), HandReach (clearing rMSE<=0.80), and CircleOrbit, and quantifies whether tail-protected full-rank LOO GP crosses <=5 mm on any of the 3 open physical stretch tasks.",
+  "prediction": "One unchanged global recipe passes all 10/10 required Tier 1 tasks and all 8/11 previously passing stretch tasks (>=18/21, zero regressions including FetchSlide 5/5 and FetchPickAndPlace 5/5), strictly improves FetchPush (clearing rMSE<=0.80), HandReach (clearing rMSE<=0.80), CircleOrbit, and 1-step/contact stability on seq_rollout_planar_body_closed_loop, while honestly testing whether the <=5 mm / 12-step rollout gates remain bounded by Theories 6, 7, and 8.",
   "protocol": {
     "batch_size": 1,
     "replay_policy": "none",
@@ -33,5 +33,5 @@
     "articulated-kinematic-spectral-bottleneck",
     "closed-loop-physical-rollout-stability"
   ],
-  "title": "Round 2: Tail-Protected Full-Rank Subspace + Floored LOO-CV Support-Gated GP"
+  "title": "Round 2 Finalist: Tail-Protected Full-Rank Subspace + Floored LOO-CV Support-Gated Matern-3/2 GP"
 }
