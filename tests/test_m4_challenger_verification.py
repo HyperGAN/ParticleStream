@@ -9,13 +9,13 @@ Validates:
 """
 
 import glob
-import hashlib
 import json
 import os
 import subprocess
 from pathlib import Path
-from PIL import Image
 import pytest
+
+from tests._artifact_check import assert_gif_verified
 
 STREAM_ROOT = str(Path(__file__).resolve().parents[1])
 GIF_DIR = os.path.join(STREAM_ROOT, "reports/forge/gifs")
@@ -38,46 +38,25 @@ ALL_CANDIDATES = [
 
 @pytest.mark.parametrize("task_id", TIER1_TASKS)
 def test_winning_candidate_gif_and_sha256_match(task_id: str):
-    gif_path = os.path.join(GIF_DIR, f"{WINNING_CANDIDATE}_{task_id}.gif")
     receipt_path = os.path.join(RECEIPT_DIR, WINNING_CANDIDATE, f"{task_id}.json")
-
-    assert os.path.isfile(gif_path), f"Missing GIF at {gif_path}"
     assert os.path.isfile(receipt_path), f"Missing receipt at {receipt_path}"
-
-    # Verify non-zero size
-    file_size = os.path.getsize(gif_path)
-    assert file_size > 0, f"Empty GIF file: {gif_path}"
-
-    # Calculate SHA256
-    with open(gif_path, "rb") as f:
-        computed_sha = hashlib.sha256(f.read()).hexdigest()
 
     with open(receipt_path, "r", encoding="utf-8") as f:
         receipt_data = json.load(f)
 
     receipt_sha = receipt_data.get("artifacts", {}).get("gif_sha256")
     assert receipt_sha is not None, f"Receipt missing artifacts.gif_sha256: {receipt_path}"
-    assert computed_sha == receipt_sha, (
-        f"Bit-for-bit SHA-256 mismatch for {task_id}: computed={computed_sha} != receipt={receipt_sha}"
+
+    assert_gif_verified(
+        Path(STREAM_ROOT),
+        f"reports/forge/gifs/{WINNING_CANDIDATE}_{task_id}.gif",
+        receipt_sha,
+        candidate_id=WINNING_CANDIDATE,
+        task_id=task_id,
+        expected_frames=24,
+        expected_size=(900, 300),
+        check_buffers=True,
     )
-
-    # Verify GIF animation and frames
-    im = Image.open(gif_path)
-    frame_count = 0
-    dimensions = []
-    try:
-        while True:
-            frame_count += 1
-            dimensions.append(im.size)
-            # Ensure buffer is non-corrupt
-            raw = im.tobytes()
-            assert len(raw) > 0
-            im.seek(im.tell() + 1)
-    except EOFError:
-        pass
-
-    assert frame_count == 24, f"Expected 24 frames in {gif_path}, got {frame_count}"
-    assert set(dimensions) == {(900, 300)}, f"Expected (900, 300) dimensions, got {set(dimensions)}"
 
 
 def test_all_16_cuda_receipts_integrity():
@@ -118,7 +97,9 @@ def test_all_16_cuda_receipts_integrity():
 def test_single_current_leaderboard_rule():
     leaderboard_files = [
         f for f in glob.glob(os.path.join(STREAM_ROOT, "reports/forge/**"), recursive=True)
-        if os.path.isfile(f) and any(kw in os.path.basename(f).lower() for kw in ["leaderboard", "inventory", "technique"])
+        if os.path.isfile(f)
+        and f.endswith((".md", ".html", ".txt"))
+        and any(kw in os.path.basename(f).lower() for kw in ["leaderboard", "inventory", "technique"])
     ]
     expected = [os.path.join(STREAM_ROOT, "reports/forge/technique-inventory.md")]
     assert leaderboard_files == expected, f"Multiple or unexpected leaderboards found: {leaderboard_files}"

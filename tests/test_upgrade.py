@@ -1,5 +1,4 @@
 """Installed-wheel compatibility and preservation across the 0.18.0 upgrade."""
-import hashlib
 from importlib.metadata import distribution
 import json
 from pathlib import Path
@@ -12,6 +11,7 @@ from particlegan_forge import CandidateSpec, TierSpec, TierView
 from particlegan_forge.tiers import engine_source_digest
 
 from particlestream.tier1 import PRIMARY_VIEW, TIER1_TASKS, bootstrap_workspace
+from tests._artifact_check import assert_manifest_entry_verified
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,7 +44,7 @@ def test_pre_upgrade_qualification_evidence_is_preserved():
     manifest = json.loads((ARCHIVE / "manifest.json").read_text())
     assert len(manifest) == 17
     for relative, digest in manifest.items():
-        assert hashlib.sha256((ROOT / relative).read_bytes()).hexdigest() == digest
+        assert_manifest_entry_verified(ROOT, relative, digest)
 
 
 def test_unchanged_recipe_requires_fresh_engine_bound_receipts(tmp_path):

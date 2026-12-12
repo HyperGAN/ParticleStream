@@ -3,7 +3,6 @@ from importlib.metadata import version
 import json
 from pathlib import Path
 
-from PIL import Image
 import pytest
 from particlegan_forge import file_hash, grade_sustained_observations
 from particlegan_forge.tiers import engine_source_digest
@@ -11,6 +10,7 @@ from particlegan_forge.tiers import engine_source_digest
 from particlestream.forge import StreamWorkspace
 from particlestream.online import validate_execution_policy
 from particlestream.suite import REGISTRY
+from tests._artifact_check import assert_gif_verified, assert_trace_verified
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -111,10 +111,18 @@ def test_full_refresh_receipts_gates_training_artifacts_and_shared_recipes(refre
                 assert session["gradient_accumulation_steps"] == 1
             if "transport" in artifacts:
                 assert artifacts["transport"]["target_retained"] is False
-            gif = workspace.reports_dir / artifacts["goal_gif"]
-            assert file_hash(gif) == artifacts["gif_sha256"] == entry["gif_sha256"]
-            with Image.open(gif) as animation:
-                assert animation.n_frames == 24
+            assert artifacts["gif_sha256"] == entry["gif_sha256"]
+            assert_gif_verified(
+                ROOT,
+                f"reports/forge/{artifacts['goal_gif']}",
+                artifacts["gif_sha256"],
+                candidate_id=cid,
+                task_id=tid,
+                expected_frames=24,
+            )
             if "simulator_trace" in artifacts:
-                trace = workspace.reports_dir / artifacts["simulator_trace"]
-                assert file_hash(trace) == artifacts["simulator_trace_sha256"]
+                assert_trace_verified(
+                    ROOT,
+                    f"reports/forge/{artifacts['simulator_trace']}",
+                    artifacts["simulator_trace_sha256"],
+                )

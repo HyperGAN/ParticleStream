@@ -15,6 +15,7 @@ import importlib
 import importlib.metadata
 import inspect
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -26,7 +27,7 @@ from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from particlegan_forge import atomic_json, json_safe, stable_hash
+from particlegan_forge import json_safe, stable_hash
 
 from .forge import StreamWorkspace
 from .online import validate_execution_policy
@@ -38,10 +39,12 @@ DEFAULT_MEDIA_PREFIX = "media/forge/"
 LEADERBOARD_MEDIA_SUBDIR = "media/forge/leaderboard"
 DEFAULT_MEDIA_INDEX_RELPATH = Path("reports/forge/leaderboard-media-index.json")
 DEFAULT_PUBLICATION_RECEIPT_RELPATH = Path("reports/forge/publications/inventory-latest.json")
+DEFAULT_ARCHIVE_INDEX_RELPATH = Path("reports/forge/publications/archive-index.json")
 
 LEADERBOARD_PAYLOAD_SCHEMA = "particlestream_forge_leaderboard_v1"
 MEDIA_INDEX_SCHEMA = "forge_leaderboard_media_index_v1"
 PUBLICATION_RECEIPT_SCHEMA = "forge_hf_publication_receipt_v1"
+ARCHIVE_INDEX_SCHEMA = "forge_hf_archive_index_v1"
 
 HF_REPO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$")
 HF_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -665,16 +668,21 @@ def _write_parquet_tables(staging_dir: Path, payload: dict[str, Any]) -> dict[st
 
 
 def _create_traces_archive(root: Path, staging_dir: Path) -> dict[str, Any] | None:
-    sources = [
-        p for sub in ("reports/forge/traces", "reports/forge/cohorts")
-        if (root / sub).is_dir() for p in sorted((root / sub).rglob("*")) if p.is_file()
-    ]
+    sources: list[Path] = []
+    if (traces_dir := root / "reports/forge/traces").is_dir():
+        sources.extend(sorted(p for p in traces_dir.rglob("*") if p.is_file()))
+    if (cohorts_dir := root / "reports/forge/cohorts").is_dir():
+        sources.extend(sorted(p for p in cohorts_dir.rglob("*.gif") if p.is_file()))
     if not sources:
         return None
+    members: dict[str, dict[str, Any]] = {}
     tmp_tar = staging_dir / "_tmp_traces.tar.gz"
     with tarfile.open(tmp_tar, "w:gz", compresslevel=6) as tf:
         for path in sources:
-            info = tf.gettarinfo(str(path), arcname=path.relative_to(root).as_posix())
+            rel = path.relative_to(root).as_posix()
+            m_sha, m_size = _sha256_file(path)
+            members[rel] = {"sha256": m_sha, "bytes": m_size}
+            info = tf.gettarinfo(str(path), arcname=rel)
             info.uid = info.gid = info.mtime = 0
             info.uname = info.gname = ""
             with path.open("rb") as fh:
@@ -684,7 +692,10 @@ def _create_traces_archive(root: Path, staging_dir: Path) -> dict[str, Any] | No
     final_path = staging_dir / relpath
     final_path.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(tmp_tar), str(final_path))
-    return {"hf_path": relpath, "sha256": sha, "bytes": size, "member_count": len(sources)}
+    return {
+        "hf_path": relpath, "sha256": sha, "bytes": size,
+        "member_count": len(sources), "members": members,
+    }
 
 
 def render_dataset_card(
@@ -827,10 +838,17 @@ def stage_hf_dataset_bundle(
             for m in public["media"]
         ],
     }
+    archive_index = {
+        "schema_version": 1, "schema": ARCHIVE_INDEX_SCHEMA, "qualification_input": False,
+        "hf_repo": repo_id, "generated_at": public["metadata"]["generated_at"],
+        "archives": archives,
+    }
     return {
         "schema_version": 1, "repo_id": repo_id, "staging_dir": str(staging_dir),
         "git_commit": public["metadata"]["git_commit"], "generated_at": public["metadata"]["generated_at"],
-        "files": dict(sorted(staged_files.items())), "archives": archives, "media_index": media_index,
+        "files": dict(sorted(staged_files.items())),
+        "archives": [{k: v for k, v in a.items() if k != "members"} for a in archives],
+        "archive_index": archive_index, "media_index": media_index,
         "summary": {
             "file_count": len(staged_files), "total_bytes": sum(f["bytes"] for f in staged_files.values()),
             "families": len(public["families"]), "candidates": len(public["candidates"]),
@@ -838,6 +856,19 @@ def stage_hf_dataset_bundle(
         },
         "payload": public,
     }
+
+
+def _write_compact_manifest(path: Path, payload: dict[str, Any]) -> None:
+    """Atomically write compact canonical JSON so git manifests stay well below the 500 KiB bloat cap."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    raw = json.dumps(json_safe(payload), separators=(",", ":"), sort_keys=True, allow_nan=False) + "\n"
+    tmp = path.parent / f".{path.name}.{os.getpid()}.tmp"
+    try:
+        tmp.write_text(raw, encoding="utf-8")
+        os.replace(tmp, path)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def _extract_commit_sha(commit_info: Any, api: Any, repo_id: str) -> str:
@@ -915,8 +946,25 @@ def publish_hf_dataset(
             "qualification_input": False, "qualification_reuse": False, "training_launched": False,
         }
         if not dry_run and write_manifests:
-            atomic_json(root / DEFAULT_MEDIA_INDEX_RELPATH, bundle["media_index"])
-            atomic_json(root / DEFAULT_PUBLICATION_RECEIPT_RELPATH, receipt)
+            _write_compact_manifest(
+                root / DEFAULT_MEDIA_INDEX_RELPATH,
+                {**bundle["media_index"], "hf_revision": hf_revision},
+            )
+            if bundle["archives"]:
+                existing_arch = _read_json_safe(root / DEFAULT_ARCHIVE_INDEX_RELPATH) or {}
+                prior_list = [
+                    a for a in (existing_arch.get("archives") or ())
+                    if isinstance(a, dict) and a.get("hf_path") not in {x["hf_path"] for x in bundle["archives"]}
+                ]
+                new_list = [{**a, "hf_revision": hf_revision} for a in bundle["archive_index"]["archives"]]
+                merged_arch = {
+                    **bundle["archive_index"],
+                    "hf_revision": hf_revision,
+                    "archives": prior_list + new_list,
+                }
+                _write_compact_manifest(root / DEFAULT_ARCHIVE_INDEX_RELPATH, merged_arch)
+                receipt["archive_index_path"] = DEFAULT_ARCHIVE_INDEX_RELPATH.as_posix()
+            _write_compact_manifest(root / DEFAULT_PUBLICATION_RECEIPT_RELPATH, receipt)
             receipt["media_index_path"] = DEFAULT_MEDIA_INDEX_RELPATH.as_posix()
             receipt["receipt_path"] = DEFAULT_PUBLICATION_RECEIPT_RELPATH.as_posix()
         if staging_dir is not None:
@@ -1047,15 +1095,23 @@ def verify_hf_surfaces(
 
 
 def evict_local_bloat(root: Path | str, *, apply: bool = False, receipt_path: Path | None = None) -> dict[str, Any]:
-    """Plan or apply safe eviction of verified HF-published GIFs and archived traces under reports/forge/."""
+    """Plan or apply safe eviction of verified HF-published GIFs and archived traces under reports/forge/.
+
+    Evicts only binary GIFs (``reports/forge/gifs/*.gif`` and ``reports/forge/cohorts/**/*.gif``)
+    and bulk traces (``reports/forge/traces/**``) whose exact SHA-256 is verified in the live
+    HF publication manifests, while preserving compact receipts and historical cohort JSONs
+    (``cohorts/*/{tasks.json,manifest.json,receipts/}``).
+    """
     root = Path(root).resolve()
     rec_file = receipt_path if receipt_path is not None else (root / DEFAULT_PUBLICATION_RECEIPT_RELPATH)
     rec = _read_json_safe(rec_file)
     verified_rev = None
     has_archive = False
+    published_files: dict[str, Any] = {}
     if isinstance(rec, dict) and not rec.get("dry_run") and isinstance(rec.get("hf_revision"), str) and HF_SHA_RE.fullmatch(rec["hf_revision"]):
         verified_rev = rec["hf_revision"]
         has_archive = bool(rec.get("archives"))
+        published_files = rec.get("files") if isinstance(rec.get("files"), dict) else {}
     if apply and not verified_rev:
         raise RuntimeError(f"Refusing --apply: no verified live HF publication receipt with 40-char hf_revision at {rec_file}.")
 
@@ -1065,6 +1121,20 @@ def evict_local_bloat(root: Path | str, *, apply: bool = False, receipt_path: Pa
         if isinstance(sha := (item.get("gif_sha256") or item.get("sha256")), str) and SHA256_RE.fullmatch(sha)
     }
 
+    adoc = _read_json_safe(root / DEFAULT_ARCHIVE_INDEX_RELPATH) or {}
+    archived_members: dict[str, str] = {}
+    for arch in adoc.get("archives") or ():
+        if not isinstance(arch, dict):
+            continue
+        arch_rev = arch.get("hf_revision") or adoc.get("hf_revision")
+        arch_path, arch_sha = arch.get("hf_path"), arch.get("sha256")
+        in_receipt = isinstance(published_files.get(arch_path), dict) and published_files[arch_path].get("sha256") == arch_sha
+        if in_receipt or (isinstance(arch_rev, str) and HF_SHA_RE.fullmatch(arch_rev)):
+            for rel, meta in (arch.get("members") or {}).items():
+                if isinstance(meta, dict) and isinstance(meta.get("sha256"), str):
+                    archived_members[rel] = meta["sha256"]
+            has_archive = True
+
     evict_gifs, unverified_gifs = [], []
     if (gifs_dir := root / "reports/forge/gifs").is_dir():
         for path in sorted(gifs_dir.rglob("*.gif")):
@@ -1072,23 +1142,46 @@ def evict_local_bloat(root: Path | str, *, apply: bool = False, receipt_path: Pa
             rel = path.relative_to(root).as_posix()
             (evict_gifs.append({"path": rel, "sha256": sha, "bytes": size}) if sha in indexed_shas else unverified_gifs.append(rel))
 
-    evict_traces = [
-        {"path": p.relative_to(root).as_posix(), "bytes": p.stat().st_size}
-        for sub in ("reports/forge/traces", "reports/forge/cohorts")
-        if (root / sub).is_dir() for p in sorted((root / sub).rglob("*")) if p.is_file()
-    ]
+    def _is_archived(rel: str, sha: str) -> bool:
+        if archived_members:
+            return archived_members.get(rel) == sha
+        return has_archive
+
+    evict_cohort_gifs, unverified_cohort_gifs = [], []
+    if (cohorts_dir := root / "reports/forge/cohorts").is_dir():
+        for path in sorted(cohorts_dir.rglob("*.gif")):
+            sha, size = _sha256_file(path)
+            rel = path.relative_to(root).as_posix()
+            if _is_archived(rel, sha):
+                evict_cohort_gifs.append({"path": rel, "sha256": sha, "bytes": size})
+            else:
+                unverified_cohort_gifs.append(rel)
+
+    evict_traces, unverified_traces = [], []
+    if (traces_dir := root / "reports/forge/traces").is_dir():
+        for path in sorted(p for p in traces_dir.rglob("*") if p.is_file()):
+            sha, size = _sha256_file(path)
+            rel = path.relative_to(root).as_posix()
+            if _is_archived(rel, sha):
+                evict_traces.append({"path": rel, "sha256": sha, "bytes": size})
+            else:
+                unverified_traces.append(rel)
+
     deleted = []
     if apply:
-        for item in evict_gifs + (evict_traces if has_archive else []):
+        for item in evict_gifs + evict_cohort_gifs + evict_traces:
             (root / item["path"]).unlink(missing_ok=True)
             deleted.append(item["path"])
     return {
         "apply": bool(apply), "verified_hf_revision": verified_rev, "has_trace_archive": has_archive,
         "evictable_gifs": len(evict_gifs), "evictable_gif_bytes": sum(i["bytes"] for i in evict_gifs),
         "unverified_gifs": len(unverified_gifs),
-        "evictable_trace_files": len(evict_traces) if has_archive else 0,
-        "evictable_trace_bytes": sum(i["bytes"] for i in evict_traces) if has_archive else 0,
-        "skipped_traces_without_archive": 0 if has_archive else len(evict_traces),
+        "evictable_cohort_gifs": len(evict_cohort_gifs),
+        "evictable_cohort_gif_bytes": sum(i["bytes"] for i in evict_cohort_gifs),
+        "unverified_cohort_gifs": len(unverified_cohort_gifs),
+        "evictable_trace_files": len(evict_traces),
+        "evictable_trace_bytes": sum(i["bytes"] for i in evict_traces),
+        "skipped_traces_without_archive": len(unverified_traces) + (0 if has_archive else len(unverified_cohort_gifs)),
         "deleted_count": len(deleted),
     }
 
@@ -1140,7 +1233,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.root, args.output_dir, repo_id=args.repo, device=args.device, view_id=args.view,
                 collect_media=not args.no_media, archive_traces=args.archive_traces,
             )
-            out = {k: v for k, v in res.items() if k not in {"payload", "media_index"}}
+            out = {k: v for k, v in res.items() if k not in {"payload", "media_index", "archive_index"}}
         elif args.command == "publish":
             out = publish_hf_dataset(
                 args.root, repo_id=args.repo, dry_run=args.dry_run, staging_dir=args.staging_dir,

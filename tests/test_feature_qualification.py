@@ -9,6 +9,7 @@ from particlegan_forge.tiers import adapter_source_digest, engine_source_digest
 from particlestream.forge import StreamWorkspace
 from particlestream.tier1 import IMPLEMENTATION, run_seq_image_task
 from particlestream.suite import MINIMAL_TASKS, REGISTRY, ROBOTICS_TASKS
+from tests._artifact_check import assert_gif_verified
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,8 +96,13 @@ def test_feature_recipe_qualifies_all_ten_current_required_tasks():
             "init", component="feature_encoder", purpose="projection")
         shared.append(tuple(receipt["artifacts"][key] for key in ("resolved_recipe", "memory_policy"))
                       + (transport["manipulator"],))
-        gif = workspace.reports_dir / receipt["artifacts"]["goal_gif"]
-        assert hashlib.sha256(gif.read_bytes()).hexdigest() == receipt["artifacts"]["gif_sha256"]
+        assert_gif_verified(
+            ROOT,
+            f"reports/forge/{receipt['artifacts']['goal_gif']}",
+            receipt["artifacts"]["gif_sha256"],
+            candidate_id=CANDIDATE,
+            task_id=task_id,
+        )
         if task_id == "seq_img_circle_orbit":
             readme_gif = ROOT / "docs/media/readme/circle-orbit.gif"
             assert readme_gif.is_file()
@@ -169,8 +175,13 @@ def test_gail_bcap_recipes_qualify_all_ten_current_required_tasks():
                 "init", component="feature_encoder", purpose="projection")
             shared.append(tuple(receipt["artifacts"][key] for key in ("resolved_recipe", "memory_policy"))
                           + (transport["manipulator"],))
-            gif = workspace.reports_dir / receipt["artifacts"]["goal_gif"]
-            assert hashlib.sha256(gif.read_bytes()).hexdigest() == receipt["artifacts"]["gif_sha256"]
+            assert_gif_verified(
+                ROOT,
+                f"reports/forge/{receipt['artifacts']['goal_gif']}",
+                receipt["artifacts"]["gif_sha256"],
+                candidate_id=candidate_id,
+                task_id=task_id,
+            )
         assert all(configuration == shared[0] for configuration in shared)
 
     stretch_outcomes = _stretch_outcomes(workspace, "online-gail-bcap-snr", view.id, is_current)
@@ -291,8 +302,13 @@ def test_subspace_prior_recipes_qualify_all_ten_required_and_advance_stretch_fro
                 "init", component="feature_encoder", purpose="projection")
             shared.append(tuple(receipt["artifacts"][key] for key in ("resolved_recipe", "memory_policy"))
                           + (transport["manipulator"],))
-            gif = workspace.reports_dir / receipt["artifacts"]["goal_gif"]
-            assert hashlib.sha256(gif.read_bytes()).hexdigest() == receipt["artifacts"]["gif_sha256"]
+            assert_gif_verified(
+                ROOT,
+                f"reports/forge/{receipt['artifacts']['goal_gif']}",
+                receipt["artifacts"]["gif_sha256"],
+                candidate_id=candidate_id,
+                task_id=task_id,
+            )
         assert all(configuration == shared[0] for configuration in shared)
 
     stretch_outcomes = _stretch_outcomes(workspace, "online-subspace-prior-fine-salience", view.id, is_current)
