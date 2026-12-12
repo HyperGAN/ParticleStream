@@ -869,3 +869,134 @@ def test_artifact_check_local_evicted_and_fail_closed(tmp_path):
         assert_trace_verified(ws, trace_rel, trace_sha)
 
 
+def test_incremental_publish_preserves_evicted_media_and_archives_and_evicts_new(tmp_path):
+    pytest.importorskip("pyarrow")
+    from tests._artifact_check import assert_gif_verified, assert_trace_verified
+
+    ws = _make_synthetic_workspace(tmp_path, with_theory=True, with_traces=True)
+    rev1, rev2, rev3 = "1" * 40, "2" * 40, "3" * 40
+    commits = []
+
+    class FakeHfApi:
+        def __init__(self, rev: str):
+            self.rev = rev
+
+        def create_repo(self, **kwargs):
+            pass
+
+        def create_commit(self, **kwargs):
+            commits.append({"rev": self.rev, "paths": [op.path_in_repo if hasattr(op, "path_in_repo") else op["path_in_repo"] for op in kwargs["operations"]]})
+            return SimpleNamespace(oid=self.rev)
+
+    # 1. Initial publish & full eviction of v1 GIFs and trace.
+    orig_gif_rel = "reports/forge/gifs/online-bcap-test_seq_img_toy_req.gif"
+    orig_trace_rel = "reports/forge/traces/online-bcap-test_seq_img_toy_req.json"
+    orig_gif_sha = hashlib.sha256((ws / orig_gif_rel).read_bytes()).hexdigest()
+    orig_trace_sha = hashlib.sha256((ws / orig_trace_rel).read_bytes()).hexdigest()
+
+    live1 = hf_publish.publish_hf_dataset(ws, dry_run=False, archive_traces=True, api=FakeHfApi(rev1))
+    assert live1["hf_revision"] == rev1
+    ev1 = hf_publish.evict_local_bloat(ws, apply=True)
+    assert ev1["deleted_count"] == 4
+    assert list((ws / "reports/forge/gifs").glob("*.gif")) == []
+    assert list((ws / "reports/forge/traces").glob("*")) == []
+
+    # Inject an extra retired historical GIF entry into leaderboard-media-index.json
+    # to confirm incremental publish NEVER drops unvisited historical entries.
+    media_idx_path = ws / hf_publish.DEFAULT_MEDIA_INDEX_RELPATH
+    media_doc = json.loads(media_idx_path.read_text(encoding="utf-8"))
+    retired_sha = "a" * 64
+    media_doc["items"].append({
+        "family_id": "bcap",
+        "candidate_id": "retired-pre-online",
+        "task_id": "seq_img_toy_req",
+        "gif_relpath": "media/forge/leaderboard/bcap/retired-pre-online/seq_img_toy_req.gif",
+        "gif_sha256": retired_sha,
+        "bytes": 1234,
+        "verdict": "FAIL",
+        "device": "cuda",
+        "qualification_input": False,
+    })
+    media_idx_path.write_text(json.dumps(media_doc), encoding="utf-8")
+
+    # 2. Add a brand-new candidate + receipt + local GIF + local trace on the already-evicted repo.
+    cand_new = CandidateSpec(
+        id="online-bcap-challenger",
+        technique="BCAP",
+        recipe_preset="bcap",
+        memory_policy={"kind": "fast_weight", "replay_policy": "none", "rehearsal_batch": 0},
+        changed_factors=("Incremental challenger",),
+    )
+    (ws / "configs/forge/ideas" / f"{cand_new.id}.json").write_text(
+        json.dumps(cand_new.to_dict(), indent=2), encoding="utf-8"
+    )
+    new_gif_bytes = MINIMAL_GIF + b"challenger-new-gif"
+    new_gif_rel = f"reports/forge/gifs/{cand_new.id}_seq_img_toy_req.gif"
+    (ws / new_gif_rel).write_bytes(new_gif_bytes)
+    new_gif_sha = hashlib.sha256(new_gif_bytes).hexdigest()
+
+    new_trace_rel = f"reports/forge/traces/{cand_new.id}_seq_img_toy_req.json"
+    (ws / new_trace_rel).write_text(json.dumps({"steps": [10, 20, 30]}), encoding="utf-8")
+    new_trace_sha = hashlib.sha256((ws / new_trace_rel).read_bytes()).hexdigest()
+
+    task_doc = json.loads((ws / "configs/forge/tasks/seq_img_toy_req.json").read_text(encoding="utf-8"))
+    rec_orig = json.loads((ws / "reports/forge/receipts/cuda/online-bcap-test/seq_img_toy_req.json").read_text(encoding="utf-8"))
+    rec_new = dict(rec_orig)
+    rec_new["candidate_id"] = cand_new.id
+    rec_new["candidate_fingerprint"] = stable_hash(cand_new.to_dict())
+    rec_new["binding"] = {**rec_orig["binding"], "candidate_fingerprint": rec_new["candidate_fingerprint"]}
+    rec_new["artifacts"] = {
+        **rec_orig["artifacts"],
+        "goal_gif": f"gifs/{cand_new.id}_seq_img_toy_req.gif",
+        "gif_sha256": new_gif_sha,
+    }
+    rec_new_dir = ws / "reports/forge/receipts/cuda" / cand_new.id
+    rec_new_dir.mkdir(parents=True, exist_ok=True)
+    (rec_new_dir / f"{task_doc['id']}.json").write_text(json.dumps(rec_new, indent=2), encoding="utf-8")
+
+    # 3. Incremental live publish: uploads ONLY the new GIF + new trace archive + tables,
+    # while preserving ALL 3 prior evicted GIFs + 1 retired GIF + prior trace archive.
+    live2 = hf_publish.publish_hf_dataset(ws, dry_run=False, archive_traces=True, api=FakeHfApi(rev2))
+    assert live2["hf_revision"] == rev2
+    uploaded_gifs_2 = [p for p in commits[-1]["paths"] if p.endswith(".gif")]
+    assert uploaded_gifs_2 == ["media/forge/leaderboard/bcap/online-bcap-challenger/seq_img_toy_req.gif"]
+
+    merged_media = json.loads(media_idx_path.read_text(encoding="utf-8"))
+    assert merged_media["hf_revision"] == rev2
+    assert len(merged_media["items"]) == 5  # 3 prior + 1 retired + 1 new
+    media_keys = {(i["candidate_id"], i["task_id"]) for i in merged_media["items"]}
+    assert ("online-bcap-test", "seq_img_toy_req") in media_keys
+    assert ("retired-pre-online", "seq_img_toy_req") in media_keys
+    assert ("online-bcap-challenger", "seq_img_toy_req") in media_keys
+
+    arch_idx = json.loads((ws / hf_publish.DEFAULT_ARCHIVE_INDEX_RELPATH).read_text(encoding="utf-8"))
+    assert arch_idx["hf_revision"] == rev2
+    assert len(arch_idx["archives"]) == 2
+    all_members = {k: v for a in arch_idx["archives"] for k, v in a["members"].items()}
+    assert orig_trace_rel in all_members and all_members[orig_trace_rel]["sha256"] == orig_trace_sha
+    assert new_trace_rel in all_members and all_members[new_trace_rel]["sha256"] == new_trace_sha
+    assert len(live2["archives"]) == 2
+
+    # 4. Evict newly published local GIF + trace cleanly -> 0 unverified, all artifacts verify via HF manifests.
+    ev2 = hf_publish.evict_local_bloat(ws, apply=True)
+    assert ev2["evictable_gifs"] == 1
+    assert ev2["unverified_gifs"] == 0
+    assert ev2["evictable_trace_files"] == 1
+    assert ev2["deleted_count"] == 2
+    assert list((ws / "reports/forge/gifs").glob("*.gif")) == []
+    assert list((ws / "reports/forge/traces").glob("*")) == []
+
+    assert assert_gif_verified(ws, orig_gif_rel, orig_gif_sha, candidate_id="online-bcap-test", task_id="seq_img_toy_req") == "hf_manifest"
+    assert assert_gif_verified(ws, new_gif_rel, new_gif_sha, candidate_id=cand_new.id, task_id="seq_img_toy_req") == "hf_manifest"
+    assert assert_trace_verified(ws, orig_trace_rel, orig_trace_sha) == "hf_manifest"
+    assert assert_trace_verified(ws, new_trace_rel, new_trace_sha) == "hf_manifest"
+
+    # 5. A subsequent metadata-only publish (--no-media, no new traces) preserves both manifests intact.
+    live3 = hf_publish.publish_hf_dataset(ws, dry_run=False, collect_media=False, archive_traces=False, api=FakeHfApi(rev3))
+    assert live3["hf_revision"] == rev3
+    assert len(json.loads(media_idx_path.read_text(encoding="utf-8"))["items"]) == 5
+    assert len(json.loads((ws / hf_publish.DEFAULT_ARCHIVE_INDEX_RELPATH).read_text(encoding="utf-8"))["archives"]) == 2
+    assert live3["archive_index_path"] == hf_publish.DEFAULT_ARCHIVE_INDEX_RELPATH.as_posix()
+
+
+
