@@ -1,0 +1,31 @@
+{
+  "candidate": "online-gail-bcap-local-regime-linear",
+  "competing_explanation": "Even exact local contact-regime Jacobians cannot predict eval Case 3 off-table gravity freefall (-90.2 mm) absent from all 480 training transitions, keeping joint RMSE above 5.0 mm.",
+  "control": "online-gail-bcap-kinematic-equivariant",
+  "created_at": "2026-12-12T20:45:05Z",
+  "falsifier": "Locally-weighted contact-regime partitioning fails to reduce seq_robotics_fetch_push RMSE below 5.0 mm (terminal 5/5) or regresses previously passing robotics/velocity tasks.",
+  "hypothesis": "Explicitly partitioning local conditional prediction via locally-weighted ridge regression around a LOO-calibrated global linear prior separates pre-contact free-space and active-contact pushing Jacobians without losing global stability.",
+  "id": "frontier6-local-regime-linear",
+  "loop_type": "hill_climb",
+  "prediction": "Locally-weighted piecewise-linear regime partitioning reduces FetchPush gripper and on-table object error and clears relative_mse <= 0.80 and moving_direction_accuracy >= 75%, while testing whether explicit local Jacobian partitioning can overcome the <= 5.0 mm FetchPush gate.",
+  "protocol": {
+    "batch_size": 1,
+    "replay_policy": "none",
+    "seed": 0
+  },
+  "readout": null,
+  "receipt_refs": [],
+  "schema": "particlestream_study_v1",
+  "schema_version": 1,
+  "status": "planned",
+  "target_capabilities": [
+    "predict_nonprehensile_intermittent_contact_pushing"
+  ],
+  "target_tasks": [
+    "seq_robotics_fetch_push"
+  ],
+  "target_theories": [
+    "hybrid-contact-regime-switching"
+  ],
+  "title": "Locally-Weighted Piecewise-Linear Contact-Regime Partitioning on FetchPush"
+}

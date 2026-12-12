@@ -59,6 +59,10 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
         "residual_bandwidth",
         "residual_ridge",
         "krr_capacity",
+        "adaptive_bandwidth",
+        "loo_calibrate",
+        "ood_support_gate",
+        "local_regime_ridge",
         "subspace_birth_debias",
         "consistent_fork_branch",
         "disc_gate_style",
@@ -111,6 +115,10 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
         residual_bandwidth: float = 1.15,
         residual_ridge: float = 0.06,
         krr_capacity: int = 0,
+        adaptive_bandwidth: bool = False,
+        loo_calibrate: bool = False,
+        ood_support_gate: bool = False,
+        local_regime_ridge: float = 0.5,
         subspace_birth_debias: bool = False,
         consistent_fork_branch: bool = False,
         disc_gate_style: bool = False,
@@ -139,16 +147,32 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
             raise ValueError("consistent_fork_branch must be a boolean")
         if not isinstance(disc_gate_style, bool):
             raise ValueError("disc_gate_style must be a boolean")
+        if not isinstance(adaptive_bandwidth, bool):
+            raise ValueError("adaptive_bandwidth must be a boolean")
+        if not isinstance(loo_calibrate, bool):
+            raise ValueError("loo_calibrate must be a boolean")
+        if not isinstance(ood_support_gate, bool):
+            raise ValueError("ood_support_gate must be a boolean")
         if type(subspace_dims) is not int or not 0 <= subspace_dims <= 64:
             raise ValueError("subspace_dims must be an integer in [0, 64]")
         if type(krr_capacity) is not int or not 0 <= krr_capacity <= 2048:
             raise ValueError("krr_capacity must be an integer in [0, 2048]")
         if type(wavepacket_shifts) is not int or not 0 <= wavepacket_shifts <= 14:
             raise ValueError("wavepacket_shifts must be an integer in [0, 14]")
-        if residual_kernel not in ("none", "nw", "matern32_krr"):
-            raise ValueError("residual_kernel must be 'none', 'nw', or 'matern32_krr'")
-        if krr_capacity > 0 and residual_kernel != "matern32_krr":
-            raise ValueError("krr_capacity > 0 requires residual_kernel='matern32_krr'")
+        if residual_kernel not in ("none", "nw", "matern32_krr", "matern12_krr", "local_linear_regime"):
+            raise ValueError(
+                "residual_kernel must be 'none', 'nw', 'matern32_krr', 'matern12_krr', or 'local_linear_regime'"
+            )
+        if krr_capacity > 0 and residual_kernel not in ("matern32_krr", "matern12_krr", "local_linear_regime"):
+            raise ValueError(
+                "krr_capacity > 0 requires residual_kernel in ('matern32_krr', 'matern12_krr', 'local_linear_regime')"
+            )
+        if ood_support_gate and not loo_calibrate:
+            raise ValueError("ood_support_gate requires loo_calibrate=True")
+        if (loo_calibrate or adaptive_bandwidth or residual_kernel == "local_linear_regime") and (
+            krr_capacity <= 0 or spike_slab_scale <= 0.0
+        ):
+            raise ValueError("adaptive LOO / local-regime residual kernels require krr_capacity > 0 and spike_slab_scale > 0")
         for name, value in (
             ("style_bonus_weight", style_bonus_weight),
             ("return_discount", return_discount),
@@ -170,6 +194,7 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
             ("subspace_nu0", subspace_nu0),
             ("residual_bandwidth", residual_bandwidth),
             ("residual_ridge", residual_ridge),
+            ("local_regime_ridge", local_regime_ridge),
             ("sobolev_weight", sobolev_weight),
             ("sobolev_sigma", sobolev_sigma),
             ("dirichlet_bypass_weight", dirichlet_bypass_weight),
@@ -242,6 +267,7 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
             ("subspace_nu0", subspace_nu0),
             ("residual_bandwidth", residual_bandwidth),
             ("residual_ridge", residual_ridge),
+            ("local_regime_ridge", local_regime_ridge),
             ("sobolev_sigma", sobolev_sigma),
             ("wavepacket_snr_scale", wavepacket_snr_scale),
             ("schedule_free_poly_k", schedule_free_poly_k),
@@ -281,6 +307,10 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
         self.residual_bandwidth = float(residual_bandwidth)
         self.residual_ridge = float(residual_ridge)
         self.krr_capacity = krr_capacity
+        self.adaptive_bandwidth = adaptive_bandwidth
+        self.loo_calibrate = loo_calibrate
+        self.ood_support_gate = ood_support_gate
+        self.local_regime_ridge = float(local_regime_ridge)
         self.subspace_birth_debias = subspace_birth_debias
         self.consistent_fork_branch = consistent_fork_branch
         self.disc_gate_style = disc_gate_style
@@ -329,8 +359,28 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
             )
         self.gail_return_law = "causal_ema_standardized_advantage_tanh_v1"
         if self.spike_slab_scale > 0.0:
-            if self.residual_kernel == "matern32_krr":
-                if has_wavepacket:
+            if self.residual_kernel == "local_linear_regime":
+                self.assoc_extrapolation_law = (
+                    "loo_calibrated_support_gated_local_linear_regime_v1"
+                    if self.ood_support_gate
+                    else "loo_calibrated_local_linear_regime_v1"
+                )
+            elif self.residual_kernel == "matern12_krr":
+                self.assoc_extrapolation_law = (
+                    "loo_calibrated_support_gated_matern12_krr_v1"
+                    if self.ood_support_gate
+                    else "loo_calibrated_matern12_krr_v1"
+                    if self.loo_calibrate
+                    else "debiased_subspace_rls_unbucketed_matern12_krr_v1"
+                )
+            elif self.residual_kernel == "matern32_krr":
+                if self.loo_calibrate or self.adaptive_bandwidth or self.ood_support_gate:
+                    self.assoc_extrapolation_law = (
+                        "loo_calibrated_support_gated_matern32_krr_v1"
+                        if self.ood_support_gate
+                        else "loo_calibrated_matern32_krr_v1"
+                    )
+                elif has_wavepacket:
                     self.assoc_extrapolation_law = (
                         "debiased_subspace_rls_barycentric_harmonic_unbucketed_matern32_krr_v1"
                     )
@@ -398,6 +448,8 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
         self._pending_basis_gain = None
         self._pending_dirichlet_energy = None
         self._pending_wavepacket = False
+        self._loo_cache = None
+        self._last_loo_stats = {}
 
     def _has_wavepacket_mode(self) -> bool:
         return (
@@ -468,6 +520,7 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
         self.dirichlet_steps = self.dirichlet_steps.to(device)
         self.wavepacket_steps = self.wavepacket_steps.to(device)
         self.sf_steps = self.sf_steps.to(device)
+        self._loo_cache = None
         use_f64 = (
             self.spike_slab_scale > 0.0
             or self.sobolev_weight > 0.0
@@ -757,6 +810,8 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
         self._pending_basis_row = self._pending_basis_gain = None
         self._pending_dirichlet_energy = None
         self._pending_wavepacket = False
+        self._loo_cache = None
+        self._last_loo_stats = {}
         try:
             with CompetitiveReconstruction.training_target(self, frame):
                 self._pending_context = self._current_context()
@@ -787,6 +842,133 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
             self._pending_basis_row = self._pending_basis_gain = None
             self._pending_dirichlet_energy = None
             self._pending_wavepacket = False
+
+    @staticmethod
+    @torch.no_grad()
+    def _coalesce_distinct_krr(
+        keys64: torch.Tensor, vals64: torch.Tensor, tol: float = 1e-4
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Coalesce near-identical context rows so repeated discrete states do not leak into LOO-CV."""
+        n_pts = len(keys64)
+        pw = torch.cdist(keys64, keys64)
+        if n_pts <= 1:
+            return keys64, vals64, pw
+        eye_big = torch.eye(n_pts, device=pw.device, dtype=torch.float64) * 1e9
+        if float((pw + eye_big).min().item()) >= tol:
+            return keys64, vals64, pw
+        # Greedy coalescing in chronological order
+        assigned = torch.zeros(n_pts, dtype=torch.bool, device=pw.device)
+        k_groups, v_groups = [], []
+        for idx_i in range(n_pts):
+            if bool(assigned[idx_i].item()):
+                continue
+            members = (~assigned) & (pw[idx_i] < tol)
+            assigned |= members
+            k_groups.append(keys64[members].mean(dim=0))
+            v_groups.append(vals64[members].mean(dim=0))
+        keys_u = torch.stack(k_groups, dim=0)
+        vals_u = torch.stack(v_groups, dim=0)
+        return keys_u, vals_u, torch.cdist(keys_u, keys_u)
+
+    @torch.no_grad()
+    def _get_loo_fit(
+        self,
+        keys64: torch.Tensor,
+        vals64: torch.Tensor,
+        c_dim: int,
+        cache_key: tuple,
+    ) -> dict | None:
+        """Fit (or fetch cached) exact Rifkin-Lippert LOO-CV linear + kernel residual model."""
+        if self._loo_cache is not None and self._loo_cache[0] == cache_key:
+            return self._loo_cache[1]
+        keys_u, vals_u, pw_u = self._coalesce_distinct_krr(keys64, vals64)
+        n_u = len(keys_u)
+        if n_u <= c_dim + 2:
+            self._loo_cache = (cache_key, None)
+            return None
+        pw_pos = pw_u[pw_u > 1e-9]
+        if pw_pos.numel() == 0:
+            self._loo_cache = (cache_key, None)
+            return None
+        med = float(pw_pos.median().item())
+        bw_eff = max(med * self.residual_bandwidth, 1e-4) if self.adaptive_bandwidth else self.residual_bandwidth
+
+        # 1. Exact closed-form LOO over linear ridge via SVD of augmented distinct keys
+        k_aug = torch.cat((keys_u, keys_u.new_ones(n_u, 1)), dim=-1)
+        u_svd, s_svd, vt_svd = torch.linalg.svd(k_aug, full_matrices=False)
+        ut_v = u_svd.t() @ vals_u
+        u2 = u_svd.square()
+        s2 = s_svd.square()
+        best_lin_lam = self.assoc_ridge
+        lin_loo = float("inf")
+        for lam in (0.005, 0.02, 0.08, 0.3, 1.0, 3.0, 10.0, 30.0):
+            h_f = s2 / (s2 + lam)
+            h_diag = (u2 @ h_f).clamp_max(1.0 - 1e-6)
+            v_hat = u_svd @ (h_f.unsqueeze(-1) * ut_v)
+            loo_mse = float(((vals_u - v_hat) / (1.0 - h_diag).unsqueeze(-1)).square().mean().item())
+            if loo_mse < lin_loo:
+                lin_loo = loo_mse
+                best_lin_lam = lam
+        w_loo = ((vt_svd.t() * (s_svd / (s2 + best_lin_lam)).unsqueeze(0)) @ ut_v).t()
+        res_u = vals_u - (k_aug @ w_loo.t())
+        y_var = float((vals_u - vals_u.mean(dim=0, keepdim=True)).square().mean().item())
+
+        # 2. Exact closed-form LOO over kernel residual ridge via eigendecomposition
+        if self.residual_kernel == "matern32_krr":
+            scaled_pw = math.sqrt(3.0) * pw_u / bw_eff
+            k_mat = (1.0 + scaled_pw) * torch.exp(-scaled_pw.clamp_max(80.0))
+        else:
+            k_mat = torch.exp(-(pw_u / bw_eff).clamp_max(80.0))
+        k_mat = 0.5 * (k_mat + k_mat.t())
+        evals, evecs = torch.linalg.eigh(k_mat)
+        evals = evals.clamp_min(0.0)
+        ut_r = evecs.t() @ res_u
+        e2 = evecs.square()
+        best_res_lam = self.residual_ridge
+        res_loo = float("inf")
+        alpha_loo = None
+        for lam in (0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0, 100.0):
+            inv_e = 1.0 / (evals + lam)
+            alpha_cand = evecs @ (inv_e.unsqueeze(-1) * ut_r)
+            diag_inv = (e2 @ inv_e).clamp_min(1e-9)
+            loo_mse = float((alpha_cand / diag_inv.unsqueeze(-1)).square().mean().item())
+            if loo_mse < res_loo:
+                res_loo = loo_mse
+                best_res_lam = lam
+                alpha_loo = alpha_cand
+
+        eye_big = torch.eye(n_u, device=pw_u.device, dtype=torch.float64) * 1e9
+        r_p95 = float(torch.quantile((pw_u + eye_big).min(dim=1).values, 0.95).item())
+        nl_rel = (
+            max(0.0, 1.0 - res_loo / max(lin_loo, 1e-12))
+            if (lin_loo / max(y_var, 1e-12)) > 1e-3
+            else 0.0
+        )
+        fit = {
+            "keys_u": keys_u,
+            "k_aug": k_aug,
+            "res_u": res_u,
+            "w_loo": w_loo,
+            "alpha_loo": alpha_loo,
+            "bw_eff": bw_eff,
+            "r_p95": r_p95,
+            "nl_rel": nl_rel,
+            "best_lin_lam": best_lin_lam,
+            "best_res_lam": best_res_lam,
+            "lin_loo": lin_loo,
+            "res_loo": res_loo,
+            "n_unique": n_u,
+        }
+        self._loo_cache = (cache_key, fit)
+        self._last_loo_stats = {
+            "loo_lin_ridge": best_lin_lam,
+            "loo_res_ridge": best_res_lam,
+            "loo_bw_eff": bw_eff,
+            "loo_r_p95": r_p95,
+            "loo_nl_rel": nl_rel,
+            "loo_n_unique": n_u,
+        }
+        return fit
 
     def transform(self, codes, idx=None, *, base_prior, generator=None, training=True):
         if idx is None:
@@ -831,7 +1013,11 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
                     z_ctx, branch_c = self._prior_mean_with_branch(context)
                     g_disc = self._disc_gate()
                     z_base = z_ctx
-                    if self.residual_kernel == "matern32_krr" and updates > c_dim and (1.0 - g_disc) > 1e-6:
+                    if (
+                        self.residual_kernel in ("matern32_krr", "matern12_krr", "local_linear_regime")
+                        and updates > c_dim
+                        and (1.0 - g_disc) > 1e-6
+                    ):
                         if self.subspace_birth_debias:
                             now_k = int(self.subspace_count.item())
                             valid = self.krr_sub_k[:k_cnt] >= now_k
@@ -842,22 +1028,79 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
                                 keys64 = self.krr_keys[:k_cnt, :c_dim]
                                 vals64 = self.krr_vals[:k_cnt]
                         else:
+                            now_k = int(self.subspace_count.item())
                             keys64 = self.krr_keys[:k_cnt, :c_dim]
                             vals64 = self.krr_vals[:k_cnt]
                         n_pts = len(keys64)
                         c64 = context.detach().to(device=keys64.device, dtype=torch.float64)
-                        k_aug = torch.cat((keys64, keys64.new_ones(n_pts, 1)), dim=-1)
-                        res_keys = vals64 - (k_aug @ self.assoc_weights.t())
-                        s3 = math.sqrt(3.0)
-                        pw = s3 * torch.cdist(keys64, keys64) / self.residual_bandwidth
-                        k_mat = (1.0 + pw) * torch.exp(-pw.clamp_max(80.0))
-                        alpha = torch.linalg.solve(
-                            k_mat + self.residual_ridge * torch.eye(n_pts, device=keys64.device, dtype=torch.float64),
-                            res_keys,
-                        )
-                        dc = s3 * torch.linalg.vector_norm(keys64 - c64.unsqueeze(0), dim=-1) / self.residual_bandwidth
-                        k_vec = (1.0 + dc) * torch.exp(-dc.clamp_max(80.0))
-                        z_base = z_ctx + (1.0 - g_disc) * (k_vec @ alpha)
+                        fit = None
+                        if self.loo_calibrate and n_pts > c_dim + 2:
+                            cache_key = (
+                                updates,
+                                k_cnt,
+                                now_k,
+                                n_pts,
+                                int(self.krr_step[:k_cnt].sum().item()),
+                                round(float(vals64.sum().item()), 6),
+                            )
+                            fit = self._get_loo_fit(keys64, vals64, c_dim, cache_key)
+                        if fit is not None:
+                            cbar = torch.cat((c64, c64.new_ones(1)), dim=0)
+                            d_c = torch.linalg.vector_norm(fit["keys_u"] - c64.unsqueeze(0), dim=-1)
+                            z_lin_loo = fit["w_loo"] @ cbar
+                            if self.ood_support_gate:
+                                d_min = float(d_c.min().item())
+                                s_sup = math.exp(-min(max(d_min - fit["r_p95"], 0.0) / fit["bw_eff"], 80.0))
+                                gate = (1.0 - fit["nl_rel"]) + fit["nl_rel"] * s_sup
+                            else:
+                                gate = 1.0
+                            if self.residual_kernel == "local_linear_regime":
+                                w_loc = torch.exp(-(d_c / fit["bw_eff"]).clamp_max(80.0))
+                                a_mat = fit["k_aug"]
+                                aw = a_mat * w_loc.unsqueeze(-1)
+                                eye_c = torch.eye(a_mat.shape[1], device=a_mat.device, dtype=torch.float64)
+                                dw = torch.linalg.solve(
+                                    aw.t() @ a_mat + self.local_regime_ridge * eye_c,
+                                    aw.t() @ fit["res_u"],
+                                )
+                                z_res = cbar @ dw
+                            elif self.residual_kernel == "matern12_krr":
+                                k_vec = torch.exp(-(d_c / fit["bw_eff"]).clamp_max(80.0))
+                                z_res = k_vec @ fit["alpha_loo"]
+                            else:
+                                scaled_dc = math.sqrt(3.0) * d_c / fit["bw_eff"]
+                                k_vec = (1.0 + scaled_dc) * torch.exp(-scaled_dc.clamp_max(80.0))
+                                z_res = k_vec @ fit["alpha_loo"]
+                            z_cont = gate * z_lin_loo + z_res
+                            z_base = g_disc * z_ctx + (1.0 - g_disc) * z_cont
+                        else:
+                            k_aug = torch.cat((keys64, keys64.new_ones(n_pts, 1)), dim=-1)
+                            res_keys = vals64 - (k_aug @ self.assoc_weights.t())
+                            pw_raw = torch.cdist(keys64, keys64)
+                            if self.adaptive_bandwidth:
+                                pw_pos = pw_raw[pw_raw > 1e-9]
+                                bw_eff = (
+                                    max(float(pw_pos.median().item()) * self.residual_bandwidth, 1e-4)
+                                    if pw_pos.numel() > 0
+                                    else self.residual_bandwidth
+                                )
+                            else:
+                                bw_eff = self.residual_bandwidth
+                            d_c = torch.linalg.vector_norm(keys64 - c64.unsqueeze(0), dim=-1)
+                            if self.residual_kernel == "matern12_krr":
+                                k_mat = torch.exp(-(pw_raw / bw_eff).clamp_max(80.0))
+                                k_vec = torch.exp(-(d_c / bw_eff).clamp_max(80.0))
+                            else:
+                                s3 = math.sqrt(3.0)
+                                pw = s3 * pw_raw / bw_eff
+                                k_mat = (1.0 + pw) * torch.exp(-pw.clamp_max(80.0))
+                                dc = s3 * d_c / bw_eff
+                                k_vec = (1.0 + dc) * torch.exp(-dc.clamp_max(80.0))
+                            alpha = torch.linalg.solve(
+                                k_mat + self.residual_ridge * torch.eye(n_pts, device=keys64.device, dtype=torch.float64),
+                                res_keys,
+                            )
+                            z_base = z_ctx + (1.0 - g_disc) * (k_vec @ alpha)
 
                     bucket = self._lookup_context(context, require_match=False)
                     if bucket is None:
@@ -1250,6 +1493,7 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
             self.krr_vals[slot].copy_(z64)
             self.krr_sub_k[slot].fill_(now_k)
             self.krr_step[slot].copy_(self.assoc_updates)
+            self._loo_cache = None
 
     def diagnostics(self):
         result = super().diagnostics()
@@ -1289,6 +1533,7 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
                 if self.residual_cov.numel()
                 else 0.0
             ),
+            **self._last_loo_stats,
             observation_state_retained=(
                 self._pending_context is not None
                 or self._pending_feature is not None

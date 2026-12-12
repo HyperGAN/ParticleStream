@@ -1,0 +1,33 @@
+{
+  "candidate": "online-gail-bcap-action-salient-loo",
+  "competing_explanation": "Compressing 20 independent HandReach action dimensions plus 63 state dimensions into 15 signal context slots imposes a hard rank-deficiency floor (~6.7-6.9 mm) insurmountable by any weighting of a fixed 16-dim context projection.",
+  "control": "online-gail-bcap-kinematic-equivariant",
+  "created_at": "2026-12-12T20:45:05Z",
+  "falsifier": "Fails to pass seq_robotics_hand_reach (<=5.0 mm, rMSE<=0.80, dir>=75% terminal 5/5) or regresses state-dependent robotics/Tier-1 tasks.",
+  "hypothesis": "Reallocating 16-dim causal context channel SNR toward instantaneous action commands (prev_val_weight=0.5 instead of 1.0) paired with LOO-calibrated Sobolev-H1 GP and subspace_dims=8 reduces high-DoF state projection noise on HandReach and improves moving-direction accuracy without hurting state-dependent manipulation tasks.",
+  "id": "frontier6-action-salient-loo",
+  "loop_type": "hill_climb",
+  "prediction": "Action-salient causal weighting lowers HandReach RMSE below 7.0 mm, clears relative_mse <= 0.80, and lifts moving_direction_accuracy above 70% while keeping FetchPush improvements and zero regression on passing robotics and velocity guards.",
+  "protocol": {
+    "batch_size": 1,
+    "replay_policy": "none",
+    "seed": 0
+  },
+  "readout": null,
+  "receipt_refs": [],
+  "schema": "particlestream_study_v1",
+  "schema_version": 1,
+  "status": "planned",
+  "target_capabilities": [
+    "predict_high_dof_articulated_kinematics",
+    "predict_nonprehensile_intermittent_contact_pushing"
+  ],
+  "target_tasks": [
+    "seq_robotics_hand_reach",
+    "seq_robotics_fetch_push"
+  ],
+  "target_theories": [
+    "hybrid-contact-regime-switching"
+  ],
+  "title": "Action-Salient Causal Channel Allocation with LOO-Calibrated Contact GP"
+}
