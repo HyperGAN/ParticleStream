@@ -6,7 +6,7 @@ short-horizon memory tasks. The current declared view is
 
 ## Runtime
 
-- Install the published `particlegan==0.9.7` wheel in the project environment;
+- Install the published `particlegan==0.18.0` wheel in the project environment;
   this distribution also supplies `particlegan_forge`.
 - `particlestream.tier1` declares tasks, candidates and the `seq_image` adapter.
 - `particlestream.models` supplies the task-owned generator/critic and bounded

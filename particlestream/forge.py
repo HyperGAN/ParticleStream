@@ -79,7 +79,7 @@ class StreamWorkspace(ForgeWorkspace):
         if probe_tasks and tier_guide.is_file():
             note = (
                 "\n## Minimal and robotics probe sampling\n\n"
-                "ParticleGAN/Forge 0.9.7 writes the generic `enumerated_prior_clean` label "
+                "ParticleGAN/Forge 0.18.0 writes the generic `enumerated_prior_clean` label "
                 "in its evaluation schema. For these probes, `host_definition.sampling` "
                 "and the matching receipt artifact specify the actual latent law. "
                 "All generated outputs omit additional output noise.\n\n"

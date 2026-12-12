@@ -1,10 +1,12 @@
 """The published full comparison must remain current, complete and reproducible."""
+from importlib.metadata import version
 import json
 from pathlib import Path
 
 from PIL import Image
 import pytest
 from particlegan_forge import file_hash, grade_sustained_observations
+from particlegan_forge.tiers import engine_source_digest
 
 from particlestream.forge import StreamWorkspace
 from particlestream.online import validate_execution_policy
@@ -50,6 +52,11 @@ def refreshed():
 
 def test_full_refresh_receipts_gates_training_artifacts_and_shared_recipes(refreshed):
     workspace, audit, candidates, tasks, qualifications = refreshed
+    installed_version = version("particlegan")
+    cohort_version = audit["sessions"][-1]["particlegan_version"]
+    assert cohort_version in {"0.9.7", installed_version}
+    is_current_engine = cohort_version == installed_version
+    current_engine_digest = engine_source_digest()
     for cid in audit["candidates"]:
         outcomes = {tid: outcome for tier in qualifications[cid]["tiers"].values()
                     for tid, outcome in tier["tasks"].items()}
@@ -60,7 +67,14 @@ def test_full_refresh_receipts_gates_training_artifacts_and_shared_recipes(refre
             path = workspace.reports_dir / f"receipts/{audit['device']}/{cid}/{tid}.json"
             assert file_hash(path) == entry["receipt_sha256"], path
             receipt = json.loads(path.read_text())
-            assert outcomes[tid]["status"] == receipt["verdict"] == entry["verdict"]
+            if is_current_engine:
+                assert outcomes[tid]["status"] == receipt["verdict"] == entry["verdict"]
+                assert receipt["binding"]["engine_source_sha256"] == current_engine_digest
+            else:
+                # Pre-upgrade 0.9.7 receipts must never falsely qualify under 0.18.0.
+                assert outcomes[tid]["status"] == "NOT_RUN"
+                assert receipt["binding"]["engine_source_sha256"] != current_engine_digest
+                assert receipt["verdict"] == entry["verdict"]
             assert receipt["verdict"] in {"PASS", "FAIL"}
             assert receipt["seed"] == audit["seed"] == 0
             assert receipt["error"] is None
@@ -77,8 +91,9 @@ def test_full_refresh_receipts_gates_training_artifacts_and_shared_recipes(refre
             assert grade["status"] == receipt["verdict"]
             assert grade["terminal_passing"] == receipt["terminal_passing"]
             artifacts = receipt["artifacts"]
-            assert artifacts["implementation"] == task.host_definition["implementation"]
-            assert artifacts["particlegan_version"] == "0.9.7"
+            if is_current_engine:
+                assert artifacts["implementation"] == task.host_definition["implementation"]
+            assert artifacts["particlegan_version"] == cohort_version
             assert artifacts["memory_policy"] == candidates[cid].memory_policy
             # Budgets belong to tasks. All optimizer/loss/prior choices belong
             # to one unchanged recipe across the complete task suite.

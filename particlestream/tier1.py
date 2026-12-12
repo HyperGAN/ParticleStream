@@ -125,14 +125,31 @@ BASE_TASK_IDS = [task.id for task in TIER1_TASKS]
 TIER1_TASKS.extend(CHALLENGE_TASKS)
 PREDICTIVE_MODES = {"translating_next", "fork_rollout"} | PREDICTIVE_CHALLENGE_MODES
 
-# Bind dependency code as well as the adapter body into each task fingerprint.
+# Bind ONLY shared task/adapter/trainer harness code into each task fingerprint.
+# Candidate-specific prior routers and non-scientific tooling modules (reporting,
+# docs, theory graph, agent loops, HF publishing, Colab ops) are excluded so
+# editing one candidate family or tooling file never invalidates all 20 tasks.
+SHARED_HARNESS_FILES: tuple[str, ...] = (
+    "models.py",
+    "streams.py",
+    "online.py",
+    "challenges.py",
+    "challenge_adapter.py",
+    "memory.py",
+    "transport.py",
+)
+
+ROUTER_IMPLEMENTATION_FILES: dict[str, str] = {
+    "context_balanced": "balanced_transport.py",
+    "feature_conditional": "feature_prior.py",
+    "residual_feature_conditional": "residual_prior.py",
+    "gail_conditional": "gail_prior.py",
+    "subspace_residual_conditional": "subspace_prior.py",
+}
+
 IMPLEMENTATION = {
     name: file_hash(Path(__file__).with_name(name))
-    for name in (
-        "models.py", "streams.py", "online.py", "challenges.py", "challenge_adapter.py",
-        "memory.py", "transport.py", "balanced_transport.py", "feature_prior.py",
-        "residual_prior.py", "gail_prior.py", "subspace_prior.py",
-    )
+    for name in SHARED_HARNESS_FILES
 }
 
 PRIMARY_VIEW = TierView.from_tiers(
@@ -304,8 +321,29 @@ def _init_module(module: torch.nn.Module, streams: NamedStreams, component: str)
         init.deterministic_orthogonal_(module, parameter_seeds=seeds)
 
 
-for helper in (_build_recipe, _init_module):
-    IMPLEMENTATION[helper.__name__] = hashlib.sha256(inspect.getsource(helper).encode()).hexdigest()
+def compute_shared_implementation(package_dir: Path | None = None) -> dict[str, str]:
+    """Return shared harness source digests that bind task fingerprints."""
+    root = Path(__file__).resolve().parent if package_dir is None else Path(package_dir)
+    hashes = {name: file_hash(root / name) for name in SHARED_HARNESS_FILES}
+    for helper in (_build_recipe, _init_module):
+        hashes[helper.__name__] = hashlib.sha256(inspect.getsource(helper).encode()).hexdigest()
+    return hashes
+
+
+def candidate_implementation(candidate: CandidateSpec, package_dir: Path | None = None) -> dict[str, str]:
+    """Return source digest for a candidate's active prior router module, if any."""
+    transport = candidate.memory_policy.get("transport")
+    if not isinstance(transport, dict):
+        return {}
+    router = transport.get("router", "competitive")
+    module_name = ROUTER_IMPLEMENTATION_FILES.get(router)
+    if module_name is None:
+        return {}
+    root = Path(__file__).resolve().parent if package_dir is None else Path(package_dir)
+    return {module_name: file_hash(root / module_name)}
+
+
+IMPLEMENTATION.update(compute_shared_implementation())
 for task in TIER1_TASKS:
     task.host_definition["implementation"] = dict(IMPLEMENTATION)
     task.host_definition["online_contract"] = {
@@ -686,6 +724,7 @@ def run_seq_image_task(
                       "torch_version": torch.__version__,
                       "resolved_recipe": asdict(recipe),
                       "implementation": IMPLEMENTATION,
+                      "candidate_implementation": candidate_implementation(candidate),
                       "memory_policy": candidate.memory_policy,
                       "online_execution": session.diagnostics(),
                       **orbit_artifacts,

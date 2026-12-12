@@ -19,9 +19,10 @@ from .minimal_online import PairedOnlineSession, isolated_session, prepare_prefi
 from .online import validate_execution_policy
 
 
-def implementation(base):
+def implementation(base, package_dir=None):
     from .minimal_adapter import implementation as minimal_implementation
-    return {**minimal_implementation(base), **{name: file_hash(Path(__file__).with_name(name))
+    root = Path(__file__).resolve().parent if package_dir is None else Path(package_dir)
+    return {**minimal_implementation(base, package_dir=root), **{name: file_hash(root / name)
             for name in ("robotics_adapter.py", "robotics_tasks.py")}}
 
 
@@ -194,10 +195,12 @@ def run_robotics_task(*, task, candidate, streams, attempt_dir, workspace_root=N
         destination = Path(workspace_root) / "reports/forge" / trace_relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(payload)
+    from .tier1 import candidate_implementation
     return {"observations": observations, "completed_steps": steps, "all_finite": all_finite,
         "unintended_rng_deviations": deviations, "artifacts": {
             "goal_gif": relative, "gif_sha256": gif["sha256"],
             "implementation": task.host_definition["implementation"],
+            "candidate_implementation": candidate_implementation(candidate),
             "particlegan_version": version("particlegan"), "torch_version": torch.__version__,
             "simulator_versions": {name: version(name) for name in data.VERSIONS},
             "resolved_recipe": asdict(recipe), "recipe_delta": {}, "memory_policy": candidate.memory_policy,

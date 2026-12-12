@@ -26,8 +26,9 @@ from . import minimal_velocity as velocity
 from .minimal_online import PairedOnlineSession, isolated_session, prepare_prefix, prefix_context
 
 
-def implementation(base):
-    return {**base, **{name: file_hash(Path(__file__).with_name(name)) for name in (
+def implementation(base, package_dir=None):
+    root = Path(__file__).resolve().parent if package_dir is None else Path(package_dir)
+    return {**base, **{name: file_hash(root / name) for name in (
         "minimal_adapter.py", "minimal_tasks.py", "minimal_velocity.py", "minimal_online.py")}}
 
 
@@ -299,10 +300,12 @@ def run_minimal_task(*, task, candidate, streams, attempt_dir, workspace_root=No
             "cuda_peak_allocated_bytes": torch.cuda.max_memory_allocated(device) if str(device).startswith("cuda") else 0,
             "generator_parameters": sum(p.numel() for p in g.parameters()),
             "critic_parameters": sum(p.numel() for p in d.parameters())}
+    from .tier1 import candidate_implementation
     return {"observations": observations, "completed_steps": steps, "all_finite": all_finite,
         "unintended_rng_deviations": deviations, "artifacts": {
             "goal_gif": relative, "gif_sha256": gif["sha256"],
             "implementation": task.host_definition["implementation"],
+            "candidate_implementation": candidate_implementation(candidate),
             "particlegan_version": version("particlegan"), "torch_version": torch.__version__,
             "resolved_recipe": asdict(recipe), "recipe_delta": {}, "memory_policy": candidate.memory_policy,
             "online_execution": execution, "compute": cost, "controls": controls,

@@ -2,9 +2,9 @@
 
 ![ParticleStream Hero Banner](docs/media/readme/particlestream-hero.png)
 
-[![ParticleGAN](https://img.shields.io/badge/particlegan-0.9.7-blue.svg)](pyproject.toml)
+[![ParticleGAN](https://img.shields.io/badge/particlegan-0.18.0-blue.svg)](pyproject.toml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.6%2B-ee4c2c.svg)](pyproject.toml)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.13%2B-ee4c2c.svg)](pyproject.toml)
 [![Tier 1 Qualification](https://img.shields.io/badge/Tier%201%20single__stream__stability-10%2F10%20PASS-2ea043.svg)](reports/forge/technique-inventory.md)
 
 **ParticleStream** is a strict online (`batch_size=1`, zero replay) sequential generative modeling and short-horizon world-model memory benchmark built on [`particlegan`](https://pypi.org/project/particlegan/) and `particlegan_forge`.
@@ -81,7 +81,7 @@ See [`demos/README.md`](demos/README.md) to render custom GIF/MP4 runs or compar
 
 ## Install & Quickstart
 
-Activate the project environment (with `particlegan==0.9.7` installed) and install `particlestream` in editable mode:
+Activate the project environment (with `particlegan==0.18.0` installed) and install `particlestream` in editable mode:
 
 ```bash
 pip install -e .

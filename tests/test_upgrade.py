@@ -1,9 +1,10 @@
-"""Installed-wheel compatibility and preservation across the 0.9.7 upgrade."""
+"""Installed-wheel compatibility and preservation across the 0.18.0 upgrade."""
 import hashlib
 from importlib.metadata import distribution
 import json
 from pathlib import Path
 import shutil
+import tomllib
 
 import particlegan
 import particlegan_forge
@@ -19,10 +20,24 @@ ARCHIVE = ROOT / "reports/forge/cohorts/particlegan-0.9.6-view5"
 
 def test_both_public_namespaces_come_from_the_pinned_wheel():
     wheel = distribution("particlegan")
-    assert wheel.version == "0.9.7"
+    assert wheel.version == "0.18.0"
     for module in (particlegan, particlegan_forge):
         expected = wheel.locate_file(f"{module.__name__}/__init__.py").resolve()
         assert Path(module.__file__).resolve() == expected
+
+
+def test_pyproject_and_hf_optional_dependencies():
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    deps = pyproject["project"]["dependencies"]
+    assert "particlegan==0.18.0" in deps
+    assert "torch>=2.13,<3" in deps
+    hf_deps = pyproject["project"]["optional-dependencies"]["hf"]
+    assert any(d.startswith("huggingface_hub") for d in hf_deps)
+    assert any(d.startswith("pyarrow") for d in hf_deps)
+    import huggingface_hub
+    import pyarrow
+    assert huggingface_hub.__version__
+    assert pyarrow.__version__
 
 
 def test_pre_upgrade_qualification_evidence_is_preserved():
@@ -53,6 +68,27 @@ def test_unchanged_recipe_requires_fresh_engine_bound_receipts(tmp_path):
     for receipt in source.glob("*.json"):
         binding = json.loads(receipt.read_text())["binding"]
         assert binding["engine_source_sha256"] != engine_source_digest()
+
+
+def test_pre_018_receipts_cannot_qualify_against_018_engine(tmp_path):
+    """Pre-upgrade 0.9.7 receipts must be rejected as stale under particlegan==0.18.0."""
+    workspace = bootstrap_workspace(tmp_path)
+    candidate = "online-feature-prior-bce"
+    workspace.register_candidate(CandidateSpec.from_dict(json.loads(
+        (ROOT / f"configs/forge/ideas/{candidate}.json").read_text())))
+    source = ROOT / "reports/forge/receipts/cuda" / candidate
+    sample_receipt = json.loads((source / f"{TIER1_TASKS[0].id}.json").read_text())
+    if sample_receipt["artifacts"]["particlegan_version"] != "0.9.7":
+        return
+    target = workspace.reports_dir / "receipts/cuda" / candidate
+    shutil.copytree(source, target)
+    result = workspace.qualify(candidate, PRIMARY_VIEW.id, device="cuda")
+    assert result["eligible"] is False
+    for tier in result["tiers"].values():
+        for outcome in tier["tasks"].values():
+            assert outcome["status"] == "NOT_RUN"
+            assert "engine_source_sha256" in outcome["reason"]
+    assert sample_receipt["binding"]["engine_source_sha256"] != engine_source_digest()
 
 
 def test_stretch_reporting_preserves_the_project_workspace_contract(tmp_path):

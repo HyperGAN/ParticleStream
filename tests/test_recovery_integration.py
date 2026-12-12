@@ -86,7 +86,8 @@ def test_feature_prior_executes_without_probes_and_learns_only_arrived_transitio
     assert transport["observation_state_retained"] is False
     assert transport["critic_sampling"] == "observed_context_feature_prior"
     assert transport["manipulator"]["config"]["reconstruction_loss"] == "binary_cross_entropy"
-    assert "feature_prior.py" in receipt["artifacts"]["implementation"]
+    assert "feature_prior.py" not in receipt["artifacts"]["implementation"]
+    assert "feature_prior.py" in receipt["artifacts"]["candidate_implementation"]
     execution = receipt["artifacts"]["online_execution"]
     assert execution["updates"] == 4
     assert execution["max_real_batch"] == execution["max_fake_batch"] == 1

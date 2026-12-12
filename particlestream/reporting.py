@@ -290,7 +290,7 @@ def _family_report(workspace, technique, members, declarations, qualifications, 
         "stretch evidence stay separate. A final metric can meet its gate while the sustained verdict "
         "fails: every one of the last five checks must pass.",
         "",
-        "The installed engine is pinned to ParticleGAN/Forge 0.9.7. Older version or replay wording "
+        "The installed engine is pinned to ParticleGAN/Forge 0.18.0. Older version or replay wording "
         "in declaration history describes provenance; the effective configuration below controls execution.",
         "",
     ]

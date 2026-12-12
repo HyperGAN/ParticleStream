@@ -110,7 +110,7 @@ tail -F runs/forge/<candidate>/<task>/run.log
 
 ## Strict online execution
 
-ParticleGAN (including `particlegan_forge`) is pinned to **0.9.7**. Tests import
+ParticleGAN (including `particlegan_forge`) is pinned to **0.18.0**. Tests import
 its installed wheel, never the adjacent source checkout. `StreamWorkspace` extends the public
 `particlegan_forge.ForgeWorkspace`; use the project CLI so validation checks the
 actual `configs/forge` workspace.
