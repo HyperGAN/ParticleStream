@@ -74,7 +74,7 @@ def test_default_refresh_measures_all_executable_recipes_and_20_tasks(mocked_wor
     assert set(audit["tasks"]) == set(workspace.load_tasks())
     assert audit["completed_at"] is not None
     assert audit["sessions"][0]["device_name"] == "cpu"
-    assert audit["sessions"][0]["particlegan_version"] == "0.9.7"
+    assert audit["sessions"][0]["particlegan_version"] == "0.18.0"
 
 
 def test_numerical_failures_measure_higher_tiers_without_changing_qualification(mocked_workspace):

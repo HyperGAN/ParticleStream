@@ -9,8 +9,8 @@ description = "Single-stream (batch_size=1) sequential image and world-model exp
 readme = "EXPERIMENTATION.md"
 requires-python = ">=3.11"
 dependencies = [
-    "particlegan==0.9.7",
-    "torch>=2.6,<3",
+    "particlegan==0.18.0",
+    "torch>=2.13,<3",
     "numpy>=1.26,<3",
     "matplotlib>=3.8,<4",
     "Pillow>=13.0.0,<14",
@@ -19,6 +19,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8,<10"]
 robotics = ["gymnasium==1.4.0", "gymnasium-robotics==1.4.2", "mujoco==3.3.7"]
+hf = ["huggingface_hub>=0.30,<3", "pyarrow>=17"]
 
 [project.scripts]
 particlestream = "particlestream.forge:main"
