@@ -740,3 +740,163 @@ def test_wavepacket_harmonic_lift_and_shift_equivariant_regularization():
     assert router.diagnostics()["observation_state_retained"] is False
 
 
+def test_gail_loo_matern12_support_gate_and_local_regime_validation():
+    gen = StreamImageGenerator(context_dim=4)
+    with pytest.raises(ValueError, match="ood_support_gate"):
+        GAILConditionalReconstruction(
+            gen,
+            spike_slab_scale=1.0,
+            assoc_ridge=0.08,
+            residual_kernel="matern12_krr",
+            krr_capacity=32,
+            ood_support_gate=True,
+            loo_calibrate=False,
+        )
+    with pytest.raises(ValueError, match="local_regime_ridge"):
+        GAILConditionalReconstruction(
+            gen,
+            spike_slab_scale=1.0,
+            assoc_ridge=0.08,
+            residual_kernel="local_linear_regime",
+            krr_capacity=32,
+            loo_calibrate=True,
+            local_regime_ridge=0.0,
+        )
+
+
+@pytest.mark.parametrize("kernel_kind", ["matern12_krr", "local_linear_regime"])
+def test_gail_loo_contact_gp_and_local_regime_fit_piecewise_and_damp_ood(kernel_kind):
+    gen = StreamImageGenerator(context_dim=4)
+    base = MoGParticlePrior(
+        num_particles=32,
+        z_dim=8,
+        sigma=0.025,
+        standardize=False,
+        generator=torch.Generator().manual_seed(0),
+    )
+    base.requires_grad_(False)
+    router = GAILConditionalReconstruction(
+        gen,
+        reconstruction_weight=100.0,
+        style_bonus_weight=0.002,
+        advantage_scale=0.0,
+        assoc_ridge=0.08,
+        spike_slab_scale=1.0,
+        subspace_dims=8,
+        subspace_birth_debias=True,
+        residual_kernel=kernel_kind,
+        residual_bandwidth=0.75,
+        krr_capacity=64,
+        adaptive_bandwidth=True,
+        loo_calibrate=True,
+        ood_support_gate=True,
+        local_regime_ridge=0.5,
+    )
+    prior = ManipulatedPrior(base, [router])
+    if kernel_kind == "matern12_krr":
+        assert router.assoc_extrapolation_law == "loo_calibrated_support_gated_matern12_krr_v1"
+    else:
+        assert router.assoc_extrapolation_law == "loo_calibrated_support_gated_local_linear_regime_v1"
+
+    # Piecewise-smooth continuous stream: regime 0 (x0 <= 0) => flat 0.5; regime 1 (x0 > 0) => linear ramp
+    rng = torch.Generator().manual_seed(7)
+    for step_i in range(48):
+        ctx = torch.randn(1, 4, generator=rng) * 0.5
+        x0 = float(ctx[0, 0].item())
+        val = 0.5 + (0.25 * x0 if x0 > 0.0 else 0.0)
+        target = torch.full((1, 1, 8, 8), max(0.05, min(0.95, val)))
+        # Add mild spatial variation across 2nd coordinate so continuous manifold has non-trivial rank
+        target[:, :, :4, :] = max(0.05, min(0.95, 0.5 + 0.15 * float(ctx[0, 1].item())))
+        gen.set_context(ctx)
+        with router.training_target(target):
+            prior.sample(1, generator=torch.Generator().manual_seed(step_i))
+            z_post, _ = prior.sample(1, generator=torch.Generator().manual_seed(step_i + 100))
+            pred = gen(z_post)
+            logits = torch.tensor([[0.1]], requires_grad=True)
+            loss = prior.regularize(prior.z, generated=pred, logits=logits)
+            assert torch.isfinite(loss)
+
+    # Query in-support & far OOD; both must be finite and deterministic (cached with zero state mutation)
+    gen.set_context(torch.tensor([[0.4, 0.2, 0.0, 0.0]]))
+    c_in_1 = clean_codes(prior)
+    c_in_2 = clean_codes(prior)
+    assert torch.isfinite(c_in_1).all()
+    assert torch.equal(c_in_1, c_in_2)
+
+    gen.set_context(torch.tensor([[6.0, 0.0, 0.0, 0.0]]))
+    c_ood = clean_codes(prior)
+    assert torch.isfinite(c_ood).all()
+    diag = router.diagnostics()
+    assert diag["observation_state_retained"] is False
+    assert diag["loo_n_unique"] > 6
+    assert diag["loo_bw_eff"] > 0.0
+
+
+def test_gail_subspace_jl_fill_and_loo_ridge_floor():
+    gen = StreamImageGenerator(context_dim=4)
+    base = MoGParticlePrior(
+        num_particles=32,
+        z_dim=8,
+        sigma=0.025,
+        standardize=False,
+        generator=torch.Generator().manual_seed(0),
+    )
+    base.requires_grad_(False)
+    with pytest.raises(ValueError, match="loo_ridge_floor"):
+        GAILConditionalReconstruction(
+            gen,
+            spike_slab_scale=1.0,
+            assoc_ridge=0.08,
+            residual_kernel="matern32_krr",
+            krr_capacity=32,
+            loo_calibrate=False,
+            loo_ridge_floor=True,
+        )
+    router = GAILConditionalReconstruction(
+        gen,
+        reconstruction_weight=100.0,
+        style_bonus_weight=0.002,
+        advantage_scale=0.0,
+        assoc_ridge=0.08,
+        spike_slab_scale=1.0,
+        subspace_dims=8,
+        subspace_jl_fill=True,
+        subspace_birth_debias=True,
+        residual_kernel="matern32_krr",
+        residual_bandwidth=1.25,
+        residual_ridge=0.025,
+        krr_capacity=64,
+        adaptive_bandwidth=True,
+        loo_calibrate=True,
+        loo_ridge_floor=True,
+        ood_support_gate=True,
+    )
+    prior = ManipulatedPrior(base, [router])
+    # Rank-2 stream leaves rows 6..7 as deterministic JL tail while slots 2..5 remain zeroed
+    rng = torch.Generator().manual_seed(11)
+    for step_i in range(36):
+        ctx = torch.randn(1, 4, generator=rng) * 0.5
+        target = torch.full((1, 1, 8, 8), max(0.05, min(0.95, 0.5 + 0.2 * float(ctx[0, 0].item()))))
+        target[:, :, :4, :] = max(0.05, min(0.95, 0.5 + 0.2 * float(ctx[0, 1].item())))
+        gen.set_context(ctx)
+        with router.training_target(target):
+            prior.sample(1, generator=torch.Generator().manual_seed(step_i))
+            z_post, _ = prior.sample(1, generator=torch.Generator().manual_seed(step_i + 100))
+            pred = gen(z_post)
+            logits = torch.tensor([[0.1]], requires_grad=True)
+            loss = prior.regularize(prior.z, generated=pred, logits=logits)
+            assert torch.isfinite(loss)
+    z_enc = router.encode(target)
+    assert int(router.subspace_count.item()) == 2
+    assert torch.allclose(z_enc[0, 2:6], torch.zeros(4), atol=1e-6)
+    assert float(z_enc[0, 6:8].abs().sum().item()) > 0.0
+    gen.set_context(torch.tensor([[0.3, -0.2, 0.0, 0.0]]))
+    c = clean_codes(prior)
+    assert torch.isfinite(c).all()
+    diag = router.diagnostics()
+    assert diag["loo_lin_ridge"] >= 0.08
+    assert diag["loo_res_ridge"] >= 0.025
+
+
+
+

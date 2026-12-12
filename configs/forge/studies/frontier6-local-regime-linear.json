@@ -1,0 +1,51 @@
+{
+  "candidate": "online-gail-bcap-local-regime-linear",
+  "competing_explanation": "Even exact local contact-regime Jacobians cannot predict eval Case 3 off-table gravity freefall (-90.2 mm) absent from all 480 training transitions, keeping joint RMSE above 5.0 mm.",
+  "control": "online-gail-bcap-kinematic-equivariant",
+  "created_at": "2026-12-12T20:45:05Z",
+  "falsifier": "Locally-weighted contact-regime partitioning fails to reduce seq_robotics_fetch_push RMSE below 5.0 mm (terminal 5/5) or regresses previously passing robotics/velocity tasks.",
+  "hypothesis": "Explicitly partitioning local conditional prediction via locally-weighted ridge regression around a LOO-calibrated global linear prior separates pre-contact free-space and active-contact pushing Jacobians without losing global stability.",
+  "id": "frontier6-local-regime-linear",
+  "loop_type": "hill_climb",
+  "prediction": "Locally-weighted piecewise-linear regime partitioning reduces FetchPush gripper and on-table object error and clears relative_mse <= 0.80 and moving_direction_accuracy >= 75%, while testing whether explicit local Jacobian partitioning can overcome the <= 5.0 mm FetchPush gate.",
+  "protocol": {
+    "batch_size": 1,
+    "replay_policy": "none",
+    "seed": 0
+  },
+  "readout": {
+    "comparison": "vs Frontier 5 control (online-gail-bcap-kinematic-equivariant): FetchPush 10.53 mm (g=4.64, o=14.16) / rMSE=0.7395 / dir=79.1% vs 11.00 mm (g=6.40, o=14.17) / rMSE=0.8056 / dir=67.4%; HandReach 7.26 mm / rMSE=0.7803 vs 7.52 mm / rMSE=0.8376; CircleOrbit 0.0079 (5/5) vs 0.0108 (5/5); Velocity Extrapolation 0.0053 (5/5) vs 0.0053 (5/5); FetchPickAndPlace 1.88 mm (4/5 FAIL) vs 1.45 mm (5/5 PASS); FetchSlide 5.62 mm (0/5 FAIL) vs 4.47 mm (5/5 PASS).",
+    "conclusion": "Falsified: locally-weighted piecewise-linear contact-regime partitioning (local_linear_regime, bw=0.5, local_regime_ridge=0.5) reduced FetchPush gripper RMSE below 5 mm (4.64 mm), cleared relative_mse <= 0.80 across 5/5 terminal checks (0.7395), and reached the highest FetchPush direction accuracy of all 50 recipes (79.1%), but remained at 10.53 mm joint RMSE (object 14.16 mm, 0/5 FAIL) due to unobserved eval Case 3 off-table freefall (-90.2 mm, Theory 6) and regressed FetchSlide (5.62 mm, 0/5) plus FetchPickAndPlace step-420 direction accuracy (73.7% < 75%, 4/5 FAIL).",
+    "next_action": "Do not promote local_linear_regime as a global replacement for Matern KRR; to cross <=5.0 mm on FetchPush without cheating requires causal inertial continuation / out-of-support physical prior structure (Theory 6), not local contact-only Jacobians.",
+    "receipt_refs": [
+      "reports/forge/receipts/cuda/online-gail-bcap-local-regime-linear/seq_robotics_fetch_push.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-local-regime-linear/seq_robotics_hand_reach.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-local-regime-linear/seq_robotics_fetch_slide.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-local-regime-linear/seq_robotics_fetch_pick_and_place.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-local-regime-linear/seq_img_circle_orbit.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-local-regime-linear/seq_minimal_velocity_extrapolation.json"
+    ],
+    "recorded_at": "2026-12-12T21:57:36Z"
+  },
+  "receipt_refs": [
+    "reports/forge/receipts/cuda/online-gail-bcap-local-regime-linear/seq_robotics_fetch_push.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-local-regime-linear/seq_robotics_hand_reach.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-local-regime-linear/seq_robotics_fetch_slide.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-local-regime-linear/seq_robotics_fetch_pick_and_place.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-local-regime-linear/seq_img_circle_orbit.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-local-regime-linear/seq_minimal_velocity_extrapolation.json"
+  ],
+  "schema": "particlestream_study_v1",
+  "schema_version": 1,
+  "status": "falsified",
+  "target_capabilities": [
+    "predict_nonprehensile_intermittent_contact_pushing"
+  ],
+  "target_tasks": [
+    "seq_robotics_fetch_push"
+  ],
+  "target_theories": [
+    "hybrid-contact-regime-switching"
+  ],
+  "title": "Locally-Weighted Piecewise-Linear Contact-Regime Partitioning on FetchPush"
+}

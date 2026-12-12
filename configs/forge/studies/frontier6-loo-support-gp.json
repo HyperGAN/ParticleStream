@@ -1,0 +1,61 @@
+{
+  "candidate": "online-gail-bcap-loo-support-gp",
+  "competing_explanation": "Unobserved off-table gravity freefall on FetchPush Case 3 (-90.2 mm, ~9.2 mm floor per Theory 6), fixed context_dim=16 projection nullspace aliasing on HandReach (~6.9 mm floor per Theory 8), and 12-step closed-loop compounding drift (Theory 7) may prevent crossing the hard pass gates without altering the frozen task/memory architecture.",
+  "control": "online-gail-bcap-kinematic-equivariant",
+  "created_at": "2026-12-12T21:23:51Z",
+  "falsifier": "Regresses any of the 18 previously passing tasks under the unchanged global recipe OR fails to improve FetchPush and HandReach over Frontier 5.",
+  "hypothesis": "Round 1 and early Round 2 screening isolated three exact failure/regression modes: (1) zeroing unused JL tail rows under subspace_dims=8 and allowing LOO ridges below (0.08, 0.025) or tightening bandwidth from 0.72 to 0.56 degraded FetchSlide, while (2) expanding to full z_dim=8 via tail-protected subspace_jl_fill=true, flooring Rifkin-Lippert LOO-CV at (0.08, 0.025) (loo_ridge_floor=true), and applying p95 support-radius OOD linear damping (ood_support_gate=true) on Frontier 5's Matern-3/2 (bw=0.72) kernel preserves all 18 passing tasks while strictly improving FetchPush, HandReach, CircleOrbit, and 8D closed-loop physical rollout.",
+  "id": "frontier6-loo-support-gp",
+  "loop_type": "hill_climb",
+  "prediction": "One unchanged global recipe passes all 10/10 required Tier 1 tasks and all 8/11 previously passing stretch tasks (>=18/21, zero regressions including FetchSlide 5/5 and FetchPickAndPlace 5/5), strictly improves FetchPush (clearing rMSE<=0.80), HandReach (clearing rMSE<=0.80), CircleOrbit, and 1-step/contact stability on seq_rollout_planar_body_closed_loop, while honestly testing whether the <=5 mm / 12-step rollout gates remain bounded by Theories 6, 7, and 8.",
+  "protocol": {
+    "batch_size": 1,
+    "replay_policy": "none",
+    "seed": 0
+  },
+  "readout": {
+    "comparison": "Full 21-task CUDA 0.18.0 qualification (Colab L4+T4) vs Frontier 5 control (online-gail-bcap-kinematic-equivariant, 18/21): Required 10/10 vs 10/10 (CircleOrbit 0.0071 vs 0.0108, SquareCircleCycle 0.0073 vs 0.0102); Stretch 7/11 vs 8/11 (FetchPickAndPlace 1.45 mm 5/5 vs 1.45 mm 5/5, FetchReach 1.96 mm 5/5 vs 1.60 mm 5/5, FetchSlide 4.75 mm 2/5 FAIL on Colab L4 vs 4.47 mm 5/5 PASS on RTX A6000); FetchPush 10.76 mm / rMSE=0.7710 / dir=72.1% vs 11.00 mm / rMSE=0.8056 / dir=67.4%; HandReach 7.30 mm / rMSE=0.7878 vs 7.52 mm / rMSE=0.8376; Rollout 1step=3.37 mm / roll=27.01 mm / hRel=0.1398 / con=0.634 / pen=0.021 vs 1step=4.70 mm / roll=29.53 mm / hRel=0.1672 / con=0.396 / pen=0.531 (and 0/9 PASS across all 9 family reps).",
+    "conclusion": "Falsified on full promotion gate (17/21 vs Frontier 5 18/21): online-gail-bcap-loo-support-gp passed all 10/10 required Tier 1 tasks (cutting CircleOrbit RMSE -34% to 0.0071 and SquareCircleCycle RMSE -28% to 0.0073) and 7/11 stretch tasks (all 5 minimal probes including kernel2x2 0.0307 and velocity_extrapolation 0.0053, FetchReach 1.96 mm, FetchPickAndPlace 1.45 mm 5/5). It improved all three open frontier tasks over Frontier 5: FetchPush cleared relative_mse <= 0.80 (0.7710, 10.76 mm, dir=72.1%), HandReach cleared relative_mse <= 0.80 (0.7878, 7.30 mm), and closed-loop rollout cut 1-step RMSE -28% (4.70 -> 3.37 mm), cleared horizon_relative_mse <= 0.15 (0.1398), lifted contact_consistency +23.8pp (0.396 -> 0.634), and cut penetration_rate -96% (0.531 -> 0.021). However, none of the three crossed their hard pass gates (corroborating Theories 6, 7, and 8; all 9 family reps also scored 0/9 on closed-loop rollout with 4.9x-10.8x 12-step amplification), and FetchSlide missed early terminal checks on Colab L4 (4.75 mm final / 96.1% dir, 4.90 mm at step 460, 5.02 mm at step 440, 5.24/5.70 mm at steps 420/400 -> 2/5 FAIL).",
+    "next_action": "Retain online-gail-bcap-kinematic-equivariant as the 18/21 GAIL-BCAP frontier representative. Next frontier advances require breaking the three proven structural obstructions rather than further KRR/ridge tuning inside frozen CTX16: (1) causal inertial continuation / physical conservation priors for unobserved unilateral support release (Theory 6), (2) target-aligned or wider causal memory channels for 83-DoF HandReach (Theory 8), and (3) multi-step rollout-aware / contact-projection stabilization for 12-step closed-loop rollout (Theory 7).",
+    "receipt_refs": [
+      "reports/forge/receipts/cuda/online-gail-bcap-loo-support-gp/seq_robotics_fetch_push.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-loo-support-gp/seq_robotics_hand_reach.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-loo-support-gp/seq_robotics_fetch_slide.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-loo-support-gp/seq_robotics_fetch_pick_and_place.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-loo-support-gp/seq_rollout_planar_body_closed_loop.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-loo-support-gp/seq_img_circle_orbit.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-loo-support-gp/seq_img_square_circle_cycle.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-kinematic-equivariant/seq_rollout_planar_body_closed_loop.json"
+    ],
+    "recorded_at": "2026-12-12T21:57:58Z"
+  },
+  "receipt_refs": [
+    "reports/forge/receipts/cuda/online-gail-bcap-loo-support-gp/seq_robotics_fetch_push.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-loo-support-gp/seq_robotics_hand_reach.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-loo-support-gp/seq_robotics_fetch_slide.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-loo-support-gp/seq_robotics_fetch_pick_and_place.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-loo-support-gp/seq_rollout_planar_body_closed_loop.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-loo-support-gp/seq_img_circle_orbit.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-loo-support-gp/seq_img_square_circle_cycle.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-kinematic-equivariant/seq_rollout_planar_body_closed_loop.json"
+  ],
+  "schema": "particlestream_study_v1",
+  "schema_version": 1,
+  "status": "falsified",
+  "target_capabilities": [
+    "predict_nonprehensile_intermittent_contact_pushing",
+    "predict_high_dof_articulated_kinematics",
+    "sustain_multi_step_closed_loop_physical_rollout"
+  ],
+  "target_tasks": [
+    "seq_robotics_fetch_push",
+    "seq_robotics_hand_reach",
+    "seq_rollout_planar_body_closed_loop"
+  ],
+  "target_theories": [
+    "hybrid-contact-regime-switching",
+    "articulated-kinematic-spectral-bottleneck",
+    "closed-loop-physical-rollout-stability"
+  ],
+  "title": "Round 2 Finalist: Tail-Protected Full-Rank Subspace + Floored LOO-CV Support-Gated Matern-3/2 GP"
+}

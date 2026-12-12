@@ -452,6 +452,21 @@ def collect_leaderboard_payload(
         candidates_payload.append(entry)
         candidates_by_id[cand.id] = entry
 
+    if collect_media:
+        for key, prev in sorted(existing_media.items()):
+            if key not in media_entries:
+                media_entries[key] = {
+                    "family_id": str(prev.get("family_id") or key[0]),
+                    "candidate_id": str(prev.get("candidate_id") or key[1]),
+                    "task_id": str(prev.get("task_id") or key[2]),
+                    "gif_relpath": str(prev["gif_relpath"]),
+                    "sha256": str(prev.get("sha256") or prev.get("gif_sha256") or ""),
+                    "bytes": int(prev.get("bytes") or 0),
+                    "verdict": prev.get("verdict"),
+                    "device": str(prev.get("device") or resolved_device),
+                    "source_relpath": None,
+                }
+
     all_techniques = list(family_members.keys()) + [t for t in sorted(hist_by_tech) if t not in family_members]
     families_payload = []
     for technique in all_techniques:
@@ -937,32 +952,42 @@ def publish_hf_dataset(
             commit_info = api.create_commit(repo_id=repo_id, repo_type="dataset", operations=operations, commit_message=msg)
             hf_revision = _extract_commit_sha(commit_info, api, repo_id)
 
+        existing_arch = _read_json_safe(root / DEFAULT_ARCHIVE_INDEX_RELPATH) or {}
+        new_archive_paths = {x["hf_path"] for x in bundle["archives"]}
+        prior_archives = [
+            a for a in (existing_arch.get("archives") or ())
+            if isinstance(a, dict) and a.get("hf_path") not in new_archive_paths
+        ]
+        all_archive_summaries = [
+            {k: v for k, v in a.items() if k != "members"}
+            for a in prior_archives
+        ] + list(bundle["archives"])
+
         receipt = {
             "schema_version": 1, "schema": PUBLICATION_RECEIPT_SCHEMA,
             "published_at": bundle["generated_at"], "git_source_commit": bundle["git_commit"],
             "repo": repo_id, "repo_type": "dataset", "hf_revision": hf_revision, "dry_run": bool(dry_run),
             "files": {rp: {k: v for k, v in m.items() if k != "path"} for rp, m in sorted(bundle["files"].items())},
-            "archives": list(bundle["archives"]), "summary": bundle["summary"],
+            "archives": all_archive_summaries, "summary": bundle["summary"],
             "qualification_input": False, "qualification_reuse": False, "training_launched": False,
         }
         if not dry_run and write_manifests:
-            _write_compact_manifest(
-                root / DEFAULT_MEDIA_INDEX_RELPATH,
-                {**bundle["media_index"], "hf_revision": hf_revision},
-            )
+            media_index_path = root / DEFAULT_MEDIA_INDEX_RELPATH
+            if collect_media or not media_index_path.is_file():
+                _write_compact_manifest(
+                    media_index_path,
+                    {**bundle["media_index"], "hf_revision": hf_revision},
+                )
             if bundle["archives"]:
-                existing_arch = _read_json_safe(root / DEFAULT_ARCHIVE_INDEX_RELPATH) or {}
-                prior_list = [
-                    a for a in (existing_arch.get("archives") or ())
-                    if isinstance(a, dict) and a.get("hf_path") not in {x["hf_path"] for x in bundle["archives"]}
-                ]
                 new_list = [{**a, "hf_revision": hf_revision} for a in bundle["archive_index"]["archives"]]
                 merged_arch = {
                     **bundle["archive_index"],
                     "hf_revision": hf_revision,
-                    "archives": prior_list + new_list,
+                    "archives": prior_archives + new_list,
                 }
                 _write_compact_manifest(root / DEFAULT_ARCHIVE_INDEX_RELPATH, merged_arch)
+                receipt["archive_index_path"] = DEFAULT_ARCHIVE_INDEX_RELPATH.as_posix()
+            elif prior_archives and (root / DEFAULT_ARCHIVE_INDEX_RELPATH).is_file():
                 receipt["archive_index_path"] = DEFAULT_ARCHIVE_INDEX_RELPATH.as_posix()
             _write_compact_manifest(root / DEFAULT_PUBLICATION_RECEIPT_RELPATH, receipt)
             receipt["media_index_path"] = DEFAULT_MEDIA_INDEX_RELPATH.as_posix()

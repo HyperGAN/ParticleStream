@@ -302,7 +302,12 @@ def test_zero_hash_drift_and_all_880_existing_receipts_stay_valid(tmp_path):
         assert "rollout_adapter.py" not in impl
         assert "rollout_tasks.py" not in impl
 
+    audit = json.loads((ROOT / "reports/forge/refresh-audit.json").read_text(encoding="utf-8"))
+    audited_candidates = set(audit["candidates"])
+    assert len(audited_candidates) == 44
+
     counts = Counter()
+    all_invalid = 0
     for cid, cand in ws.load_candidates().items():
         try:
             validate_execution_policy(cand)
@@ -311,12 +316,15 @@ def test_zero_hash_drift_and_all_880_existing_receipts_stay_valid(tmp_path):
         q = ws.qualify(cid, PRIMARY_VIEW.id, device="cuda")
         for tier_summary in q["tiers"].values():
             for tid, outcome in tier_summary["tasks"].items():
-                if tid in existing_20:
+                if outcome["status"] == "INVALID":
+                    all_invalid += 1
+                if cid in audited_candidates and tid in existing_20:
                     counts[outcome["status"]] += 1
 
     assert counts["PASS"] + counts["FAIL"] == 880, counts
     assert counts.get("NOT_RUN", 0) == 0, counts
     assert counts.get("INVALID", 0) == 0, counts
+    assert all_invalid == 0
 
 
 def test_theory_graph_closes_rollout_capability_and_theory_gaps(capsys):
