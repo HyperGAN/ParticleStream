@@ -1,4 +1,4 @@
-"""Canonical inline capability bindings & gate witnesses for all 20 ParticleStream tasks.
+"""Canonical inline capability bindings & gate witnesses for all ParticleStream tasks.
 
 These bindings live directly at top-level on ``configs/forge/tasks/<id>.json``
 (never in separate sidecar files, and never carrying direct ``theory`` or
@@ -263,6 +263,23 @@ TASK_CAPABILITIES: dict[str, dict[str, Any]] = {
                 "position_delta_rmse_m",
                 "relative_mse",
                 "moving_direction_accuracy",
+            ],
+        },
+    },
+    # --- Closed-loop physical rollout: physical_rollout (1 Tier 3 stretch task) ---
+    "seq_rollout_planar_body_closed_loop": {
+        "capabilities": {
+            "isolates": ["sustain_multi_step_closed_loop_physical_rollout"],
+            "exercises": [
+                "predict_action_conditioned_continuous_kinematics",
+                "predict_nonprehensile_intermittent_contact_pushing",
+            ],
+        },
+        "isolation_metrics": {
+            "sustain_multi_step_closed_loop_physical_rollout": [
+                "rollout_position_rmse_m",
+                "horizon_relative_mse",
+                "contact_consistency",
             ],
         },
     },

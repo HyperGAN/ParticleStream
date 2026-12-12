@@ -38,6 +38,7 @@ def validate_controls(tasks):
     import torch
     from .minimal_adapter import validate_controls as minimal_controls
     from .robotics_adapter import validate_controls as robotics_controls
+    from .rollout_adapter import validate_controls as rollout_controls
     from .streams import (bars4_templates, translating_bar_cycle, fork_templates,
                           score_multimodal_bars, score_translating_next, score_fork_rollout)
     from .challenge_adapter import make_challenge_stream
@@ -106,6 +107,7 @@ def validate_controls(tasks):
             results[task.id][name] = {"verdict": "PASS" if passed else "FAIL", "metrics": metrics}
     results.update(minimal_controls([t for t in tasks if t.adapter == "minimal_probe"]))
     results.update(robotics_controls([t for t in tasks if t.adapter == "gym_robotics"]))
+    results.update(rollout_controls([t for t in tasks if t.adapter == "physical_rollout"]))
     if set(results) != {t.id for t in tasks}:
         raise ValueError("not every task has validated controls")
     return results

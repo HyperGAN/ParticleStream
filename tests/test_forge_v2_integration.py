@@ -49,20 +49,29 @@ def test_validate_runs_theory_audit_and_rejects_broken_graph(tmp_path: Path, cap
     assert "mechanism_bleed" in err
 
 
-def test_theory_audit_and_matrix_cli(capsys):
+def test_theory_audit_and_matrix_cli(tmp_path: Path, capsys):
     assert main(["--root", str(ROOT), "theory", "audit", "--json"]) == 0
     audit = json.loads(capsys.readouterr().out)
     assert audit["ok"] is True
     assert audit["summary"]["error_count"] == 0
     assert audit["summary"]["capabilities"] == 19
 
-    # Human-readable audit succeeds when ok=True even with open research gaps.
+    # Human-readable audit succeeds when ok=True.
     assert main(["--root", str(ROOT), "theory", "audit"]) == 0
     text = capsys.readouterr().out
     assert "Theory audit: OK" in text
 
-    # --strict fails when open research gaps exist (expected on current frontier).
-    assert main(["--root", str(ROOT), "theory", "audit", "--strict"]) == 2
+    # --strict succeeds when all five gap lists are closed on ROOT.
+    assert main(["--root", str(ROOT), "theory", "audit", "--strict"]) == 0
+    assert "Theory audit: OK" in capsys.readouterr().out
+
+    # --strict fails with exit code 2 when an open research gap exists.
+    ws_root = _copy_full_workspace(tmp_path)
+    theory_path = ws_root / "configs/forge/theory.json"
+    theory_doc = json.loads(theory_path.read_text(encoding="utf-8"))
+    theory_doc["theories"][0]["status"] = "contested"
+    theory_path.write_text(json.dumps(theory_doc, indent=2) + "\n", encoding="utf-8")
+    assert main(["--root", str(ws_root), "theory", "audit", "--strict"]) == 2
     assert "Theory audit: OK" in capsys.readouterr().out
 
     # Matrix in both JSON and Markdown forms.

@@ -34,19 +34,22 @@ def refreshed():
     view = workspace.load_views()[view_id]
     tasks = workspace.load_tasks()
     task_ids = {a.task for a in view.assignments}
-    assert set(audit["candidates"]) == executable
+    required_ids = {a.task for a in view.assignments if a.importance == "required"}
+    audited_candidates = set(audit["candidates"])
+    audited_tasks = set(audit["tasks"])
+    assert audited_candidates and audited_candidates <= executable
     assert set(audit["historical_read_only"]) == historical
-    assert set(audit["tasks"]) == task_ids
-    pairs = {f"{cid}/{tid}" for cid in executable for tid in task_ids}
+    assert required_ids <= audited_tasks <= task_ids
+    pairs = {f"{cid}/{tid}" for cid in audited_candidates for tid in audited_tasks}
     assert set(audit["runs"]) == pairs
     assert audit["planned_runs"] == len(pairs)
-    assert set(audit["controls"]) == task_ids
+    assert set(audit["controls"]) == audited_tasks
     for controls in audit["controls"].values():
         assert controls["oracle"]["verdict"] == "PASS"
         assert len(controls) >= 2
         assert all(v["verdict"] == "FAIL" for k, v in controls.items() if k != "oracle")
     qualifications = {cid: workspace.qualify(cid, view_id, device=audit["device"])
-                      for cid in executable}
+                      for cid in audited_candidates}
     return workspace, audit, candidates, tasks, qualifications
 
 

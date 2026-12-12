@@ -11,6 +11,7 @@ from particlegan_forge import CandidateSpec, stable_hash
 from particlestream.forge import StreamWorkspace
 from particlestream.minimal_adapter import implementation as minimal_implementation
 from particlestream.robotics_adapter import implementation as robotics_implementation
+from particlestream.rollout_adapter import implementation as rollout_implementation
 from particlestream.suite import ALL_TASKS, REGISTRY
 from particlestream.tier1 import (
     IMPLEMENTATION,
@@ -54,7 +55,7 @@ def test_task_implementation_includes_shared_harness_and_excludes_candidate_prio
 
     workspace = StreamWorkspace(ROOT, registry=REGISTRY)
     disk_tasks = workspace.load_tasks()
-    assert len(disk_tasks) == len(ALL_TASKS) == 20
+    assert len(disk_tasks) == len(ALL_TASKS) == 21
     for task in ALL_TASKS:
         impl = task.host_definition["implementation"]
         assert disk_tasks[task.id].host_definition["implementation"] == impl
@@ -70,10 +71,12 @@ def test_editing_candidate_priors_or_non_scientific_modules_preserves_task_diges
         base = compute_shared_implementation(package_dir)
         minimal = minimal_implementation(base, package_dir=package_dir)
         robotics = robotics_implementation(base, package_dir=package_dir)
+        rollout = rollout_implementation(base, package_dir=package_dir)
         return {
             "seq_image": stable_hash(base),
             "minimal_probe": stable_hash(minimal),
             "gym_robotics": stable_hash(robotics),
+            "physical_rollout": stable_hash(rollout),
         }
 
     baseline = all_adapter_digests(pkg)
@@ -100,6 +103,7 @@ def test_editing_shared_harness_file_changes_all_adapter_digests(tmp_path, share
     before_base = compute_shared_implementation(pkg)
     before_minimal = minimal_implementation(before_base, package_dir=pkg)
     before_robotics = robotics_implementation(before_base, package_dir=pkg)
+    before_rollout = rollout_implementation(before_base, package_dir=pkg)
 
     target = pkg / shared_file
     target.write_text(target.read_text() + "\n# shared harness edit\n")
@@ -107,10 +111,12 @@ def test_editing_shared_harness_file_changes_all_adapter_digests(tmp_path, share
     after_base = compute_shared_implementation(pkg)
     after_minimal = minimal_implementation(after_base, package_dir=pkg)
     after_robotics = robotics_implementation(after_base, package_dir=pkg)
+    after_rollout = rollout_implementation(after_base, package_dir=pkg)
 
     assert stable_hash(after_base) != stable_hash(before_base)
     assert stable_hash(after_minimal) != stable_hash(before_minimal)
     assert stable_hash(after_robotics) != stable_hash(before_robotics)
+    assert stable_hash(after_rollout) != stable_hash(before_rollout)
 
 
 def test_candidate_implementation_tracks_only_own_prior_module(tmp_path):

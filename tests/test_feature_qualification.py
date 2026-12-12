@@ -9,7 +9,7 @@ from particlegan_forge import NamedStreams, grade_sustained_observations
 from particlegan_forge.tiers import adapter_source_digest, engine_source_digest
 from particlestream.forge import StreamWorkspace
 from particlestream.tier1 import IMPLEMENTATION, run_seq_image_task
-from particlestream.suite import MINIMAL_TASKS, REGISTRY, ROBOTICS_TASKS
+from particlestream.suite import MINIMAL_TASKS, REGISTRY, ROBOTICS_TASKS, ROLLOUT_TASKS
 from tests._artifact_check import assert_gif_verified
 
 
@@ -52,8 +52,8 @@ def test_feature_recipe_qualifies_all_ten_current_required_tasks():
     required = {assignment.task for assignment in view.assignments if assignment.importance == "required"}
     assert len(required) == 10
     stretch = {a.task for a in view.assignments if a.importance == "stretch"}
-    assert stretch == {task.id for task in [*MINIMAL_TASKS, *ROBOTICS_TASKS]}
-    assert len(stretch) == 10
+    assert stretch == {task.id for task in [*MINIMAL_TASKS, *ROBOTICS_TASKS, *ROLLOUT_TASKS]}
+    assert len(stretch) == 11
     installed_version = version("particlegan")
     cohort_version = _cohort_version(workspace, CANDIDATE, sorted(required)[0])
     assert cohort_version in {"0.9.7", installed_version}
