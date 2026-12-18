@@ -2,7 +2,7 @@
 
 All notable changes to ParticleStream are documented in this file.
 
-## Unreleased
+## [0.2.0] - 2026-12-18
 
 ### Added
 - **Functional batched episode memory (`particlestream/functional_memory.py`):**

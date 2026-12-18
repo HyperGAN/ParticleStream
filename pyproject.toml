@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "particlestream"
-version = "0.1.0"
+version = "0.2.0"
 description = "Single-stream (batch_size=1) sequential image and world-model experiments built on particlegan and particlegan_forge"
 readme = "EXPERIMENTATION.md"
 requires-python = ">=3.11"
