@@ -1,4 +1,5 @@
 """Current-wheel integration and truthful family qualification contracts."""
+from importlib.metadata import version
 import json
 from pathlib import Path
 
@@ -21,7 +22,7 @@ def test_family_runs_through_current_public_trainer(tmp_path, candidate_id):
     assert receipt["grade"]["status"] == "INCOMPLETE", receipt["error"]
     assert receipt["all_finite"] is True
     assert receipt["unintended_rng_deviations"] == 0
-    assert receipt["artifacts"]["particlegan_version"] == "0.18.0"
+    assert receipt["artifacts"]["particlegan_version"] == version("particlegan")
     recipe = receipt["artifacts"]["resolved_recipe"]
     assert recipe["critic_formulation"] == family.lower()
     if candidate_id == "stream-bcap":

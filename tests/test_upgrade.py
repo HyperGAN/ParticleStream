@@ -20,16 +20,27 @@ ARCHIVE = ROOT / "reports/forge/cohorts/particlegan-0.9.6-view5"
 
 def test_both_public_namespaces_come_from_the_pinned_wheel():
     wheel = distribution("particlegan")
-    assert wheel.version == "0.18.0"
+    parts = tuple(int(p) for p in wheel.version.split(".")[:3])
+    assert (0, 18, 1) <= parts < (0, 19, 0), wheel.version
+    direct_url = wheel.read_text("direct_url.json")
+    editable_root = None
+    if direct_url:
+        info = json.loads(direct_url)
+        if info.get("dir_info", {}).get("editable") and info.get("url", "").startswith("file://"):
+            editable_root = Path(info["url"].removeprefix("file://")).resolve()
     for module in (particlegan, particlegan_forge):
-        expected = wheel.locate_file(f"{module.__name__}/__init__.py").resolve()
-        assert Path(module.__file__).resolve() == expected
+        actual = Path(module.__file__).resolve()
+        if editable_root is not None:
+            assert actual == (editable_root / module.__name__ / "__init__.py").resolve()
+        else:
+            expected = wheel.locate_file(f"{module.__name__}/__init__.py").resolve()
+            assert actual == expected
 
 
 def test_pyproject_and_hf_optional_dependencies():
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
     deps = pyproject["project"]["dependencies"]
-    assert "particlegan==0.18.0" in deps
+    assert "particlegan>=0.18.1,<0.19" in deps
     assert "torch>=2.13,<3" in deps
     hf_deps = pyproject["project"]["optional-dependencies"]["hf"]
     assert any(d.startswith("huggingface_hub") for d in hf_deps)
