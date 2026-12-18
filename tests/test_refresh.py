@@ -1,6 +1,7 @@
 """Full-suite orchestration and safe resume, without launching any training."""
 from __future__ import annotations
 
+from importlib.metadata import version
 import json
 from pathlib import Path
 import shutil
@@ -77,7 +78,7 @@ def test_default_refresh_measures_all_executable_recipes_and_all_tasks(mocked_wo
     assert set(audit["tasks"]) == set(workspace.load_tasks())
     assert audit["completed_at"] is not None
     assert audit["sessions"][0]["device_name"] == "cpu"
-    assert audit["sessions"][0]["particlegan_version"] == "0.18.0"
+    assert audit["sessions"][0]["particlegan_version"] == version("particlegan")
 
 
 def test_numerical_failures_measure_higher_tiers_without_changing_qualification(mocked_workspace):

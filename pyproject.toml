@@ -9,7 +9,7 @@ description = "Single-stream (batch_size=1) sequential image and world-model exp
 readme = "EXPERIMENTATION.md"
 requires-python = ">=3.11"
 dependencies = [
-    "particlegan==0.18.0",
+    "particlegan>=0.18.1,<0.19",
     "torch>=2.13,<3",
     "numpy>=1.26,<3",
     "matplotlib>=3.8,<4",

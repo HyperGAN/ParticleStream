@@ -17,9 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 CANDIDATE = "online-feature-prior-bce"
 
 
-def _cohort_version(workspace: StreamWorkspace, candidate_id: str, task_id: str) -> str:
+def _cohort_info(workspace: StreamWorkspace, candidate_id: str, task_id: str) -> tuple[str, str]:
     receipt = json.loads((workspace.reports_dir / "receipts/cuda" / candidate_id / f"{task_id}.json").read_text())
-    return receipt["artifacts"]["particlegan_version"]
+    return receipt["artifacts"]["particlegan_version"], receipt["binding"]["engine_source_sha256"]
 
 
 def _stretch_outcomes(workspace: StreamWorkspace, candidate_id: str, view_id: str, is_current: bool) -> dict[str, dict]:
@@ -55,10 +55,10 @@ def test_feature_recipe_qualifies_all_ten_current_required_tasks():
     assert stretch == {task.id for task in [*MINIMAL_TASKS, *ROBOTICS_TASKS, *ROLLOUT_TASKS]}
     assert len(stretch) == 11
     installed_version = version("particlegan")
-    cohort_version = _cohort_version(workspace, CANDIDATE, sorted(required)[0])
-    assert cohort_version in {"0.9.7", installed_version}
-    is_current = cohort_version == installed_version
+    cohort_version, cohort_engine = _cohort_info(workspace, CANDIDATE, sorted(required)[0])
+    assert cohort_version in {"0.9.7", "0.18.0", installed_version}
     current_engine = engine_source_digest()
+    is_current = cohort_engine == current_engine
     result = workspace.qualify(CANDIDATE, view.id, device="cuda")
     if is_current:
         assert result["status"] == "PASS" and result["eligible"] is True
@@ -128,9 +128,9 @@ def test_gail_bcap_recipes_qualify_all_ten_current_required_tasks():
     current_engine = engine_source_digest()
     expected_source = adapter_source_digest(run_seq_image_task)
     first_required = sorted(required)[0]
-    cohort_version = _cohort_version(workspace, "online-gail-bcap-hinge", first_required)
-    assert cohort_version in {"0.9.7", installed_version}
-    is_current = cohort_version == installed_version
+    cohort_version, cohort_engine = _cohort_info(workspace, "online-gail-bcap-hinge", first_required)
+    assert cohort_version in {"0.9.7", "0.18.0", installed_version}
+    is_current = cohort_engine == current_engine
     for candidate_id in (
         "online-gail-bcap-hinge",
         "online-gail-bcap-bce",
@@ -270,9 +270,9 @@ def test_subspace_prior_recipes_qualify_all_ten_required_and_advance_stretch_fro
     current_engine = engine_source_digest()
     expected_source = adapter_source_digest(run_seq_image_task)
     first_required = sorted(required)[0]
-    cohort_version = _cohort_version(workspace, "online-subspace-prior", first_required)
-    assert cohort_version in {"0.9.7", installed_version}
-    is_current = cohort_version == installed_version
+    cohort_version, cohort_engine = _cohort_info(workspace, "online-subspace-prior", first_required)
+    assert cohort_version in {"0.9.7", "0.18.0", installed_version}
+    is_current = cohort_engine == current_engine
     for candidate_id in ("online-subspace-prior", "online-subspace-prior-fine-salience"):
         result = workspace.qualify(candidate_id, view.id, device="cuda")
         if is_current:

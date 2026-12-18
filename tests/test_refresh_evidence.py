@@ -57,9 +57,10 @@ def test_full_refresh_receipts_gates_training_artifacts_and_shared_recipes(refre
     workspace, audit, candidates, tasks, qualifications = refreshed
     installed_version = version("particlegan")
     cohort_version = audit["sessions"][-1]["particlegan_version"]
-    assert cohort_version in {"0.9.7", installed_version}
-    is_current_engine = cohort_version == installed_version
+    assert cohort_version in {"0.9.7", "0.18.0", installed_version}
     current_engine_digest = engine_source_digest()
+    sample_path = workspace.reports_dir / f"receipts/{audit['device']}/{audit['candidates'][0]}/{audit['tasks'][0]}.json"
+    is_current_engine = json.loads(sample_path.read_text())["binding"]["engine_source_sha256"] == current_engine_digest
     for cid in audit["candidates"]:
         outcomes = {tid: outcome for tier in qualifications[cid]["tiers"].values()
                     for tid, outcome in tier["tasks"].items()}
