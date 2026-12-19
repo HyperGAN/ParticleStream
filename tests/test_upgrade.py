@@ -93,25 +93,22 @@ def test_unchanged_recipe_requires_fresh_engine_bound_receipts(tmp_path):
         assert binding["engine_source_sha256"] != engine_source_digest()
 
 
-def test_pre_018_receipts_cannot_qualify_against_018_engine(tmp_path):
-    """Pre-upgrade 0.9.7 receipts must be rejected as stale under particlegan==0.18.0."""
-    workspace = bootstrap_workspace(tmp_path)
+def test_archived_097_receipts_cannot_qualify_against_the_current_engine(tmp_path):
+    from particlestream import suite
+
+    workspace = suite.bootstrap_workspace(tmp_path)
     candidate = "online-feature-prior-bce"
-    workspace.register_candidate(CandidateSpec.from_dict(json.loads(
-        (ROOT / f"configs/forge/ideas/{candidate}.json").read_text())))
-    source = ROOT / "reports/forge/receipts/cuda" / candidate
-    sample_receipt = json.loads((source / f"{TIER1_TASKS[0].id}.json").read_text())
-    if sample_receipt["artifacts"]["particlegan_version"] != "0.9.7":
-        return
+    source = ROOT / "reports/forge/cohorts/robotics-affine-v1/reports/forge/receipts/cuda" / candidate
     target = workspace.reports_dir / "receipts/cuda" / candidate
     shutil.copytree(source, target)
-    result = workspace.qualify(candidate, PRIMARY_VIEW.id, device="cuda")
-    assert result["eligible"] is False
-    for tier in result["tiers"].values():
-        for outcome in tier["tasks"].values():
-            assert outcome["status"] == "NOT_RUN"
-            assert "engine_source_sha256" in outcome["reason"]
-    assert sample_receipt["binding"]["engine_source_sha256"] != engine_source_digest()
+    result = workspace.qualify(candidate, suite.PRIMARY_VIEW.id, device="cuda")
+    for task_id in ("seq_robotics_fetch_reach", "seq_robotics_fetch_push"):
+        receipt = json.loads((target / f"{task_id}.json").read_text())
+        assert receipt["artifacts"]["particlegan_version"] == "0.9.7"
+        assert receipt["binding"]["engine_source_sha256"] != engine_source_digest()
+        outcome = result["tiers"][2]["tasks"][task_id]
+        assert outcome["status"] == "NOT_RUN"
+        assert "engine_source_sha256" in outcome["reason"]
 
 
 def test_stretch_reporting_preserves_the_project_workspace_contract(tmp_path):

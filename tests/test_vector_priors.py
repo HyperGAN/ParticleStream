@@ -118,6 +118,17 @@ def test_explicit_phase_control_and_cleanup_on_exception():
     assert manip.diagnostics()["observation_state_retained"] is False
 
 
+@pytest.mark.parametrize("target_dim,z_dim", [(142, 128), (19, 17), (16, 64)])
+def test_projection_is_bit_identical_across_uneven_shards(target_dim, z_dim):
+    manip = VectorFeatureConditionalPrior(target_dim=target_dim, target_center=0.5)
+    _ = ManipulatedPrior(ParticlePrior(64, z_dim), [manip])
+    targets = torch.randn(9, target_dim, generator=torch.Generator().manual_seed(0))
+    together = manip.encode(targets)
+    for size in (1, 2, 4, 7):
+        gathered = torch.cat([manip.encode(shard) for shard in targets.split(size)])
+        assert torch.equal(gathered, together)
+
+
 def test_commit_observations_exact_multi_rank_all_gather_parity():
     torch.manual_seed(0)
     B_local = 4
