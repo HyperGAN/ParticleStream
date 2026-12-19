@@ -87,15 +87,17 @@ See [`demos/README.md`](demos/README.md) to render custom GIF/MP4 runs or compar
 
 ## Install & Quickstart
 
-Install [ParticleStream](https://pypi.org/project/particlestream/) on Python 3.11 or later.
+Install the [ParticleStream 0.3.0 release](https://github.com/HyperGAN/ParticleStream/releases/tag/v0.3.0)
+on Python 3.11 or later. To install the exact wheel from GitHub, run
 
 ```sh
-python -m pip install particlestream
+python -m pip install https://github.com/HyperGAN/ParticleStream/releases/download/v0.3.0/particlestream-0.3.0-py3-none-any.whl
 particlestream --version
 ```
 
+For installation from PyPI, see the [package quickstart](docs/pypi.md).
 ParticleStream 0.3 uses ParticleGAN 0.19.x. The default stream recipe is
-`stateful_unified_v21`. The [Python quickstart](docs/pypi.md) shows how to
+`stateful_unified_v21`. The quickstart also shows how to
 inspect recipes and select a v20 base for older configurations.
 
 For development, run the following command from this checkout to install all
