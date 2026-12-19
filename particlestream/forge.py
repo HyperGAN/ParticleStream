@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+from importlib.metadata import version
 import json
 from pathlib import Path
 
@@ -193,7 +194,7 @@ class StreamWorkspace(ForgeWorkspace):
         if probe_tasks and tier_guide.is_file():
             note = (
                 "\n## Minimal and robotics probe sampling\n\n"
-                "ParticleGAN/Forge 0.18.0 writes the generic `enumerated_prior_clean` label "
+                f"ParticleGAN/Forge {version('particlegan')} writes the generic `enumerated_prior_clean` label "
                 "in its evaluation schema. For these probes, `host_definition.sampling` "
                 "and the matching receipt artifact specify the actual latent law. "
                 "All generated outputs omit additional output noise.\n\n"
@@ -212,10 +213,16 @@ class StreamWorkspace(ForgeWorkspace):
 
 
 def main(argv=None):
+    from . import __version__
     from .suite import PRIMARY_VIEW, REGISTRY, bootstrap_workspace
 
     parser = argparse.ArgumentParser(description="ParticleStream gauntlet (particlegan_forge)")
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    checkout = Path(__file__).resolve().parents[1]
+    default_root = checkout if (checkout / "pyproject.toml").is_file() else Path.cwd()
+    parser.add_argument("--root", type=Path, default=default_root,
+                        help="Forge workspace (defaults to the checkout or current directory)")
+    parser.add_argument("--version", action="version",
+                        version=f"ParticleStream {__version__} (ParticleGAN {version('particlegan')})")
     parser.add_argument("--provider", choices=("particlestream.tier1",),
                         help=argparse.SUPPRESS)
     commands = parser.add_subparsers(dest="command", required=True)

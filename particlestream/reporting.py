@@ -6,6 +6,7 @@ The inventory is the only ranked leaderboard; family pages explain exact recipes
 from __future__ import annotations
 
 from collections import defaultdict
+from importlib.metadata import version
 import json
 from pathlib import Path
 
@@ -324,8 +325,8 @@ def _family_report(workspace, technique, members, declarations, qualifications, 
         "stretch evidence stay separate. A final metric can meet its gate while the sustained verdict "
         "fails: every one of the last five checks must pass.",
         "",
-        "The installed engine is pinned to ParticleGAN/Forge 0.18.0. Older version or replay wording "
-        "in declaration history describes provenance; the effective configuration below controls execution.",
+        f"ParticleGAN/Forge {version('particlegan')} generated this report. "
+        "Each receipt records the engine used for training. The configuration below controls new runs.",
         "",
     ]
     for candidate in members:

@@ -1,5 +1,6 @@
 """Generated links preserve exact recipes, current evidence and historical scope."""
 from copy import deepcopy
+from importlib.metadata import version
 import json
 from pathlib import Path
 import re
@@ -39,6 +40,7 @@ def test_every_technique_recipe_and_count_link_reaches_its_generated_section(wor
     for family_path in map(Path, families):
         family_text = family_path.read_text()
         assert family_text.startswith("<!-- Generated Forge family report -->\n"), family_path
+        assert f"ParticleGAN/Forge {version('particlegan')} generated this report." in family_text
         assert (
             family_text.index("## Technique overview")
             < family_text.index("## Mathematical formulation")

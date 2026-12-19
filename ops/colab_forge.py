@@ -26,6 +26,7 @@ import tarfile
 import textwrap
 import threading
 import time
+import tomllib
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -34,7 +35,7 @@ if str(REPO_ROOT) not in sys.path:
 
 DEFAULT_REPO_URL = "https://github.com/HyperGAN/ParticleStream.git"
 DEFAULT_VIEW = "single_stream_stability"
-DEFAULT_PARTICLEGAN_VERSION = "0.18.0"
+DEFAULT_PARTICLEGAN_VERSION = "0.19.0"
 DEFAULT_WORKERS = 2
 DEFAULT_GPU = "L4"
 PROTOCOL_SEED = 0
@@ -518,14 +519,17 @@ def _git_is_pushed(root: Path, sha: str) -> bool:
 
 
 def resolve_particlegan_spec(root: Path, explicit_version: str | None = None) -> str:
-    """Resolve particlegan pip pin, enforcing >=0.18.0 unless explicitly overridden."""
+    """Pin workers to the tested lower bound, allowing explicit historical runs."""
     if explicit_version:
         return f"particlegan=={explicit_version.strip()}"
     pyproject = Path(root) / "pyproject.toml"
     if pyproject.is_file():
-        m = re.search(r'"particlegan==([0-9]+\.[0-9]+\.[0-9]+[^"]*)"', pyproject.read_text(encoding="utf-8"))
-        if m and tuple(int(p) for p in re.findall(r"\d+", m.group(1))[:3]) >= (0, 18, 0):
-            return f"particlegan=={m.group(1)}"
+        project = tomllib.loads(pyproject.read_text(encoding="utf-8")).get("project", {})
+        minimum = tuple(map(int, DEFAULT_PARTICLEGAN_VERSION.split(".")))
+        for dep in project.get("dependencies", []):
+            match = re.match(r"particlegan\s*(?:==|>=)\s*(\d+\.\d+\.\d+)\s*(?:,|$)", dep, re.I)
+            if match and tuple(map(int, match[1].split("."))) >= minimum:
+                return f"particlegan=={match[1]}"
     return f"particlegan=={DEFAULT_PARTICLEGAN_VERSION}"
 
 

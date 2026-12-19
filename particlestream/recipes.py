@@ -14,7 +14,8 @@ import math
 from typing import Any
 
 
-DEFAULT_STREAM_RECIPE = "stateful_unified_v20"
+_DEFAULT_BASE_RECIPE = "unified_v21"
+DEFAULT_STREAM_RECIPE = f"stateful_{_DEFAULT_BASE_RECIPE}"
 
 VALID_MEMORY_KINDS = ("none", "fast_weight", "causal_state")
 VALID_PRIOR_MANIPULATORS = ("none", "vector_feature", "vector_gail")
@@ -75,7 +76,7 @@ class StreamRecipe:
     """Resolved, Torch-free specification for a generalized stateful stream recipe."""
 
     name: str = DEFAULT_STREAM_RECIPE
-    base_recipe: str = "unified_v20"
+    base_recipe: str = _DEFAULT_BASE_RECIPE
     particlegan_overrides: tuple[tuple[str, Any], ...] = ()
 
     # Functional episode memory settings
@@ -294,20 +295,6 @@ class StreamRecipe:
 
 
 _STREAM_PRESETS: dict[str, dict[str, Any]] = {
-    "stateful_unified_v20": {
-        "name": "stateful_unified_v20",
-        "base_recipe": "unified_v20",
-        "memory_kind": "causal_state",
-        "prior_manipulator": "none",
-    },
-    "fast_weight_unified_v20": {
-        "name": "fast_weight_unified_v20",
-        "base_recipe": "unified_v20",
-        "memory_kind": "fast_weight",
-        "memory_context_scale": 1.0,
-        "memory_association_weight": 0.25,
-        "prior_manipulator": "none",
-    },
     "stateful_bcap": {
         "name": "stateful_bcap",
         "base_recipe": "bcap",
@@ -322,7 +309,7 @@ _STREAM_PRESETS: dict[str, dict[str, Any]] = {
     },
     "feature_prior": {
         "name": "feature_prior",
-        "base_recipe": "unified_v20",
+        "base_recipe": _DEFAULT_BASE_RECIPE,
         "memory_kind": "causal_state",
         "prior_manipulator": "vector_feature",
         "reconstruction_weight": 10.0,
@@ -330,7 +317,7 @@ _STREAM_PRESETS: dict[str, dict[str, Any]] = {
     },
     "gail_core": {
         "name": "gail_core",
-        "base_recipe": "unified_v20",
+        "base_recipe": _DEFAULT_BASE_RECIPE,
         "memory_kind": "causal_state",
         "prior_manipulator": "vector_gail",
         "reconstruction_weight": 10.0,
@@ -358,6 +345,20 @@ _STREAM_PRESETS: dict[str, dict[str, Any]] = {
         "assoc_ridge": 0.05,
     },
 }
+
+for _base in ("unified_v20", "unified_v21"):
+    _STREAM_PRESETS[f"stateful_{_base}"] = {
+        "name": f"stateful_{_base}",
+        "base_recipe": _base,
+        "memory_kind": "causal_state",
+    }
+    _STREAM_PRESETS[f"fast_weight_{_base}"] = {
+        "name": f"fast_weight_{_base}",
+        "base_recipe": _base,
+        "memory_kind": "fast_weight",
+        "memory_context_scale": 1.0,
+        "memory_association_weight": 0.25,
+    }
 
 
 def list_stream_recipes() -> tuple[str, ...]:

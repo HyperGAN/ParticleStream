@@ -1,4 +1,4 @@
-"""Installed-wheel compatibility and preservation across the 0.18.0 upgrade."""
+"""Installed-wheel compatibility and preservation across ParticleGAN upgrades."""
 from importlib.metadata import distribution
 import json
 from pathlib import Path
@@ -9,7 +9,10 @@ import particlegan
 import particlegan_forge
 from particlegan_forge import CandidateSpec, TierSpec, TierView
 from particlegan_forge.tiers import engine_source_digest
+import pytest
 
+import particlestream
+from particlestream.forge import main
 from particlestream.tier1 import PRIMARY_VIEW, TIER1_TASKS, bootstrap_workspace
 from tests._artifact_check import assert_manifest_entry_verified
 
@@ -18,10 +21,19 @@ ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "reports/forge/cohorts/particlegan-0.9.6-view5"
 
 
+def test_cli_reports_installed_package_and_engine_versions(capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        main(["--version"])
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out.strip() == (
+        f"ParticleStream {particlestream.__version__} (ParticleGAN {distribution('particlegan').version})"
+    )
+
+
 def test_both_public_namespaces_come_from_the_pinned_wheel():
     wheel = distribution("particlegan")
     parts = tuple(int(p) for p in wheel.version.split(".")[:3])
-    assert (0, 18, 1) <= parts < (0, 19, 0), wheel.version
+    assert (0, 19, 0) <= parts < (0, 20, 0), wheel.version
     direct_url = wheel.read_text("direct_url.json")
     editable_root = None
     if direct_url:
@@ -40,7 +52,7 @@ def test_both_public_namespaces_come_from_the_pinned_wheel():
 def test_pyproject_and_hf_optional_dependencies():
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
     deps = pyproject["project"]["dependencies"]
-    assert "particlegan>=0.18.1,<0.19" in deps
+    assert "particlegan>=0.19.0,<0.20" in deps
     assert "torch>=2.13,<3" in deps
     hf_deps = pyproject["project"]["optional-dependencies"]["hf"]
     assert any(d.startswith("huggingface_hub") for d in hf_deps)
@@ -81,25 +93,22 @@ def test_unchanged_recipe_requires_fresh_engine_bound_receipts(tmp_path):
         assert binding["engine_source_sha256"] != engine_source_digest()
 
 
-def test_pre_018_receipts_cannot_qualify_against_018_engine(tmp_path):
-    """Pre-upgrade 0.9.7 receipts must be rejected as stale under particlegan==0.18.0."""
-    workspace = bootstrap_workspace(tmp_path)
+def test_archived_097_receipts_cannot_qualify_against_the_current_engine(tmp_path):
+    from particlestream import suite
+
+    workspace = suite.bootstrap_workspace(tmp_path)
     candidate = "online-feature-prior-bce"
-    workspace.register_candidate(CandidateSpec.from_dict(json.loads(
-        (ROOT / f"configs/forge/ideas/{candidate}.json").read_text())))
-    source = ROOT / "reports/forge/receipts/cuda" / candidate
-    sample_receipt = json.loads((source / f"{TIER1_TASKS[0].id}.json").read_text())
-    if sample_receipt["artifacts"]["particlegan_version"] != "0.9.7":
-        return
+    source = ROOT / "reports/forge/cohorts/robotics-affine-v1/reports/forge/receipts/cuda" / candidate
     target = workspace.reports_dir / "receipts/cuda" / candidate
     shutil.copytree(source, target)
-    result = workspace.qualify(candidate, PRIMARY_VIEW.id, device="cuda")
-    assert result["eligible"] is False
-    for tier in result["tiers"].values():
-        for outcome in tier["tasks"].values():
-            assert outcome["status"] == "NOT_RUN"
-            assert "engine_source_sha256" in outcome["reason"]
-    assert sample_receipt["binding"]["engine_source_sha256"] != engine_source_digest()
+    result = workspace.qualify(candidate, suite.PRIMARY_VIEW.id, device="cuda")
+    for task_id in ("seq_robotics_fetch_reach", "seq_robotics_fetch_push"):
+        receipt = json.loads((target / f"{task_id}.json").read_text())
+        assert receipt["artifacts"]["particlegan_version"] == "0.9.7"
+        assert receipt["binding"]["engine_source_sha256"] != engine_source_digest()
+        outcome = result["tiers"][2]["tasks"][task_id]
+        assert outcome["status"] == "NOT_RUN"
+        assert "engine_source_sha256" in outcome["reason"]
 
 
 def test_stretch_reporting_preserves_the_project_workspace_contract(tmp_path):

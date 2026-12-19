@@ -1024,7 +1024,7 @@ FAMILY_DOCUMENTATION = {
                     "\\end{cases}"
                 ),
                 "explanation": (
-                    "In `particlegan==0.18.0`, handover triggers when $R(t)=1-\\beta_{2,D}^t\\ge 0.55085$. "
+                    "KA2 starts blending when $R(t)=1-\\beta_{2,D}^t\\ge 0.55085$. "
                     "At preset $\\beta_{2,D}=0.999$, a 480-step task reaches $R(480)\\approx 0.381<0.55085$ "
                     "and stays in warm-up $A$; `online-ka2-ready*` sets $\\beta_{2,D}=0.99$ so blending "
                     "engages at step $t=80$ ($R(80)\\approx 0.5525$)."

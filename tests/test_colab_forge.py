@@ -335,23 +335,31 @@ def test_cli_plan_and_run_dry_run_never_invoke_colab(tmp_path: Path, monkeypatch
 # ---------------------------------------------------------------------------
 
 
-def test_remote_scripts_enforce_protocol_and_zero_secret_leakage(tmp_path: Path):
-    # Resolves >=0.18.0 even if pyproject.toml still pins 0.9.7
-    (tmp_path / "pyproject.toml").write_text('dependencies = ["particlegan==0.9.7"]\n', encoding="utf-8")
-    assert cf.resolve_particlegan_spec(tmp_path) == "particlegan==0.18.0"
-    (tmp_path / "pyproject.toml").write_text('dependencies = ["particlegan==0.19.2"]\n', encoding="utf-8")
-    assert cf.resolve_particlegan_spec(tmp_path) == "particlegan==0.19.2"
+@pytest.mark.parametrize(("spec", "pin"), [
+    ("==0.18.0", "0.19.0"),
+    ("==0.19.2", "0.19.2"),
+    (">=0.19.3,<0.20", "0.19.3"),
+])
+def test_workers_pin_the_project_lower_bound(tmp_path: Path, spec: str, pin: str):
+    (tmp_path / "pyproject.toml").write_text(
+        f'[project]\ndependencies = ["particlegan{spec}"]\n', encoding="utf-8"
+    )
+    assert cf.resolve_particlegan_spec(tmp_path) == f"particlegan=={pin}"
     assert cf.resolve_particlegan_spec(tmp_path, explicit_version="0.18.0") == "particlegan==0.18.0"
 
+
+def test_remote_scripts_enforce_protocol_and_zero_secret_leakage(tmp_path: Path):
+    spec = cf.resolve_particlegan_spec(cf.REPO_ROOT)
+    assert spec == cf.resolve_particlegan_spec(tmp_path) == "particlegan==0.19.0"
     boot = cf.build_bootstrap_script(
         repo_url=cf.DEFAULT_REPO_URL,
         git_sha="a" * 40,
-        particlegan_spec="particlegan==0.18.0",
+        particlegan_spec=spec,
         install_robotics=True,
         has_bundle=True,
         has_overlay=True,
     )
-    assert "particlegan==0.18.0" in boot
+    assert spec in boot
     assert "version('particlegan')" in boot and "particlegan.__version__" not in boot
     assert "gymnasium-robotics==1.4.2" in boot and "mujoco==3.3.7" in boot
     assert "unset HF_TOKEN" in boot
@@ -359,7 +367,7 @@ def test_remote_scripts_enforce_protocol_and_zero_secret_leakage(tmp_path: Path)
     subprocess.run(["bash", "-n"], input=boot, text=True, check=True)
 
     boot_no_rob = cf.build_bootstrap_script(
-        repo_url=cf.DEFAULT_REPO_URL, git_sha="b" * 40, particlegan_spec="particlegan==0.18.0", install_robotics=False
+        repo_url=cf.DEFAULT_REPO_URL, git_sha="b" * 40, particlegan_spec=spec, install_robotics=False
     )
     assert "gymnasium-robotics" not in boot_no_rob
 

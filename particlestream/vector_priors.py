@@ -1,4 +1,4 @@
-"""Domain-agnostic batched conditional prior manipulators for ParticleGAN >= 0.18.1.
+"""Domain-agnostic batched conditional prior manipulators for ParticleGAN.
 
 Generalizes ParticleStream's ``FeatureConditionalReconstruction`` and
 ``GAILConditionalReconstruction`` to:
@@ -307,8 +307,12 @@ class VectorFeatureConditionalPrior(PriorManipulator):
             )
         elif flat_dim != int(self.encoder.shape[1]):
             raise ValueError(f"target flattened dim {flat_dim} != bound encoder input dim {self.encoder.shape[1]}")
-        centered = flat.to(device=self.encoder.device, dtype=self.encoder.dtype) - self.target_center
-        return self.feature_scale * (centered @ self.encoder.t())
+        rows = flat.to(device=self.encoder.device, dtype=self.encoder.dtype)
+        # Batched GEMM can change its reduction order with the local shard size.
+        # Center each row separately so even odd widths have identical alignment
+        # before projection. All ranks must commit bit-identical feature values.
+        projected = [F.linear(row - self.target_center, self.encoder) for row in rows.unbind(0)]
+        return self.feature_scale * torch.stack(projected)
 
     def _normalize_context(self, context: torch.Tensor | None, batch_size: int) -> torch.Tensor:
         device = self.context_keys.device

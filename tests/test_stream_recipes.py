@@ -92,6 +92,22 @@ def test_all_presets_roundtrip_and_build_expected_components():
             assert isinstance(manip, VectorGAILConditionalPrior)
 
 
+def test_unified_defaults_track_particlegan_and_preserve_v20():
+    from particlegan import get_recipe
+
+    assert DEFAULT_STREAM_RECIPE == "stateful_unified_v21"
+    assert get_stream_recipe() == StreamRecipe()
+    assert get_stream_recipe().base_recipe == get_recipe().effective_critic_formulation == "unified_v21"
+    for kind in ("stateful", "fast_weight"):
+        previous = get_stream_recipe(f"{kind}_unified_v20")
+        current = get_stream_recipe(f"{kind}_unified_v21")
+        assert previous.base_recipe == "unified_v20"
+        assert current == previous.replace(name=f"{kind}_unified_v21", base_recipe="unified_v21")
+    for name in ("feature_prior", "gail_core"):
+        assert get_stream_recipe(name).base_recipe == "unified_v21"
+        assert get_stream_recipe(name, base_recipe="unified_v20").base_recipe == "unified_v20"
+
+
 def test_stream_recipe_overrides_and_validation_errors():
     rec = get_stream_recipe(
         "gail_core",

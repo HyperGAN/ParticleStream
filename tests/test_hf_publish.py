@@ -281,11 +281,12 @@ def test_stage_hf_dataset_bundle_parquet_json_card_media_archive(tmp_path):
     assert arch_rel.startswith("archives/sha256/") and arch_rel.endswith(".tar.gz")
     assert (out_dir / arch_rel).is_file()
 
-    # Deterministic archive hash across repeated staging runs.
+    # A later run must produce the same hash even when the gzip clock ticks.
     out_dir_2 = tmp_path / "staged2"
-    bundle2 = hf_publish.stage_hf_dataset_bundle(
-        ws, out_dir_2, collect_media=True, archive_traces=True, generated_at="2026-12-12T12:00:00Z"
-    )
+    with mock.patch("time.time", return_value=1_700_000_000):
+        bundle2 = hf_publish.stage_hf_dataset_bundle(
+            ws, out_dir_2, collect_media=True, archive_traces=True, generated_at="2026-12-12T12:00:00Z"
+        )
     assert bundle2["archives"][0]["sha256"] == bundle["archives"][0]["sha256"]
 
     # Validate Dataset Card YAML frontmatter and split declarations.

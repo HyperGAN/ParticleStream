@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 from datetime import datetime, timezone
+import gzip
 import hashlib
 import importlib
 import importlib.metadata
@@ -692,7 +693,12 @@ def _create_traces_archive(root: Path, staging_dir: Path) -> dict[str, Any] | No
         return None
     members: dict[str, dict[str, Any]] = {}
     tmp_tar = staging_dir / "_tmp_traces.tar.gz"
-    with tarfile.open(tmp_tar, "w:gz", compresslevel=6) as tf:
+    # Keep the outer gzip header as reproducible as the tar members.
+    with (
+        tmp_tar.open("wb") as raw,
+        gzip.GzipFile(filename="", mode="wb", fileobj=raw, compresslevel=6, mtime=0) as compressed,
+        tarfile.open(mode="w", fileobj=compressed) as tf,
+    ):
         for path in sources:
             rel = path.relative_to(root).as_posix()
             m_sha, m_size = _sha256_file(path)

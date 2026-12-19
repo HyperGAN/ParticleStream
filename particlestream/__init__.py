@@ -7,6 +7,7 @@ inspect ``particlestream`` recipes without importing PyTorch.
 from __future__ import annotations
 
 import importlib
+from importlib.metadata import PackageNotFoundError, version as _version
 
 from .recipes import (
     DEFAULT_STREAM_RECIPE,
@@ -15,6 +16,11 @@ from .recipes import (
     get_stream_recipe_fields,
     list_stream_recipes,
 )
+
+try:
+    __version__ = _version("particlestream")
+except PackageNotFoundError:  # uninstalled source checkout
+    __version__ = "0+unknown"
 
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     # Legacy single-stream (8x8) models, memory, trainers, and priors

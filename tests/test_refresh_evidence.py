@@ -75,7 +75,7 @@ def test_full_refresh_receipts_gates_training_artifacts_and_shared_recipes(refre
                 assert outcomes[tid]["status"] == receipt["verdict"] == entry["verdict"]
                 assert receipt["binding"]["engine_source_sha256"] == current_engine_digest
             else:
-                # Pre-upgrade 0.9.7 receipts must never falsely qualify under 0.18.0.
+                # Receipts from an incompatible Forge engine cannot qualify.
                 assert outcomes[tid]["status"] == "NOT_RUN"
                 assert receipt["binding"]["engine_source_sha256"] != current_engine_digest
                 assert receipt["verdict"] == entry["verdict"]

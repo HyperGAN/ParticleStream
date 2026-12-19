@@ -2,7 +2,7 @@
 
 ![ParticleStream Hero Banner](docs/media/readme/particlestream-hero.png)
 
-[![ParticleGAN](https://img.shields.io/badge/particlegan-0.18.0-blue.svg)](pyproject.toml)
+[![ParticleGAN](https://img.shields.io/badge/particlegan-0.19.0-blue.svg)](pyproject.toml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.13%2B-ee4c2c.svg)](pyproject.toml)
 [![Tier 1 Qualification](https://img.shields.io/badge/Tier%201%20single__stream__stability-10%2F10%20PASS-2ea043.svg)](reports/forge/technique-inventory.md)
@@ -10,6 +10,10 @@
 **ParticleStream** is a strict online (`batch_size=1`, zero replay) sequential generative modeling and short-horizon world-model memory benchmark built on [`particlegan`](https://pypi.org/project/particlegan/) and `particlegan_forge`.
 
 Instead of training on shuffled i.i.d. minibatches or replay buffers, a ParticleStream learner observes a chronological stream **one frame at a time** (`batch_size=1` for both real and fake optimizer batches), serves a live prediction *before* the next observation arrives, and updates once from that single arrival using detached recurrent state.
+
+The benchmark scores and training GIFs below come from the ParticleGAN 0.18.0
+CUDA runs. Their [receipts](reports/forge/receipts/cuda) record the training
+version. Upgrading the library leaves those measurements unchanged.
 
 - **Single generated leaderboard**: [`reports/forge/technique-inventory.md`](reports/forge/technique-inventory.md) (with embedded Capability Matrix & open discovery gaps)
 - **Theory, Capability & Experiment Hub**: [`reports/forge/THEORY_HUB.md`](reports/forge/THEORY_HUB.md) · [`docs/theory.md`](docs/theory.md) · [`docs/theory-learnings.md`](docs/theory-learnings.md)
@@ -41,7 +45,7 @@ To see what ParticleStream does at a glance, consider a point particle learning 
 
 Standard Forge 24-checkpoint evaluation strip for `seq_img_circle_orbit`:
 
-![Forge Goal GIF — seq_img_circle_orbit](reports/forge/gifs/online-feature-prior-bce_seq_img_circle_orbit.gif)
+![Forge Goal GIF — seq_img_circle_orbit](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/ebe7e7758a5094061d7fc565e3bc5cbd2a93bb10/media/forge/leaderboard/featureprior-bcap/online-feature-prior-bce/seq_img_circle_orbit.gif)
 
 ---
 
@@ -64,7 +68,7 @@ Extending circular orbit learning to bidirectional domain translation, `seq_img_
 
 Standard Forge 24-checkpoint evaluation strip for `seq_img_square_circle_cycle`:
 
-![Forge Goal GIF — seq_img_square_circle_cycle](reports/forge/gifs/online-feature-prior-bce_seq_img_square_circle_cycle.gif)
+![Forge Goal GIF — seq_img_square_circle_cycle](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/ebe7e7758a5094061d7fc565e3bc5cbd2a93bb10/media/forge/leaderboard/featureprior-bcap/online-feature-prior-bce/seq_img_square_circle_cycle.gif)
 
 ---
 
@@ -83,19 +87,33 @@ See [`demos/README.md`](demos/README.md) to render custom GIF/MP4 runs or compar
 
 ## Install & Quickstart
 
-Activate the project environment (with `particlegan==0.18.0` installed) and install `particlestream` in editable mode:
+Install the [ParticleStream 0.3.0 release](https://github.com/HyperGAN/ParticleStream/releases/tag/v0.3.0)
+on Python 3.11 or later. To install the exact wheel from GitHub, run
 
-```bash
-pip install -e .
+```sh
+python -m pip install https://github.com/HyperGAN/ParticleStream/releases/download/v0.3.0/particlestream-0.3.0-py3-none-any.whl
+particlestream --version
+```
+
+For installation from PyPI, see the [package quickstart](docs/pypi.md).
+ParticleStream 0.3 uses ParticleGAN 0.19.x. The default stream recipe is
+`stateful_unified_v21`. The quickstart also shows how to
+inspect recipes and select a v20 base for older configurations.
+
+For development, run the following command from this checkout to install all
+test dependencies and match the Colab engine version.
+
+```sh
+python -m pip install -e '.[dev,robotics,hf]' 'particlegan==0.19.0'
 ```
 
 ### Validate, Run, and Reproduce Qualification
 
 ```bash
-# Sync Tier 1 task, view, and candidate declarations into configs/forge/
+# Initialize a new workspace or sync the declarations in this checkout
 particlestream bootstrap
 
-# Validate all 20 tasks, views, 58 candidates, and the Theory -> Capability <- Task graph
+# Validate 21 tasks, 64 candidates, the current view and the theory graph
 particlestream validate
 particlestream theory audit
 particlestream theory matrix
@@ -183,22 +201,22 @@ for step in range(1, 9):
 
 ---
 
-## Tier 1 Gauntlet (`single_stream_stability` v7)
+## Tier 1 Gauntlet (`single_stream_stability` v11)
 
 Every candidate is evaluated with **one global recipe across all 10 required tasks** (`steps=480`, `batch_size=1`, `num_particles=32`, `z_dim=8`, `MoGParticlePrior` with $\sigma=0.025$, protocol seed `0`). A task passes only if **all 5 terminal checkpoints (`steps 400, 420, 440, 460, 480`)** pass every numerical gate simultaneously, training remains finite, and evaluation causes zero unintended RNG deviations.
 
 | Task ID | Stream & Challenge (`batch_size=1`, no replay) | Numerical Gates | `online-feature-prior-bce` Status | Actual-Training GIF |
 | --- | --- | --- | --- | --- |
-| `seq_img_round_robin_bars4` | Deterministic 4-bar round-robin cycle (`dwell=1`) | `hq >= 0.90`, `modes == 4`, `finite_template_tv <= 0.15` | **PASS** (`5/5`, `hq=1.0`, `tv=0.0`) | [goal.gif](reports/forge/gifs/online-feature-prior-bce_seq_img_round_robin_bars4.gif) |
-| `seq_img_dwell_bars4` | Correlated blocks of `dwell=16` identical frames per mode | `hq >= 0.85`, `modes == 4`, `finite_template_tv <= 0.20` | **PASS** (`5/5`, `hq=1.0`, `tv=0.0312`) | [goal.gif](reports/forge/gifs/online-feature-prior-bce_seq_img_dwell_bars4.gif) |
-| `seq_img_translating_bar_next` | Bouncing bar (`0,1,2,3,2,1`); disambiguate direction from interior frames | `next_frame_rmse <= 0.12`, `direction_acc >= 0.90` | **PASS** (`5/5`, `acc=1.0`, `rmse=0.0085`) | [goal.gif](reports/forge/gifs/online-feature-prior-bce_seq_img_translating_bar_next.gif) |
-| `seq_img_fork_rollout` | Shared stem splitting fairly into Left or Right future | `hq >= 0.85`, `within_state_modes == 2`, `branch_tv <= 0.20` | **PASS** (`5/5`, `hq=1.0`, `tv=0.0`) | [goal.gif](reports/forge/gifs/online-feature-prior-bce_seq_img_fork_rollout.gif) |
-| `seq_img_variable_dwell_bars4` | Balanced rotating dwell blocks of `4, 8, 16, 32` frames (`240`-step cycle) | `hq >= 0.85`, `modes == 4`, `finite_template_tv <= 0.20` | **PASS** (`5/5`, `hq=1.0`, `tv=0.0`) | [goal.gif](reports/forge/gifs/online-feature-prior-bce_seq_img_variable_dwell_bars4.gif) |
-| `seq_img_rare_mode_bars4` | Nonuniform `5:5:5:1` stream frequencies with a rare 4th mode (`1/16`) | `hq >= 0.85`, `finite_template_tv <= 0.15`, `support_modes == 4`, `1/32 <= rare_mass <= 3/32` | **PASS** (`5/5`, `hq=1.0`, `rare_mass=0.0625`) | [goal.gif](reports/forge/gifs/online-feature-prior-bce_seq_img_rare_mode_bars4.gif) |
-| `seq_img_delayed_cue` | Left/Right cue followed by 4 pixel-identical distractors before outcome | `outcome_accuracy >= 0.90`, `prediction_rmse <= 0.12` | **PASS** (`5/5`, `acc=1.0`, `rmse=0.0242`) | [goal.gif](reports/forge/gifs/online-feature-prior-bce_seq_img_delayed_cue.gif) |
-| `seq_img_persistent_fork` | 3-step closed-loop rollout on Left/Right fork without teacher forcing | `hq >= 0.85`, `within_state_modes == 2`, `branch_tv <= 0.20`, `trajectory_consistency >= 0.95` | **PASS** (`5/5`, `consistency=1.0`, `tv=0.0312`) | [goal.gif](reports/forge/gifs/online-feature-prior-bce_seq_img_persistent_fork.gif) |
-| `seq_img_circle_orbit` | 8-waypoint clockwise circular orbit; 8-step closed-loop rollout without teacher forcing | `orbit_rmse <= 0.12`, `xy_rmse <= 0.15`, `step_accuracy >= 0.90`, `orbit_completion >= 0.90`, `waypoint_modes == 8` | **PASS** (`5/5`, `completion=1.0`, `xy_rmse=0.0036`) | [goal.gif](reports/forge/gifs/online-feature-prior-bce_seq_img_circle_orbit.gif) · [circle-orbit.gif](docs/media/readme/circle-orbit.gif) |
-| `seq_img_square_circle_cycle` | Bidirectional 8-waypoint Square $\leftrightarrow$ Circle CycleGAN; 8-step cross-fed closed-loop rollout | `cycle_rmse <= 0.12`, `s2c_rmse <= 0.12`, `c2s_rmse <= 0.12`, `xy_rmse <= 0.15`, `step_accuracy >= 0.90`, `cycle_completion >= 0.90`, `waypoint_modes == 8` | **PASS** (`5/5`, `completion=1.0`, `xy_rmse=0.0038`) | [goal.gif](reports/forge/gifs/online-feature-prior-bce_seq_img_square_circle_cycle.gif) · [square-circle-cycle.gif](docs/media/readme/square-circle-cycle.gif) |
+| `seq_img_round_robin_bars4` | Deterministic 4-bar round-robin cycle (`dwell=1`) | `hq >= 0.90`, `modes == 4`, `finite_template_tv <= 0.15` | **PASS** (`5/5`, `hq=1.0`, `tv=0.0`) | [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/ebe7e7758a5094061d7fc565e3bc5cbd2a93bb10/media/forge/leaderboard/featureprior-bcap/online-feature-prior-bce/seq_img_round_robin_bars4.gif) |
+| `seq_img_dwell_bars4` | Correlated blocks of `dwell=16` identical frames per mode | `hq >= 0.85`, `modes == 4`, `finite_template_tv <= 0.20` | **PASS** (`5/5`, `hq=1.0`, `tv=0.0312`) | [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/ebe7e7758a5094061d7fc565e3bc5cbd2a93bb10/media/forge/leaderboard/featureprior-bcap/online-feature-prior-bce/seq_img_dwell_bars4.gif) |
+| `seq_img_translating_bar_next` | Bouncing bar (`0,1,2,3,2,1`); disambiguate direction from interior frames | `next_frame_rmse <= 0.12`, `direction_acc >= 0.90` | **PASS** (`5/5`, `acc=1.0`, `rmse=0.0085`) | [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/ebe7e7758a5094061d7fc565e3bc5cbd2a93bb10/media/forge/leaderboard/featureprior-bcap/online-feature-prior-bce/seq_img_translating_bar_next.gif) |
+| `seq_img_fork_rollout` | Shared stem splitting fairly into Left or Right future | `hq >= 0.85`, `within_state_modes == 2`, `branch_tv <= 0.20` | **PASS** (`5/5`, `hq=1.0`, `tv=0.0`) | [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/ebe7e7758a5094061d7fc565e3bc5cbd2a93bb10/media/forge/leaderboard/featureprior-bcap/online-feature-prior-bce/seq_img_fork_rollout.gif) |
+| `seq_img_variable_dwell_bars4` | Balanced rotating dwell blocks of `4, 8, 16, 32` frames (`240`-step cycle) | `hq >= 0.85`, `modes == 4`, `finite_template_tv <= 0.20` | **PASS** (`5/5`, `hq=1.0`, `tv=0.0`) | [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/ebe7e7758a5094061d7fc565e3bc5cbd2a93bb10/media/forge/leaderboard/featureprior-bcap/online-feature-prior-bce/seq_img_variable_dwell_bars4.gif) |
+| `seq_img_rare_mode_bars4` | Nonuniform `5:5:5:1` stream frequencies with a rare 4th mode (`1/16`) | `hq >= 0.85`, `finite_template_tv <= 0.15`, `support_modes == 4`, `1/32 <= rare_mass <= 3/32` | **PASS** (`5/5`, `hq=1.0`, `rare_mass=0.0625`) | [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/ebe7e7758a5094061d7fc565e3bc5cbd2a93bb10/media/forge/leaderboard/featureprior-bcap/online-feature-prior-bce/seq_img_rare_mode_bars4.gif) |
+| `seq_img_delayed_cue` | Left/Right cue followed by 4 pixel-identical distractors before outcome | `outcome_accuracy >= 0.90`, `prediction_rmse <= 0.12` | **PASS** (`5/5`, `acc=1.0`, `rmse=0.0242`) | [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/ebe7e7758a5094061d7fc565e3bc5cbd2a93bb10/media/forge/leaderboard/featureprior-bcap/online-feature-prior-bce/seq_img_delayed_cue.gif) |
+| `seq_img_persistent_fork` | 3-step closed-loop rollout on Left/Right fork without teacher forcing | `hq >= 0.85`, `within_state_modes == 2`, `branch_tv <= 0.20`, `trajectory_consistency >= 0.95` | **PASS** (`5/5`, `consistency=1.0`, `tv=0.0312`) | [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/ebe7e7758a5094061d7fc565e3bc5cbd2a93bb10/media/forge/leaderboard/featureprior-bcap/online-feature-prior-bce/seq_img_persistent_fork.gif) |
+| `seq_img_circle_orbit` | 8-waypoint clockwise circular orbit; 8-step closed-loop rollout without teacher forcing | `orbit_rmse <= 0.12`, `xy_rmse <= 0.15`, `step_accuracy >= 0.90`, `orbit_completion >= 0.90`, `waypoint_modes == 8` | **PASS** (`5/5`, `completion=1.0`, `xy_rmse=0.0036`) | [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/ebe7e7758a5094061d7fc565e3bc5cbd2a93bb10/media/forge/leaderboard/featureprior-bcap/online-feature-prior-bce/seq_img_circle_orbit.gif) · [circle-orbit.gif](docs/media/readme/circle-orbit.gif) |
+| `seq_img_square_circle_cycle` | Bidirectional 8-waypoint Square $\leftrightarrow$ Circle CycleGAN; 8-step cross-fed closed-loop rollout | `cycle_rmse <= 0.12`, `s2c_rmse <= 0.12`, `c2s_rmse <= 0.12`, `xy_rmse <= 0.15`, `step_accuracy >= 0.90`, `cycle_completion >= 0.90`, `waypoint_modes == 8` | **PASS** (`5/5`, `completion=1.0`, `xy_rmse=0.0038`) | [goal.gif](https://huggingface.co/datasets/HyperGAN/particlestream-forge-evidence/resolve/ebe7e7758a5094061d7fc565e3bc5cbd2a93bb10/media/forge/leaderboard/featureprior-bcap/online-feature-prior-bce/seq_img_square_circle_cycle.gif) · [square-circle-cycle.gif](docs/media/readme/square-circle-cycle.gif) |
 
 ---
 

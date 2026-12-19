@@ -8,7 +8,7 @@ from torch import nn
 from particlegan import GANTrainer, MoGParticlePrior, ParticlePrior, get_recipe
 from particlegan.priors import ManipulatedPrior
 
-from particlestream import VectorFeatureConditionalPrior, VectorGAILConditionalPrior
+from particlestream import VectorFeatureConditionalPrior, VectorGAILConditionalPrior, get_stream_recipe
 
 
 def test_deterministic_semi_orthogonal_projection_both_z_dim_regimes_and_zero_rng():
@@ -116,6 +116,17 @@ def test_explicit_phase_control_and_cleanup_on_exception():
         with manip.training_target(target, ctx):
             raise RuntimeError("boom")
     assert manip.diagnostics()["observation_state_retained"] is False
+
+
+@pytest.mark.parametrize("target_dim,z_dim", [(142, 128), (19, 17), (16, 64)])
+def test_projection_is_bit_identical_across_uneven_shards(target_dim, z_dim):
+    manip = VectorFeatureConditionalPrior(target_dim=target_dim, target_center=0.5)
+    _ = ManipulatedPrior(ParticlePrior(64, z_dim), [manip])
+    targets = torch.randn(9, target_dim, generator=torch.Generator().manual_seed(0))
+    together = manip.encode(targets)
+    for size in (1, 2, 4, 7):
+        gathered = torch.cat([manip.encode(shard) for shard in targets.split(size)])
+        assert torch.equal(gathered, together)
 
 
 def test_commit_observations_exact_multi_rank_all_gather_parity():
@@ -397,7 +408,32 @@ def test_unconditional_context_dim_zero_and_gail_hinge_cancel_linear_gan():
     assert z_eval.shape == (4, 16) and torch.isfinite(z_eval).all()
 
 
-def test_live_particlegan_0181_gantrainer_integration_unjev_dimensions():
+@pytest.mark.parametrize("preset", ["feature_prior", "gail_core"])
+def test_single_arrival_unified_v21_trainer_with_stream_prior(preset):
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(0)
+        stream = get_stream_recipe(preset)
+        recipe = get_recipe(stream.base_recipe, batch_size=1, total_steps=3,
+                            z_dim=8, num_particles=32, prior_kind="mog")
+        manip = stream.make_prior_manipulator(target_dim=16, context_dim=8)
+        prior = ManipulatedPrior(recipe.make_prior(), [manip])
+        gen = nn.Sequential(nn.Linear(8, 32), nn.LeakyReLU(0.2), nn.Linear(32, 16))
+        disc = nn.Sequential(nn.Linear(16, 32), nn.LeakyReLU(0.2), nn.Linear(32, 1))
+        trainer = GANTrainer(recipe, gen, disc, prior=prior, seed=0)
+        for _ in range(recipe.total_steps):
+            real, context = torch.randn(1, 16), torch.randn(1, 8)
+            with manip.training_target(real, context):
+                stats = trainer.step(real)
+            assert stats["prior_manipulation"] is not None
+            assert torch.isfinite(stats["loss_g"]) and torch.isfinite(stats["loss_d"])
+            assert not manip.diagnostics()["observation_state_retained"]
+        assert manip.assignment_updates.item() == recipe.total_steps
+        with manip.eval_context(context):
+            sample = trainer.sample(1)
+        assert sample.shape == real.shape and torch.isfinite(sample).all()
+
+
+def test_live_particlegan_gantrainer_integration_unjev_dimensions():
     torch.manual_seed(0)
     target_dim, z_dim, ctx_dim, n_particles, batch_size = 142, 128, 256, 1024, 4
 

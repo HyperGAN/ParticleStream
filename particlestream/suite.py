@@ -31,6 +31,23 @@ PRIMARY_VIEW = TierView.from_tiers(
 )
 
 
+def _seed_workspace(root: Path) -> None:
+    """Give new workspaces the same candidate and theory declarations as the checkout."""
+    bundled = Path(__file__).resolve().parent / "_workspace"
+    source = bundled if bundled.is_dir() else Path(__file__).resolve().parents[1]
+    if source == root:
+        return
+    for path in (
+        *sorted(source.glob("configs/forge/ideas/*.json")),
+        source / "configs/forge/capabilities.json",
+        source / "configs/forge/theory.json",
+        source / "docs/theory.md",
+    ):
+        destination = root / path.relative_to(source)
+        if not destination.exists():
+            atomic_text(destination, path.read_text(encoding="utf-8"))
+
+
 def bootstrap_workspace(root: Path | str) -> StreamWorkspace:
     workspace = StreamWorkspace(root, registry=REGISTRY)
     view_path = workspace.views_dir / f"{PRIMARY_VIEW.id}.json"
@@ -44,6 +61,7 @@ def bootstrap_workspace(root: Path | str) -> StreamWorkspace:
             if archive.exists() and archive.read_text() != previous:
                 raise ValueError("archived view revision differs; refusing to overwrite history")
             atomic_text(archive, previous)
+    _seed_workspace(workspace.root)
     for task in ALL_TASKS:
         workspace.register_task(task)
     from .task_capabilities import apply_task_capability_bindings
