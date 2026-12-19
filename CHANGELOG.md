@@ -2,7 +2,11 @@
 
 All notable changes to ParticleStream are documented in this file.
 
-## [0.3.0] - 2026-12-19
+## [Unreleased](https://github.com/HyperGAN/ParticleStream/compare/v0.3.0...develop)
+
+- Document the [release and verification process](docs/releasing.md) for maintainers.
+
+## [0.3.0](https://github.com/HyperGAN/ParticleStream/releases/tag/v0.3.0) - 2026-12-19
 
 - Support ParticleGAN `>=0.19.0,<0.20`. Colab workers install the tested lower bound, `0.19.0`.
 - Use `stateful_unified_v21` by default and add `fast_weight_unified_v21`. Both v20 presets remain available. The `feature_prior` and `gail_core` presets now use Unified v21. Pass `base_recipe="unified_v20"` to keep their previous behavior.
