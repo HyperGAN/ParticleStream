@@ -1,0 +1,179 @@
+{
+  "adapter": "physical_rollout",
+  "capabilities": {
+    "exercises": [
+      "predict_action_conditioned_continuous_kinematics",
+      "predict_nonprehensile_intermittent_contact_pushing"
+    ],
+    "isolates": [
+      "sustain_multi_step_closed_loop_physical_rollout"
+    ]
+  },
+  "description": "Sustain 12-step autoregressive closed-loop physical rollout of a 2D planar actuator-puck contact system by feeding predicted states back alongside future actions.",
+  "evaluation": {
+    "eval_output_noise": "clean",
+    "kind": "sustained_window",
+    "minimum_stable_checks": 5,
+    "observations": 24,
+    "sampling_contract_version": 1,
+    "sampling_law": "enumerated_prior_clean",
+    "scoring_weights": "live",
+    "thresholds": [
+      [
+        "rollout_position_rmse_m",
+        "<=",
+        0.015
+      ],
+      [
+        "horizon_relative_mse",
+        "<=",
+        0.15
+      ],
+      [
+        "contact_consistency",
+        ">=",
+        0.85
+      ],
+      [
+        "finite_fraction",
+        "==",
+        1.0
+      ]
+    ]
+  },
+  "execution": {
+    "host_definition": {
+      "context_dim": 16,
+      "data_manifest": {
+        "action_dim": 2,
+        "actuator_mass_kg": 1.0,
+        "actuator_radius_m": 0.03,
+        "bounds": [
+          [
+            "rollout_position_rmse_m",
+            "<=",
+            0.015
+          ],
+          [
+            "horizon_relative_mse",
+            "<=",
+            0.15
+          ],
+          [
+            "contact_consistency",
+            ">=",
+            0.85
+          ],
+          [
+            "finite_fraction",
+            "==",
+            1.0
+          ]
+        ],
+        "contact_gap_tol_m": 0.004,
+        "contact_pen_tol_m": 0.012,
+        "contact_radius_m": 0.07,
+        "delta_scale_metres": 0.05,
+        "dt_seconds": 0.05,
+        "episode_length": 16,
+        "eval_episodes": 8,
+        "law": "planar_2body_kelvin_voigt_coulomb_contact_v1",
+        "object_mass_kg": 0.5,
+        "object_radius_m": 0.04,
+        "rollout_horizon": 12,
+        "schema_version": 1,
+        "state_dim": 8,
+        "substeps": 8,
+        "training_episodes": 30
+      },
+      "encoding": {
+        "delta_scale_metres": 0.05,
+        "source": "tanh_physical_state_16x4_then_push_pull_action_4x16_two_frames",
+        "target": "repeated_8d_state_delta_invertible_atan_no_clipping"
+      },
+      "episode_length": 16,
+      "evaluation": {
+        "closed_loop": true,
+        "episodes": 8,
+        "frozen_episodes": true,
+        "horizon": 12,
+        "metric_units": "metres; all particles scored",
+        "split": "separate_named_eval_stream; never trained",
+        "teacher_forcing_during_rollout": false
+      },
+      "implementation": {
+        "_build_recipe": "deb6eb3635ce86cb6ff19b149b93a24b260d4fd6dbcae873dd62e8e363783048",
+        "_init_module": "bfd182f41558d7bfe4287b00f9233248ddaedf515f4b3169923b05418033fad2",
+        "challenge_adapter.py": "ce2a01269b6dea97b894211617f4afa08a985266b83d49e0d081e3a854c59f57",
+        "challenges.py": "12bf028bd85af82af030729c325c43900de9679e4c63905f448778ebde87db11",
+        "memory.py": "2507b132b0e3bf928022adc6300cf943e3279e5770ec4e870dde99ed46222087",
+        "minimal_adapter.py": "e5ea57c2e664b204e9b58dee90428a87056c66f2c141b4eb73ad688a1a8bc427",
+        "minimal_online.py": "04a1c2fe5b9581f13a342c2f1af63778758edab2e4e8f32f8bc3fd0b4224abe7",
+        "minimal_tasks.py": "1b732c4d20bec9bd4abe8fa3cee83776a3ec45ac5d7088bb420a43386dcd7864",
+        "minimal_velocity.py": "04bbf58c8027a8a1eeffaf00b10cb993510ac4641c5f919b568b19b5f21ffc9e",
+        "models.py": "f12130a1abc0339833f1c7a87dc479401a1d38e55b9879b6ebc1a5643dacbcaa",
+        "online.py": "0dda4a54b7a56d60d882a584947a40534bb07436270daf1bbd71372ced19c2a7",
+        "rollout_adapter.py": "708132c2526a45a5fd9e6e0836268180452bba6df1ba148248ec8544899041fb",
+        "rollout_tasks.py": "6393ea1c94b855754250b5c93cf075fc07127b9bab8225f353f55d88dcfeb8df",
+        "streams.py": "c2920e6d1b3ec1e038f49f19e4b27aa681cbe037aae451bc1f6f9c54e4145fc6",
+        "transport.py": "bd7aced2de55d79c3b189b095d380a0860f32078ae48a1f9d3625a2532e098ca"
+      },
+      "mode": "planar_body_closed_loop",
+      "online_contract": {
+        "arrival_batch": 1,
+        "gradient_accumulation_steps": 1,
+        "optimizer_batch": 1,
+        "replay": "none",
+        "source_only_arrivals": 960,
+        "target_memory_writes": 0,
+        "target_timing": "predict_before_physics_step"
+      },
+      "policy": "fixed_task_excitation_v1; no reward or success feedback",
+      "protocol": "physical_closed_loop_rollout_v1",
+      "qualification_tier": 3,
+      "sampling": {
+        "best_of_n": false,
+        "eval_output_noise": "none",
+        "law": "four_clean_centers_v1",
+        "rows": [
+          0,
+          8,
+          16,
+          24
+        ],
+        "weights": "live"
+      },
+      "target": "planar_actuator_and_puck_position_and_step_velocity_8d",
+      "training_episodes": 30,
+      "width": 16
+    },
+    "initializer": "deterministic_orthogonal",
+    "prior": {
+      "kind": "mog",
+      "sigma": 0.025,
+      "standardize": false
+    },
+    "prior_contract": "recipe_owned_v1",
+    "resources": {
+      "batch_size": 1,
+      "num_particles": 32,
+      "z_dim": 8
+    },
+    "steps": 480
+  },
+  "id": "seq_rollout_planar_body_closed_loop",
+  "isolation_metrics": {
+    "sustain_multi_step_closed_loop_physical_rollout": [
+      "rollout_position_rmse_m",
+      "horizon_relative_mse",
+      "contact_consistency"
+    ]
+  },
+  "namespace": "particlegan_forge",
+  "resources": {
+    "cpu_threads": 1,
+    "gpus": 1,
+    "timeout_seconds": 300
+  },
+  "schema_version": 1
+}

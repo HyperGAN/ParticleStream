@@ -1,15 +1,14 @@
 """Audit current evidence without requiring an experiment to succeed."""
-import hashlib
 import json
 from pathlib import Path
 
 import pytest
-from PIL import Image
 
 from particlegan import Recipe
 from particlegan_forge import TaskSpec, grade_sustained_observations
 from particlestream.forge import StreamWorkspace
 from particlestream.tier1 import REGISTRY
+from tests._artifact_check import assert_gif_verified, assert_manifest_entry_verified
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +23,7 @@ def test_pre_online_receipts_and_gifs_remain_byte_identical():
     manifest = json.loads((ROOT / "tests/fixtures/pre_online_artifacts.json").read_text())
     assert len(manifest) == 112
     for relative, digest in manifest.items():
-        assert hashlib.sha256((ROOT / relative).read_bytes()).hexdigest() == digest, relative
+        assert_manifest_entry_verified(ROOT, relative, digest)
 
 
 @pytest.mark.parametrize("historical_id", [name.replace("online-", "stream-", 1) for name in REPRESENTATIVES])
@@ -76,9 +75,11 @@ def test_initial_online_family_preserves_truthfully_graded_evidence(candidate_id
         assert online["max_real_batch"] == online["max_fake_batch"] == 1
         assert online["replayed_examples"] == 0
         assert online["gradient_accumulation_steps"] == 1
-        gif = archived_reports / receipt["artifacts"]["goal_gif"]
-        assert hashlib.sha256(gif.read_bytes()).hexdigest() == receipt["artifacts"]["gif_sha256"]
-        with Image.open(gif) as animation:
-            assert animation.n_frames == 24
-            assert animation.size == (900, 300)
+        assert_gif_verified(
+            ROOT,
+            f"reports/forge/cohorts/pre-recovery/{receipt['artifacts']['goal_gif']}",
+            receipt["artifacts"]["gif_sha256"],
+            expected_frames=24,
+            expected_size=(900, 300),
+        )
     assert all(recipe == recipes[0] for recipe in recipes), "per-task recipe selection"

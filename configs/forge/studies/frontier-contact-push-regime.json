@@ -1,0 +1,45 @@
+{
+  "candidate": "tbd-contact-regime-global-recipe",
+  "competing_explanation": "Object under-prediction on FetchPush (14.2 mm object RMSE vs 6.4 mm gripper RMSE) may stem from insufficient local basis capacity or noisy single-arrival gradient updates within 480 steps rather than an irreducible piecewise-smooth contact discontinuity.",
+  "control": "online-gail-bcap-kinematic-equivariant",
+  "created_at": "2026-12-12T00:00:00Z",
+  "falsifier": "Explicit contact-boundary conditioning fails to reduce seq_robotics_fetch_push object displacement RMSE below 5.0 mm or causes regression on any of the 18 currently passing tasks under the unchanged global recipe.",
+  "hypothesis": "Intermittent non-prehensile pushing fails because a globally smooth single-regime conditional predictor blurs the discontinuous Jacobian jump across the zero-gap gripper-object contact manifold; partitioning local conditional prediction across pre-contact and active-contact regimes will recover object displacement without hurting free-space kinematics.",
+  "id": "frontier-contact-push-regime",
+  "loop_type": "hill_climb",
+  "prediction": "One unchanged global recipe adding contact-regime conditioning passes seq_robotics_fetch_push (position_delta_rmse_m <= 0.005, relative_mse <= 0.80, moving_direction_accuracy >= 0.75 across all 5 terminal checks) while preserving all 10/10 required tasks and 8/10 existing stretch passes (reaching >= 19/20).",
+  "protocol": {
+    "batch_size": 1,
+    "replay_policy": "none",
+    "seed": 0
+  },
+  "readout": {
+    "comparison": "online-gail-bcap-loo-contact-gp (10.24 mm, g=4.66, o=13.71, rMSE=0.6986, dir=76.7%) and online-gail-bcap-local-regime-linear (10.53 mm, g=4.64, o=14.16, rMSE=0.7395, dir=79.1%) vs Frontier 5 control online-gail-bcap-kinematic-equivariant (11.00 mm, g=6.40, o=14.17, rMSE=0.8056, dir=67.4%). Both challengers regressed FetchSlide (5.44/5.62 mm vs 4.47 mm).",
+    "conclusion": "Falsified: testing both explicit locally-weighted piecewise-linear contact-regime partitioning (online-gail-bcap-local-regime-linear) and Sobolev-H1 Matern-1/2 KRR with Empirical-Bayes OOD support gating (online-gail-bcap-loo-contact-gp) on Colab CUDA 0.18.0 drove FetchPush gripper RMSE below 5 mm (4.64-4.66 mm), cleared relative_mse <= 0.80 across all 5/5 terminal checks (0.6986-0.7395), and lifted moving_direction_accuracy to 76.7%-79.1% (setting a new all-time best FetchPush RMSE of 10.24 mm across 50 recipes), but neither crossed the <= 5.0 mm joint gate (object RMSE 13.71-14.16 mm, 0/5 FAIL) and both regressed FetchSlide (5.44-5.62 mm, 0/5). Mechanistic diagnosis confirms Theory 6: all 480 training steps stay on-table while held-out Case 3 drops off the table (-90.2 mm = 56.4% of eval squared energy), imposing an irreducible ~9.2 mm floor for any purely local contact-regime partition without inertial velocity continuation.",
+    "next_action": "Close the purely local contact-partition hypothesis as falsified on FetchPush; pursue causal inertial-continuation / support-release equivariant dynamics priors per revised Theory 6.",
+    "receipt_refs": [
+      "reports/forge/receipts/cuda/online-gail-bcap-loo-contact-gp/seq_robotics_fetch_push.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-local-regime-linear/seq_robotics_fetch_push.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-kinematic-equivariant/seq_robotics_fetch_push.json"
+    ],
+    "recorded_at": "2026-12-12T21:58:01Z"
+  },
+  "receipt_refs": [
+    "reports/forge/receipts/cuda/online-gail-bcap-loo-contact-gp/seq_robotics_fetch_push.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-local-regime-linear/seq_robotics_fetch_push.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-kinematic-equivariant/seq_robotics_fetch_push.json"
+  ],
+  "schema": "particlestream_study_v1",
+  "schema_version": 1,
+  "status": "falsified",
+  "target_capabilities": [
+    "predict_nonprehensile_intermittent_contact_pushing"
+  ],
+  "target_tasks": [
+    "seq_robotics_fetch_push"
+  ],
+  "target_theories": [
+    "hybrid-contact-regime-switching"
+  ],
+  "title": "Isolate and Resolve Non-Prehensile Contact-Boundary Under-Prediction on FetchPush"
+}

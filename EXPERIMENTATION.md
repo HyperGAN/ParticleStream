@@ -1,13 +1,36 @@
 # Experimentation with ParticleStream (`particlegan_forge`)
 
-Read this before proposing or running an experiment. ParticleStream uses [`particlegan`](../ParticleGAN/particlegan) and the namespaced [`particlegan_forge`](../ParticleGAN/particlegan_forge) Tier API to evaluate single-stream (`batch_size=1`) sequential learning and world-model memory under repeatable tiered gates.
+Read this before proposing or running an experiment. ParticleStream uses [`particlegan`](https://pypi.org/project/particlegan/) and the namespaced [`particlegan_forge`](https://github.com/HyperGAN/ParticleGAN/tree/v0.19.0/particlegan_forge) Tier API to evaluate single-stream (`batch_size=1`) sequential learning and world-model memory under repeatable tiered gates.
 
 Start with:
 - [Research glossary](RESEARCH_GLOSSARY.md)
 - [Current technique leaderboard](reports/forge/technique-inventory.md)
+- [Theory, capability & experiment hub](reports/forge/THEORY_HUB.md) · [Pure theory](docs/theory.md) · [Empirical learnings](docs/theory-learnings.md)
+- [Agent discovery loops](docs/agent-loops/README.md) · [2-worker Colab runbook](docs/forge-colab.md)
 - [Experiments by tier](reports/forge/EXPERIMENTS_BY_TIER.md)
 - [Compiled experiment memory](reports/forge/EXPERIMENT_MEMORY.md)
 - [Proposed minimal Tier 1 to Tier 3 targets](reports/forge/minimal-tier-expansion-plan.md)
+
+## Forge v2 (`particlegan==0.19.0`), Theory Graph, Discovery Loops, Colab & Hugging Face
+
+ParticleStream runs on `particlegan==0.19.0` (with `torch>=2.13,<3` and optional `.[hf]` extras) and organizes research through a disintermediated `Theory -> Capability <- Task` graph:
+- **Pure theory & empirical record**: [`docs/theory.md`](docs/theory.md) and [`configs/forge/theory.json`](configs/forge/theory.json) stay implementation-independent (zero recipe/optimizer bleed); empirical history lives in [`docs/theory-learnings.md`](docs/theory-learnings.md).
+- **Problem-side capabilities & inline task witnesses**: [`configs/forge/capabilities.json`](configs/forge/capabilities.json) is mechanism-bleed guarded; every task declares inline `capabilities: {isolates, exercises}` and live `isolation_metrics` gate witnesses in `configs/forge/tasks/*.json` (never direct task->theory tags or sidecars).
+- **Decoupled source hashing**: Task `implementation` digests bind only shared harness files so editing one candidate prior module or tooling module does not invalidate all 21 tasks; per-run candidate prior hashes live in `receipt["artifacts"]["candidate_implementation"]`.
+- **Unified CLI (`particlestream` / `python -m particlestream.forge`)**:
+  ```sh
+  particlestream validate                                   # tasks, views, candidates + theory graph audit
+  particlestream theory audit [--json] [--strict]           # verify schemas, bleed guards, anchors, witnesses & gaps
+  particlestream theory matrix [--json]                     # Capability x Family matrix
+  particlestream discover backlog [--loop all|experiment|capability|theory|hill_climb] [--limit 10]
+  particlestream loop prompt <experiment|capability|theory|hill_climb> [--target ID] [--json]
+  particlestream loop log --loop-type hill_climb --action freeze_readout --target <id> --status verified --summary "..."
+  particlestream loop history [--limit 20] [--json]
+  particlestream study list|show|new|readout ...            # frozen preregistered study cards (batch_size=1, seed=0)
+  particlestream publish --dry-run [--deploy-space]         # stage HF Dataset + validate Static Space locally
+  ```
+- **2-worker Colab execution**: Dispatch refreshes, controls, or targeted candidate/task sweeps across two Colab GPUs via `python ops/colab_forge.py {status,plan,run,reap}` (isolated per-worker configs, VM watchdog, zero HF tokens sent to Colab). See [`docs/forge-colab.md`](docs/forge-colab.md).
+- **Hugging Face publishing & repo hygiene**: Publish Parquet tables, `data/leaderboard.json`, Dataset Card, and actual-training GIFs atomically to `HyperGAN/particlestream-forge-evidence` and deploy the Static Space (`ops/hf_space/`) to `HyperGAN/particlestream-leaderboard` via `particlestream publish --deploy-space --verify`. Keep bulk binary media out of Git with `python scripts/check_repo_bloat.py`.
 
 ## Gymnasium-Robotics expansion
 
@@ -110,8 +133,10 @@ tail -F runs/forge/<candidate>/<task>/run.log
 
 ## Strict online execution
 
-ParticleGAN (including `particlegan_forge`) is pinned to **0.9.7**. Tests import
-its installed wheel, never the adjacent source checkout. `StreamWorkspace` extends the public
+The package accepts `particlegan>=0.19.0,<0.20`. For reproducible Forge runs,
+install `particlegan==0.19.0`, which also supplies `particlegan_forge`. The
+published CUDA cohort used **0.18.0**. Its receipts retain that version and
+their original hashes. Tests import the installed wheel. `StreamWorkspace` extends the public
 `particlegan_forge.ForgeWorkspace`; use the project CLI so validation checks the
 actual `configs/forge` workspace.
 

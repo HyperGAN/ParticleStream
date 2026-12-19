@@ -1,18 +1,19 @@
 {
   "all_finite": true,
   "artifacts": {
+    "candidate_implementation": {},
     "compute": {
       "critic_parameters": 4929,
-      "cuda_peak_allocated_bytes": 8811520,
+      "cuda_peak_allocated_bytes": 9225728,
       "evaluation_d_forwards": 0,
       "evaluation_g_forwards": 768,
-      "evaluation_seconds": 0.2575603689911077,
+      "evaluation_seconds": 0.5490214600004037,
       "generator_parameters": 5361,
       "optimizer_updates": 96,
-      "process_peak_rss_kib": 2524152,
+      "process_peak_rss_kib": 2462232,
       "serving_d_forwards": 0,
       "serving_g_forwards": 96,
-      "training_and_evaluation_seconds": 1.043954164997558,
+      "training_and_evaluation_seconds": 2.2572598130000188,
       "training_d_forwards": 576,
       "training_g_forwards": 192
     },
@@ -367,24 +368,22 @@
         -0.1897197812795639
       ]
     ],
-    "gif_sha256": "7f0adcb805c4bf7849dd8e8883cb9140be34d62b0953a98775a3407a2f94a83b",
+    "gif_sha256": "fc767050732469ca4efe2bf6e1b1add4b0405131970bec43b296845be5fb96be",
     "goal_gif": "gifs/online-bcap-adam-causal_seq_minimal_tokens4.gif",
     "implementation": {
       "_build_recipe": "deb6eb3635ce86cb6ff19b149b93a24b260d4fd6dbcae873dd62e8e363783048",
       "_init_module": "bfd182f41558d7bfe4287b00f9233248ddaedf515f4b3169923b05418033fad2",
-      "balanced_transport.py": "f0ce6eeeeaa1bbf69d0ed3b3f263b58bad64351e46485315c85ea19b631397c3",
       "challenge_adapter.py": "ce2a01269b6dea97b894211617f4afa08a985266b83d49e0d081e3a854c59f57",
       "challenges.py": "12bf028bd85af82af030729c325c43900de9679e4c63905f448778ebde87db11",
-      "feature_prior.py": "d0eac916455cb5d54530d09c6bd9aa8be25b7147de9c6bc966cc10faecfb59b7",
-      "memory.py": "1262354c7a139bd13e885928dbc64eb69c2c274207fbde48af6340502018e8f7",
-      "minimal_adapter.py": "3da33da9ba1675187b866a86f1001a3ddd0c69b0896cab1b511d8c43e18423ad",
-      "minimal_online.py": "88793a7ad8c59748d8c9f03d9dfc79440863ec3528f1185d31fae7591bb3dfb1",
+      "memory.py": "2507b132b0e3bf928022adc6300cf943e3279e5770ec4e870dde99ed46222087",
+      "minimal_adapter.py": "e5ea57c2e664b204e9b58dee90428a87056c66f2c141b4eb73ad688a1a8bc427",
+      "minimal_online.py": "04a1c2fe5b9581f13a342c2f1af63778758edab2e4e8f32f8bc3fd0b4224abe7",
       "minimal_tasks.py": "1b732c4d20bec9bd4abe8fa3cee83776a3ec45ac5d7088bb420a43386dcd7864",
       "minimal_velocity.py": "04bbf58c8027a8a1eeffaf00b10cb993510ac4641c5f919b568b19b5f21ffc9e",
       "models.py": "f12130a1abc0339833f1c7a87dc479401a1d38e55b9879b6ebc1a5643dacbcaa",
       "online.py": "0dda4a54b7a56d60d882a584947a40534bb07436270daf1bbd71372ced19c2a7",
       "streams.py": "c2920e6d1b3ec1e038f49f19e4b27aa681cbe037aae451bc1f6f9c54e4145fc6",
-      "transport.py": "69b9bea49a9aa02b73734e47cc1b3d02195ed29b8f8367e1475f4908df246196"
+      "transport.py": "bd7aced2de55d79c3b189b095d380a0860f32078ae48a1f9d3625a2532e098ca"
     },
     "memory_policy": {
       "age_horizon": 8.0,
@@ -411,7 +410,7 @@
       "updates": 96,
       "warmup_arrivals": 0
     },
-    "particlegan_version": "0.9.7",
+    "particlegan_version": "0.18.0",
     "recipe_delta": {},
     "resolved_recipe": {
       "adam_variant": "pytorch",
@@ -440,6 +439,8 @@
       "birth_death_space": "data",
       "bispf_gate_overrides": [],
       "bispf_shape_gates": true,
+      "conditional_energy_samples": 8,
+      "conditional_energy_weight": 0.0,
       "conditioning": "scalar",
       "constraint_geometry_mode": "none",
       "continuous_policy": null,
@@ -463,8 +464,10 @@
       "encoder_mode": "none",
       "eps": 1e-08,
       "generator_gradient_response": "none",
+      "imputer_component_weight": 0.0,
       "input_noise_anneal_end": 0.1,
       "input_noise_std": 0.0,
+      "joint_reconstruction_weight": 0.0,
       "kappa_radial": 1.0,
       "kinetic_transport_local_weight": 0.0,
       "kinetic_transport_projections": 32,
@@ -484,6 +487,8 @@
       "lr_decay_steps": 50000,
       "lr_floor": 0.05,
       "lr_schedule": "cosine",
+      "masked_mixture_weight": 0.0,
+      "masked_transport_weight": 0.0,
       "model": "gan",
       "name": "bcap_adam",
       "network_lr_floor": 0.05,
@@ -528,10 +533,53 @@
       "reg_coeff_anneal_end": 0.2,
       "reg_coeff_end": null,
       "reg_every": 1,
+      "reg_fake_weight": 1.0,
       "reg_kappa": 1.0,
+      "reg_real_weight": 1.0,
       "reopen_anchor": "hold",
       "reopen_guard": null,
       "reopen_signal": "data",
+      "rgdt_conformal_horizon": true,
+      "rgdt_fiber_residual_weight": 0.0,
+      "rgdt_macro_slack_weight": 0.0,
+      "rgdt_manifold_chart_weight": 0.0,
+      "rhbi_ae_coord_whiten": false,
+      "rhbi_akt_horizon": false,
+      "rhbi_akt_mode": "sqrt",
+      "rhbi_beta_ell": 0.1,
+      "rhbi_c_max": 20.0,
+      "rhbi_chord_weight": 0.0,
+      "rhbi_cond_ot_mode": "kernel_ed",
+      "rhbi_cond_ot_weight": 0.0,
+      "rhbi_cond_step_damp": 0.0,
+      "rhbi_conditional_fibre": "joint",
+      "rhbi_critic_weight": 0.0,
+      "rhbi_cvx_mu_gain": 0.4,
+      "rhbi_eps": 0.1,
+      "rhbi_fibre_rel_blend": 0.0,
+      "rhbi_gamma_gauge": 0.0,
+      "rhbi_iters": 8,
+      "rhbi_lambda_floor": 0.0,
+      "rhbi_nn_quantile": 0.25,
+      "rhbi_rapidity_screening": true,
+      "rhbi_relativistic_weight": 0.0,
+      "rhbi_rho": 2.0,
+      "rhbi_scale_log_odds": false,
+      "rhbi_self_coupling": "hollow",
+      "rhbi_settle_beta": 0.0,
+      "rhbi_settle_mode": "residual",
+      "rhbi_simplex_chart_weight": 0.0,
+      "rhbi_simplex_curve_settle": false,
+      "rhbi_simplex_macro_settle": false,
+      "rhbi_simplex_weight": 0.0,
+      "rhbi_slack_gain": 0.0,
+      "rhbi_step_damp": 0.0,
+      "rhbi_support_completion": false,
+      "rhbi_tail_spill_gain": 0.0,
+      "rhbi_tau": 2.0,
+      "rhbi_thermal_shock_mu": 0.15,
+      "rhbi_thermal_tau": 0.0,
+      "rhbi_weight": 0.0,
       "routing_temperature": 0.25,
       "row_evidence_exclude": true,
       "row_evidence_gate": false,
@@ -542,6 +590,18 @@
       "serve_average": 0.0,
       "sigma_rel": 0.0,
       "standardize": false,
+      "t1_iso_weight": 0.6,
+      "t1_laguerre_lr": 0.015,
+      "t1_max_prototypes": 256,
+      "t1_prior_row_lr": 0.06,
+      "t1_pullback_weight": 0.0,
+      "t1c_chart_capacity": 256,
+      "t1c_chart_weight": 0.0,
+      "t1c_cond_drift_deconflict": false,
+      "t1c_grad_deconflict": 0.0,
+      "t1c_halo_mult": 2.1,
+      "t1c_multiscale_horizon": false,
+      "t1c_weight": 0.0,
       "table_release_rule": "any",
       "total_steps": 96,
       "training_precision": "float32",
@@ -589,27 +649,27 @@
       ],
       "weights": "live"
     },
-    "torch_version": "2.15.0+cu132"
+    "torch_version": "2.14.1+cu130"
   },
   "binding": {
-    "adapter_source_sha256": "3da33da9ba1675187b866a86f1001a3ddd0c69b0896cab1b511d8c43e18423ad",
+    "adapter_source_sha256": "e5ea57c2e664b204e9b58dee90428a87056c66f2c141b4eb73ad688a1a8bc427",
     "candidate_fingerprint": "6cde8880c4e1141fe8c08e1b11834867a573b7a360c6fe5ee1c0834288fef9a3",
     "device": "cuda",
-    "engine_source_sha256": "f9b1bdb63c640ec7f6bd3036bf40e71cbf2bae7cc3cf8019b6629f77ceda2774",
+    "engine_source_sha256": "1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f",
     "namespace": "particlegan_forge",
     "rng_version": "forge-rng-v1",
     "seed": 0,
-    "task_fingerprint": "de9b1e10a921296abed15e65dc366e702875530ae0b141a57484766dc52b4c4f"
+    "task_fingerprint": "df2c5457b5d5b407f4eb05b4e6311ca07ef2cd6de54119fc0b666afbcda676e0"
   },
   "candidate_fingerprint": "6cde8880c4e1141fe8c08e1b11834867a573b7a360c6fe5ee1c0834288fef9a3",
   "candidate_id": "online-bcap-adam-causal",
-  "cohort_key": "0c67de0c10b3cddc7ae4191d1bfcf85df4058c8246e464d09d442b97b0acaab4",
-  "completed_at": "2026-11-07T16:20:50.229+00:00",
+  "cohort_key": "68ef59b54ba188e6fa0bcde9cbc90b363fe043379e2ca13f476f803561fdaa54",
+  "completed_at": "2026-12-12T19:20:34.255+00:00",
   "completed_steps": 96,
   "cost": {
     "completed_steps": 96,
     "timeout_seconds": 300,
-    "wall_seconds": 3.1171
+    "wall_seconds": 6.3735
   },
   "device": "cuda",
   "error": null,
@@ -642,7 +702,7 @@
     {
       "metrics": {
         "invalid_fraction": 1.0,
-        "live_prequential_rmse": 0.3345082551240921,
+        "live_prequential_rmse": 0.3345082625746727,
         "mass_tv": 1.0,
         "modes": 0.0,
         "valid_fraction": 0.0
@@ -712,7 +772,7 @@
     {
       "metrics": {
         "invalid_fraction": 1.0,
-        "live_prequential_rmse": 0.3722057566046715,
+        "live_prequential_rmse": 0.37220577150583267,
         "mass_tv": 1.0,
         "modes": 0.0,
         "valid_fraction": 0.0
@@ -722,7 +782,7 @@
     {
       "metrics": {
         "invalid_fraction": 1.0,
-        "live_prequential_rmse": 0.41976330429315567,
+        "live_prequential_rmse": 0.4197632893919945,
         "mass_tv": 1.0,
         "modes": 0.0,
         "valid_fraction": 0.0
@@ -732,7 +792,7 @@
     {
       "metrics": {
         "invalid_fraction": 1.0,
-        "live_prequential_rmse": 0.25052835792303085,
+        "live_prequential_rmse": 0.25052836537361145,
         "mass_tv": 1.0,
         "modes": 0.0,
         "valid_fraction": 0.0
@@ -752,7 +812,7 @@
     {
       "metrics": {
         "invalid_fraction": 1.0,
-        "live_prequential_rmse": 0.28722330182790756,
+        "live_prequential_rmse": 0.28722336143255234,
         "mass_tv": 1.0,
         "modes": 0.0,
         "valid_fraction": 0.0
@@ -762,7 +822,7 @@
     {
       "metrics": {
         "invalid_fraction": 1.0,
-        "live_prequential_rmse": 0.28659307956695557,
+        "live_prequential_rmse": 0.28659312427043915,
         "mass_tv": 1.0,
         "modes": 0.0,
         "valid_fraction": 0.0
@@ -782,7 +842,7 @@
     {
       "metrics": {
         "invalid_fraction": 1.0,
-        "live_prequential_rmse": 0.33032744377851486,
+        "live_prequential_rmse": 0.33032745867967606,
         "mass_tv": 1.0,
         "modes": 0.0,
         "valid_fraction": 0.0
@@ -792,7 +852,7 @@
     {
       "metrics": {
         "invalid_fraction": 1.0,
-        "live_prequential_rmse": 0.3376109078526497,
+        "live_prequential_rmse": 0.3376109227538109,
         "mass_tv": 1.0,
         "modes": 0.0,
         "valid_fraction": 0.0
@@ -832,7 +892,7 @@
     {
       "metrics": {
         "invalid_fraction": 1.0,
-        "live_prequential_rmse": 0.29866309463977814,
+        "live_prequential_rmse": 0.29866311699151993,
         "mass_tv": 1.0,
         "modes": 0.0,
         "valid_fraction": 0.0
@@ -862,7 +922,7 @@
     {
       "metrics": {
         "invalid_fraction": 1.0,
-        "live_prequential_rmse": 0.25229162722826004,
+        "live_prequential_rmse": 0.25229161977767944,
         "mass_tv": 1.0,
         "modes": 0.0,
         "valid_fraction": 0.0
@@ -973,18 +1033,18 @@
     },
     "runtime": {
       "rng": "torch.Generator",
-      "torch": "2.15.0+cu132"
+      "torch": "2.14.1+cu130"
     },
     "seed": 0,
     "version": "forge-rng-v1"
   },
   "schema_version": 2,
   "seed": 0,
-  "task_fingerprint": "de9b1e10a921296abed15e65dc366e702875530ae0b141a57484766dc52b4c4f",
+  "task_fingerprint": "df2c5457b5d5b407f4eb05b4e6311ca07ef2cd6de54119fc0b666afbcda676e0",
   "task_id": "seq_minimal_tokens4",
   "technique": "BCAP",
   "terminal_passing": 0,
-  "timestamp": "2026-11-07T16:20:50.229+00:00",
+  "timestamp": "2026-12-12T19:20:34.255+00:00",
   "unintended_rng_deviations": 0,
   "verdict": "FAIL"
 }

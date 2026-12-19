@@ -14,6 +14,9 @@ from particlegan_forge import MetricBound, TaskSpec, file_hash, has_nonfinite, r
 
 from .balanced_transport import ContextBalancedReconstruction
 from .feature_prior import FeatureConditionalReconstruction
+from .gail_prior import GAILConditionalReconstruction
+from .residual_prior import ResidualFeatureConditionalReconstruction
+from .subspace_prior import SubspaceResidualConditionalReconstruction
 from .memory import make_stream_memory
 from .models import StreamImageCritic, StreamImageGenerator
 from .online import OnlineSession, validate_execution_policy
@@ -23,8 +26,9 @@ from . import minimal_velocity as velocity
 from .minimal_online import PairedOnlineSession, isolated_session, prepare_prefix, prefix_context
 
 
-def implementation(base):
-    return {**base, **{name: file_hash(Path(__file__).with_name(name)) for name in (
+def implementation(base, package_dir=None):
+    root = Path(__file__).resolve().parent if package_dir is None else Path(package_dir)
+    return {**base, **{name: file_hash(root / name) for name in (
         "minimal_adapter.py", "minimal_tasks.py", "minimal_velocity.py", "minimal_online.py")}}
 
 
@@ -108,8 +112,20 @@ def _build(task, candidate, streams, steps, device):
         trainer_type = TransportGANTrainer
         options["transport"] = dict(transport)
         router = options["transport"].pop("router", "competitive")
-        if router == "feature_conditional":
-            options["router_class"] = FeatureConditionalReconstruction
+        if router in {
+            "feature_conditional",
+            "residual_feature_conditional",
+            "gail_conditional",
+            "subspace_residual_conditional",
+        }:
+            options["router_class"] = {
+                "feature_conditional": FeatureConditionalReconstruction,
+                "residual_feature_conditional": ResidualFeatureConditionalReconstruction,
+                "gail_conditional": GAILConditionalReconstruction,
+                "subspace_residual_conditional": SubspaceResidualConditionalReconstruction,
+            }[router]
+            if "encoder_seed" in options["transport"]:
+                raise ValueError("feature encoder initialization uses the protocol's named init stream")
             options["transport"]["encoder_seed"] = streams.seed_for("init", component="feature_encoder", purpose="projection")
         elif router == "context_balanced":
             options["router_class"] = ContextBalancedReconstruction
@@ -284,10 +300,12 @@ def run_minimal_task(*, task, candidate, streams, attempt_dir, workspace_root=No
             "cuda_peak_allocated_bytes": torch.cuda.max_memory_allocated(device) if str(device).startswith("cuda") else 0,
             "generator_parameters": sum(p.numel() for p in g.parameters()),
             "critic_parameters": sum(p.numel() for p in d.parameters())}
+    from .tier1 import candidate_implementation
     return {"observations": observations, "completed_steps": steps, "all_finite": all_finite,
         "unintended_rng_deviations": deviations, "artifacts": {
             "goal_gif": relative, "gif_sha256": gif["sha256"],
             "implementation": task.host_definition["implementation"],
+            "candidate_implementation": candidate_implementation(candidate),
             "particlegan_version": version("particlegan"), "torch_version": torch.__version__,
             "resolved_recipe": asdict(recipe), "recipe_delta": {}, "memory_policy": candidate.memory_policy,
             "online_execution": execution, "compute": cost, "controls": controls,

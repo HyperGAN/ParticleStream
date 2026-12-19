@@ -1,0 +1,29 @@
+{
+  "candidate": "diagnostic-hand-reach-mechanism-probe",
+  "competing_explanation": "HandReach failure (7.5 mm RMSE vs 8.2 mm persistence, relative_mse = 0.838, direction = 65.4%) may be driven by 15-coordinate output compression inside the shared 8x8 raster architecture rather than 83-dimensional input sample-efficiency starvation over 480 single arrivals.",
+  "control": "online-gail-bcap-kinematic-equivariant",
+  "created_at": "2026-12-12T00:00:00Z",
+  "falsifier": "An architecture-matched diagnostic separating input dimensionality (63 state + 20 action) from output coordinate count (15 fingertip deltas) shows identical error scaling regardless of active input dimensionality.",
+  "hypothesis": "High-DoF articulated reach fails within 480 chronological single-arrival transitions primarily because 83 coupled state-action coordinates exceed the effective degrees of freedom identifiable by unstructured low-rank context statistics without per-finger kinematic locality.",
+  "id": "frontier-high-dof-hand-reach-diagnosis",
+  "loop_type": "theory",
+  "prediction": "Diagnosing per-finger error decomposition and input-dimension ablations on HandReach will separate input sample-efficiency starvation from output-channel compression, yielding a falsifiable theory entry bound to predict_high_dof_articulated_kinematics.",
+  "protocol": {
+    "batch_size": 1,
+    "replay_policy": "none",
+    "seed": 0
+  },
+  "readout": null,
+  "receipt_refs": [],
+  "schema": "particlestream_study_v1",
+  "schema_version": 1,
+  "status": "planned",
+  "target_capabilities": [
+    "predict_high_dof_articulated_kinematics"
+  ],
+  "target_tasks": [
+    "seq_robotics_hand_reach"
+  ],
+  "target_theories": [],
+  "title": "Diagnose High-DoF Articulated Kinematics Bottleneck on HandReach"
+}

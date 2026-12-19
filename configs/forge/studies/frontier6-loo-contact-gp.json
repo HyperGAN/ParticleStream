@@ -1,0 +1,53 @@
+{
+  "candidate": "online-gail-bcap-loo-contact-gp",
+  "competing_explanation": "Eval Case 3 off-table freefall (-90.2 mm = 56.4% of eval energy, unobserved in 480 on-table training steps) imposes an irreducible ~9.2 mm floor on FetchPush, while the fixed 16-dim causal context projection of 83-DoF (S63,A20) imposes an irreducible ~6.9 mm nullspace floor on HandReach.",
+  "control": "online-gail-bcap-kinematic-equivariant",
+  "created_at": "2026-12-12T20:45:05Z",
+  "falsifier": "Fails to pass seq_robotics_fetch_push (<=5.0 mm, rMSE<=0.80, dir>=75% terminal 5/5) or seq_robotics_hand_reach (<=5.0 mm, rMSE<=0.80, dir>=75% terminal 5/5), OR regresses any of the 18 passing tasks under the unchanged global recipe.",
+  "hypothesis": "Fixed small ridge penalties (assoc_ridge=0.08, residual_ridge=0.025), over-smooth fixed-scale Matern-3/2 kernels (bw=0.72), undamped linear extrapolation outside observed context support, and subspace_dims=6 simultaneously cause OOD gripper overshoot and contact blurring on FetchPush and projection-noise overfitting plus subspace truncation on HandReach. Closed-form Rifkin-Lippert LOO-CV ridge calibration, median-scaled Sobolev-H1 Matern-1/2 kernels, Empirical-Bayes support-gated linear damping, and full z_dim=8 innovation subspace allocation will strictly improve both tasks without regressing any passing task.",
+  "id": "frontier6-loo-contact-gp",
+  "loop_type": "hill_climb",
+  "prediction": "One unchanged global recipe improves FetchPush relative_mse (<=0.80) and moving_direction_accuracy (>=75%) and improves HandReach relative_mse (<=0.80) and RMSE while preserving FetchSlide, FetchPickAndPlace, and Velocity Extrapolation passes; if FetchPush still misses <=5.0 mm due to eval Case 3 off-table gravity freefall (-90.2 mm unseen in training) and HandReach still misses <=5.0 mm due to context_dim=16 projection rank bottleneck (~6.9 mm Bayes floor), the readout will quantify the exact residual gap.",
+  "protocol": {
+    "batch_size": 1,
+    "replay_policy": "none",
+    "seed": 0
+  },
+  "readout": {
+    "comparison": "vs Frontier 5 control (online-gail-bcap-kinematic-equivariant): FetchPush 10.24 mm / rMSE=0.6986 / dir=76.7% vs 11.00 mm / rMSE=0.8056 / dir=67.4% (new best of 50 recipes, beating prior best-of-44 10.36 mm); HandReach 7.19 mm / rMSE=0.7640 vs 7.52 mm / rMSE=0.8376; CircleOrbit 0.0077 vs 0.0108; FetchPickAndPlace 1.57 mm (5/5) vs 1.45 mm (5/5); Velocity Extrapolation 0.0053 (5/5) vs 0.0053 (5/5); FetchSlide 5.44 mm (0/5 FAIL) vs 4.47 mm (5/5 PASS).",
+    "conclusion": "Falsified on full promotion gate: online-gail-bcap-loo-contact-gp achieved a new all-time best FetchPush score (10.24 mm, grip=4.66 mm <= 5 mm, obj=13.71 mm, rMSE=0.6986 <= 0.80 across all 5/5 terminal checks, dir=76.7% >= 75%) and improved HandReach (7.19 mm, rMSE=0.7640 <= 0.80 across 5/5 terminal checks) and CircleOrbit (0.0077 vs 0.0108), while passing FetchPickAndPlace (1.57 mm, 5/5) and Velocity Extrapolation (0.0053, 5/5). However, it failed the <=5.0 mm gate on FetchPush (bounded by unobserved Case 3 -90.2 mm off-table gravity freefall, Theory 6) and HandReach (bounded by fixed context_dim=16 nullspace aliasing, Theory 8), and regressed FetchSlide to 5.44 mm (0/5) because subspace_dims=8 zeroed unused JL tail rows and unrestricted LOO-CV lowered ridges below (0.08, 0.025).",
+    "next_action": "Protect unused JL tail rows under subspace_dims=8 (subspace_jl_fill=true) and floor LOO-CV ridges at (0.08, 0.025) (loo_ridge_floor=true) in Round 2 (frontier6-loo-support-gp) to recover FetchSlide while retaining OOD support damping and LOO regularization.",
+    "receipt_refs": [
+      "reports/forge/receipts/cuda/online-gail-bcap-loo-contact-gp/seq_robotics_fetch_push.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-loo-contact-gp/seq_robotics_hand_reach.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-loo-contact-gp/seq_robotics_fetch_slide.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-loo-contact-gp/seq_robotics_fetch_pick_and_place.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-loo-contact-gp/seq_img_circle_orbit.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-loo-contact-gp/seq_minimal_velocity_extrapolation.json"
+    ],
+    "recorded_at": "2026-12-12T21:57:33Z"
+  },
+  "receipt_refs": [
+    "reports/forge/receipts/cuda/online-gail-bcap-loo-contact-gp/seq_robotics_fetch_push.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-loo-contact-gp/seq_robotics_hand_reach.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-loo-contact-gp/seq_robotics_fetch_slide.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-loo-contact-gp/seq_robotics_fetch_pick_and_place.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-loo-contact-gp/seq_img_circle_orbit.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-loo-contact-gp/seq_minimal_velocity_extrapolation.json"
+  ],
+  "schema": "particlestream_study_v1",
+  "schema_version": 1,
+  "status": "falsified",
+  "target_capabilities": [
+    "predict_nonprehensile_intermittent_contact_pushing",
+    "predict_high_dof_articulated_kinematics"
+  ],
+  "target_tasks": [
+    "seq_robotics_fetch_push",
+    "seq_robotics_hand_reach"
+  ],
+  "target_theories": [
+    "hybrid-contact-regime-switching"
+  ],
+  "title": "LOO-Calibrated Sobolev-H1 Contact GP with Support-Gated OOD Mean-Reversion"
+}

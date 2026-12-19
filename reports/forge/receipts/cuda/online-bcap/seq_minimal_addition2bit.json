@@ -1,18 +1,19 @@
 {
   "all_finite": true,
   "artifacts": {
+    "candidate_implementation": {},
     "compute": {
       "critic_parameters": 9473,
-      "cuda_peak_allocated_bytes": 201628160,
+      "cuda_peak_allocated_bytes": 11968000,
       "evaluation_d_forwards": 0,
       "evaluation_g_forwards": 624,
-      "evaluation_seconds": 0.6494111019856064,
+      "evaluation_seconds": 1.1583526860003985,
       "generator_parameters": 6385,
       "optimizer_updates": 192,
-      "process_peak_rss_kib": 2357052,
+      "process_peak_rss_kib": 2208524,
       "serving_d_forwards": 0,
       "serving_g_forwards": 192,
-      "training_and_evaluation_seconds": 13.087887183006387,
+      "training_and_evaluation_seconds": 12.41978868800004,
       "training_d_forwards": 1152,
       "training_g_forwards": 384
     },
@@ -71,24 +72,22 @@
       }
     },
     "frozen_probe_eps": "zero",
-    "gif_sha256": "0c4418174a7233c03cceb0c210d468314c0d592c70753cf7cc6289746d098539",
+    "gif_sha256": "e377514a6cc2f48792734dfc3090115a5f1c0aa0c0f415d161c55f5c3bb58738",
     "goal_gif": "gifs/online-bcap_seq_minimal_addition2bit.gif",
     "implementation": {
       "_build_recipe": "deb6eb3635ce86cb6ff19b149b93a24b260d4fd6dbcae873dd62e8e363783048",
       "_init_module": "bfd182f41558d7bfe4287b00f9233248ddaedf515f4b3169923b05418033fad2",
-      "balanced_transport.py": "f0ce6eeeeaa1bbf69d0ed3b3f263b58bad64351e46485315c85ea19b631397c3",
       "challenge_adapter.py": "ce2a01269b6dea97b894211617f4afa08a985266b83d49e0d081e3a854c59f57",
       "challenges.py": "12bf028bd85af82af030729c325c43900de9679e4c63905f448778ebde87db11",
-      "feature_prior.py": "d0eac916455cb5d54530d09c6bd9aa8be25b7147de9c6bc966cc10faecfb59b7",
-      "memory.py": "1262354c7a139bd13e885928dbc64eb69c2c274207fbde48af6340502018e8f7",
-      "minimal_adapter.py": "3da33da9ba1675187b866a86f1001a3ddd0c69b0896cab1b511d8c43e18423ad",
-      "minimal_online.py": "88793a7ad8c59748d8c9f03d9dfc79440863ec3528f1185d31fae7591bb3dfb1",
+      "memory.py": "2507b132b0e3bf928022adc6300cf943e3279e5770ec4e870dde99ed46222087",
+      "minimal_adapter.py": "e5ea57c2e664b204e9b58dee90428a87056c66f2c141b4eb73ad688a1a8bc427",
+      "minimal_online.py": "04a1c2fe5b9581f13a342c2f1af63778758edab2e4e8f32f8bc3fd0b4224abe7",
       "minimal_tasks.py": "1b732c4d20bec9bd4abe8fa3cee83776a3ec45ac5d7088bb420a43386dcd7864",
       "minimal_velocity.py": "04bbf58c8027a8a1eeffaf00b10cb993510ac4641c5f919b568b19b5f21ffc9e",
       "models.py": "f12130a1abc0339833f1c7a87dc479401a1d38e55b9879b6ebc1a5643dacbcaa",
       "online.py": "0dda4a54b7a56d60d882a584947a40534bb07436270daf1bbd71372ced19c2a7",
       "streams.py": "c2920e6d1b3ec1e038f49f19e4b27aa681cbe037aae451bc1f6f9c54e4145fc6",
-      "transport.py": "69b9bea49a9aa02b73734e47cc1b3d02195ed29b8f8367e1475f4908df246196"
+      "transport.py": "bd7aced2de55d79c3b189b095d380a0860f32078ae48a1f9d3625a2532e098ca"
     },
     "memory_policy": {
       "decay": 0.9,
@@ -113,7 +112,7 @@
       "updates": 192,
       "warmup_arrivals": 192
     },
-    "particlegan_version": "0.9.7",
+    "particlegan_version": "0.18.0",
     "recipe_delta": {},
     "resolved_recipe": {
       "adam_variant": "pytorch",
@@ -142,6 +141,8 @@
       "birth_death_space": "data",
       "bispf_gate_overrides": [],
       "bispf_shape_gates": true,
+      "conditional_energy_samples": 8,
+      "conditional_energy_weight": 0.0,
       "conditioning": "scalar",
       "constraint_geometry_mode": "direction_blend",
       "continuous_policy": null,
@@ -165,8 +166,10 @@
       "encoder_mode": "none",
       "eps": 1e-08,
       "generator_gradient_response": "none",
+      "imputer_component_weight": 0.0,
       "input_noise_anneal_end": 0.1,
       "input_noise_std": 0.0,
+      "joint_reconstruction_weight": 0.0,
       "kappa_radial": 1.0,
       "kinetic_transport_local_weight": 0.0,
       "kinetic_transport_projections": 32,
@@ -186,6 +189,8 @@
       "lr_decay_steps": 50000,
       "lr_floor": 0.05,
       "lr_schedule": "cosine",
+      "masked_mixture_weight": 0.0,
+      "masked_transport_weight": 0.0,
       "model": "gan",
       "name": "bcap",
       "network_lr_floor": 0.05,
@@ -230,10 +235,53 @@
       "reg_coeff_anneal_end": 0.2,
       "reg_coeff_end": null,
       "reg_every": 1,
+      "reg_fake_weight": 1.0,
       "reg_kappa": 1.0,
+      "reg_real_weight": 1.0,
       "reopen_anchor": "hold",
       "reopen_guard": null,
       "reopen_signal": "data",
+      "rgdt_conformal_horizon": true,
+      "rgdt_fiber_residual_weight": 0.0,
+      "rgdt_macro_slack_weight": 0.0,
+      "rgdt_manifold_chart_weight": 0.0,
+      "rhbi_ae_coord_whiten": false,
+      "rhbi_akt_horizon": false,
+      "rhbi_akt_mode": "sqrt",
+      "rhbi_beta_ell": 0.1,
+      "rhbi_c_max": 20.0,
+      "rhbi_chord_weight": 0.0,
+      "rhbi_cond_ot_mode": "kernel_ed",
+      "rhbi_cond_ot_weight": 0.0,
+      "rhbi_cond_step_damp": 0.0,
+      "rhbi_conditional_fibre": "joint",
+      "rhbi_critic_weight": 0.0,
+      "rhbi_cvx_mu_gain": 0.4,
+      "rhbi_eps": 0.1,
+      "rhbi_fibre_rel_blend": 0.0,
+      "rhbi_gamma_gauge": 0.0,
+      "rhbi_iters": 8,
+      "rhbi_lambda_floor": 0.0,
+      "rhbi_nn_quantile": 0.25,
+      "rhbi_rapidity_screening": true,
+      "rhbi_relativistic_weight": 0.0,
+      "rhbi_rho": 2.0,
+      "rhbi_scale_log_odds": false,
+      "rhbi_self_coupling": "hollow",
+      "rhbi_settle_beta": 0.0,
+      "rhbi_settle_mode": "residual",
+      "rhbi_simplex_chart_weight": 0.0,
+      "rhbi_simplex_curve_settle": false,
+      "rhbi_simplex_macro_settle": false,
+      "rhbi_simplex_weight": 0.0,
+      "rhbi_slack_gain": 0.0,
+      "rhbi_step_damp": 0.0,
+      "rhbi_support_completion": false,
+      "rhbi_tail_spill_gain": 0.0,
+      "rhbi_tau": 2.0,
+      "rhbi_thermal_shock_mu": 0.15,
+      "rhbi_thermal_tau": 0.0,
+      "rhbi_weight": 0.0,
       "routing_temperature": 0.25,
       "row_evidence_exclude": true,
       "row_evidence_gate": false,
@@ -244,6 +292,18 @@
       "serve_average": 0.0,
       "sigma_rel": 0.0,
       "standardize": false,
+      "t1_iso_weight": 0.6,
+      "t1_laguerre_lr": 0.015,
+      "t1_max_prototypes": 256,
+      "t1_prior_row_lr": 0.06,
+      "t1_pullback_weight": 0.0,
+      "t1c_chart_capacity": 256,
+      "t1c_chart_weight": 0.0,
+      "t1c_cond_drift_deconflict": false,
+      "t1c_grad_deconflict": 0.0,
+      "t1c_halo_mult": 2.1,
+      "t1c_multiscale_horizon": false,
+      "t1c_weight": 0.0,
       "table_release_rule": "any",
       "total_steps": 192,
       "training_precision": "float32",
@@ -263,27 +323,27 @@
       ],
       "weights": "live"
     },
-    "torch_version": "2.15.0+cu132"
+    "torch_version": "2.14.1+cu130"
   },
   "binding": {
-    "adapter_source_sha256": "3da33da9ba1675187b866a86f1001a3ddd0c69b0896cab1b511d8c43e18423ad",
+    "adapter_source_sha256": "e5ea57c2e664b204e9b58dee90428a87056c66f2c141b4eb73ad688a1a8bc427",
     "candidate_fingerprint": "7f1a73501855c2ea32f71334e689559ed197390e7be4c9963c7db0b1c113b151",
     "device": "cuda",
-    "engine_source_sha256": "f9b1bdb63c640ec7f6bd3036bf40e71cbf2bae7cc3cf8019b6629f77ceda2774",
+    "engine_source_sha256": "1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f",
     "namespace": "particlegan_forge",
     "rng_version": "forge-rng-v1",
     "seed": 0,
-    "task_fingerprint": "8666ccdde77a19ea09720c5b99655224280fdcda0b0483c07ecdcf539617c515"
+    "task_fingerprint": "206bbdb1c86aeb505465bcbb5f9232b290de0936dd3e9c1e909011780c222074"
   },
   "candidate_fingerprint": "7f1a73501855c2ea32f71334e689559ed197390e7be4c9963c7db0b1c113b151",
   "candidate_id": "online-bcap",
-  "cohort_key": "5e5a9ed926619f1d1db791d3e77be3ca33f39b63293b858f5803fb7ba16e38dd",
-  "completed_at": "2026-11-07T16:10:52.450+00:00",
+  "cohort_key": "0869a92bd9df9ffc648c40c4f8fe897aebd2d8827b48a58781a99851beb0f089",
+  "completed_at": "2026-12-12T19:11:54.675+00:00",
   "completed_steps": 192,
   "cost": {
     "completed_steps": 192,
     "timeout_seconds": 300,
-    "wall_seconds": 15.2719
+    "wall_seconds": 16.3721
   },
   "device": "cuda",
   "error": null,
@@ -299,12 +359,12 @@
       "heldout_carry_accuracy": 0.0,
       "heldout_exact_accuracy": 0.0,
       "heldout_invalid_fraction": 0.0,
-      "heldout_min_bit_confidence": 1.9460467228782363e-05,
+      "heldout_min_bit_confidence": 1.9460800103843212e-05,
       "live_prequential_rmse": 0.3146004844456911,
       "seen_carry_accuracy": 0.0,
       "seen_exact_accuracy": 0.0833333358168602,
       "seen_invalid_fraction": 0.0,
-      "seen_min_bit_confidence": 1.9460467228782363e-05
+      "seen_min_bit_confidence": 1.9460800103843212e-05
     },
     "required_terminal_checks": 5,
     "status": "FAIL",
@@ -314,12 +374,12 @@
     "heldout_carry_accuracy": 0.0,
     "heldout_exact_accuracy": 0.0,
     "heldout_invalid_fraction": 0.0,
-    "heldout_min_bit_confidence": 1.9460467228782363e-05,
+    "heldout_min_bit_confidence": 1.9460800103843212e-05,
     "live_prequential_rmse": 0.3146004844456911,
     "seen_carry_accuracy": 0.0,
     "seen_exact_accuracy": 0.0833333358168602,
     "seen_invalid_fraction": 0.0,
-    "seen_min_bit_confidence": 1.9460467228782363e-05
+    "seen_min_bit_confidence": 1.9460800103843212e-05
   },
   "observations": [
     {
@@ -338,7 +398,7 @@
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
         "heldout_min_bit_confidence": 0.16213832795619965,
-        "live_prequential_rmse": 0.375570572912693
+        "live_prequential_rmse": 0.3755705654621124
       },
       "step": 16
     },
@@ -367,8 +427,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 0.04892639443278313,
-        "live_prequential_rmse": 0.2988103535026312
+        "heldout_min_bit_confidence": 0.048926375806331635,
+        "live_prequential_rmse": 0.2988103572279215
       },
       "step": 40
     },
@@ -377,7 +437,7 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 0.028620436787605286,
+        "heldout_min_bit_confidence": 0.028620431199669838,
         "live_prequential_rmse": 0.3152940906584263
       },
       "step": 48
@@ -388,7 +448,7 @@
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
         "heldout_min_bit_confidence": 0.014011925086379051,
-        "live_prequential_rmse": 0.2716994620859623
+        "live_prequential_rmse": 0.2716994546353817
       },
       "step": 56
     },
@@ -397,8 +457,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 0.006173375528305769,
-        "live_prequential_rmse": 0.2740396447479725
+        "heldout_min_bit_confidence": 0.006173373199999332,
+        "live_prequential_rmse": 0.27403964195400476
       },
       "step": 64
     },
@@ -408,7 +468,7 @@
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
         "heldout_min_bit_confidence": 0.0026131707709282637,
-        "live_prequential_rmse": 0.31269386038184166
+        "live_prequential_rmse": 0.31269386410713196
       },
       "step": 72
     },
@@ -417,8 +477,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 0.0011481193359941244,
-        "live_prequential_rmse": 0.2611715509556234
+        "heldout_min_bit_confidence": 0.0011481187539175153,
+        "live_prequential_rmse": 0.2611715542152524
       },
       "step": 80
     },
@@ -427,8 +487,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 0.00047330494271591306,
-        "live_prequential_rmse": 0.27148313040379435
+        "heldout_min_bit_confidence": 0.0004733051173388958,
+        "live_prequential_rmse": 0.2714831301709637
       },
       "step": 88
     },
@@ -437,7 +497,7 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 0.0002251648111268878,
+        "heldout_min_bit_confidence": 0.00022516438912134618,
         "live_prequential_rmse": 0.3139971438795328
       },
       "step": 96
@@ -447,8 +507,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 0.00012598348257597536,
-        "live_prequential_rmse": 0.2594113489612937
+        "heldout_min_bit_confidence": 0.0001259832497453317,
+        "live_prequential_rmse": 0.25941134872846305
       },
       "step": 104
     },
@@ -457,8 +517,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 7.973176252562553e-05,
-        "live_prequential_rmse": 0.2713915144558996
+        "heldout_min_bit_confidence": 7.973153697093949e-05,
+        "live_prequential_rmse": 0.27139151422306895
       },
       "step": 112
     },
@@ -467,7 +527,7 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 5.577258707489818e-05,
+        "heldout_min_bit_confidence": 5.577243064180948e-05,
         "live_prequential_rmse": 0.31453278101980686
       },
       "step": 120
@@ -477,8 +537,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 4.1328108636662364e-05,
-        "live_prequential_rmse": 0.25847633101511747
+        "heldout_min_bit_confidence": 4.132802860112861e-05,
+        "live_prequential_rmse": 0.25847633089870214
       },
       "step": 128
     },
@@ -487,8 +547,8 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 3.2552976335864514e-05,
-        "live_prequential_rmse": 0.2713252475950867
+        "heldout_min_bit_confidence": 3.255300907767378e-05,
+        "live_prequential_rmse": 0.27132524747867137
       },
       "step": 136
     },
@@ -497,7 +557,7 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 2.674904499144759e-05,
+        "heldout_min_bit_confidence": 2.6748992240754887e-05,
         "live_prequential_rmse": 0.31456086598336697
       },
       "step": 144
@@ -508,7 +568,7 @@
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
         "heldout_min_bit_confidence": 2.4154865968739614e-05,
-        "live_prequential_rmse": 0.2581136235385202
+        "live_prequential_rmse": 0.2581136236549355
       },
       "step": 152
     },
@@ -518,7 +578,7 @@
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
         "heldout_min_bit_confidence": 2.2168249415699393e-05,
-        "live_prequential_rmse": 0.271331294963602,
+        "live_prequential_rmse": 0.2713312949053943,
         "seen_carry_accuracy": 0.0,
         "seen_exact_accuracy": 0.0833333358168602,
         "seen_invalid_fraction": 0.0,
@@ -531,12 +591,12 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 2.0576570022967644e-05,
-        "live_prequential_rmse": 0.3145415782928467,
+        "heldout_min_bit_confidence": 2.057686469925102e-05,
+        "live_prequential_rmse": 0.31454157270491123,
         "seen_carry_accuracy": 0.0,
         "seen_exact_accuracy": 0.0833333358168602,
         "seen_invalid_fraction": 0.0,
-        "seen_min_bit_confidence": 2.0576570022967644e-05
+        "seen_min_bit_confidence": 2.057686469925102e-05
       },
       "step": 168
     },
@@ -545,12 +605,12 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 2.00521171791479e-05,
-        "live_prequential_rmse": 0.2581414681044407,
+        "heldout_min_bit_confidence": 2.005246096814517e-05,
+        "live_prequential_rmse": 0.25814146670745686,
         "seen_carry_accuracy": 0.0,
         "seen_exact_accuracy": 0.0833333358168602,
         "seen_invalid_fraction": 0.0,
-        "seen_min_bit_confidence": 2.00521171791479e-05
+        "seen_min_bit_confidence": 2.005246096814517e-05
       },
       "step": 176
     },
@@ -559,12 +619,12 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 1.9687697204062715e-05,
-        "live_prequential_rmse": 0.2715009110979736,
+        "heldout_min_bit_confidence": 1.9688015527208336e-05,
+        "live_prequential_rmse": 0.2715009090024978,
         "seen_carry_accuracy": 0.0,
         "seen_exact_accuracy": 0.0833333358168602,
         "seen_invalid_fraction": 0.0,
-        "seen_min_bit_confidence": 1.9687697204062715e-05
+        "seen_min_bit_confidence": 1.9688015527208336e-05
       },
       "step": 184
     },
@@ -573,12 +633,12 @@
         "heldout_carry_accuracy": 0.0,
         "heldout_exact_accuracy": 0.0,
         "heldout_invalid_fraction": 0.0,
-        "heldout_min_bit_confidence": 1.9460467228782363e-05,
+        "heldout_min_bit_confidence": 1.9460800103843212e-05,
         "live_prequential_rmse": 0.3146004844456911,
         "seen_carry_accuracy": 0.0,
         "seen_exact_accuracy": 0.0833333358168602,
         "seen_invalid_fraction": 0.0,
-        "seen_min_bit_confidence": 1.9460467228782363e-05
+        "seen_min_bit_confidence": 1.9460800103843212e-05
       },
       "step": 192
     }
@@ -676,18 +736,18 @@
     },
     "runtime": {
       "rng": "torch.Generator",
-      "torch": "2.15.0+cu132"
+      "torch": "2.14.1+cu130"
     },
     "seed": 0,
     "version": "forge-rng-v1"
   },
   "schema_version": 2,
   "seed": 0,
-  "task_fingerprint": "8666ccdde77a19ea09720c5b99655224280fdcda0b0483c07ecdcf539617c515",
+  "task_fingerprint": "206bbdb1c86aeb505465bcbb5f9232b290de0936dd3e9c1e909011780c222074",
   "task_id": "seq_minimal_addition2bit",
   "technique": "BCAP",
   "terminal_passing": 0,
-  "timestamp": "2026-11-07T16:10:52.450+00:00",
+  "timestamp": "2026-12-12T19:11:54.675+00:00",
   "unintended_rng_deviations": 0,
   "verdict": "FAIL"
 }

@@ -1,0 +1,190 @@
+{
+  "schema": "particlestream_theory_v1",
+  "schema_version": 1,
+  "epistemic_status": "provisional_evolving",
+  "doc_path": "docs/theory.md",
+  "learnings_doc_path": "docs/theory-learnings.md",
+  "principles": [
+    {
+      "id": "strict-online-causality",
+      "title": "Strict Single-Arrival Causality",
+      "doc_anchor": "principle-a-strict-single-arrival-causality",
+      "statement": "Under single-arrival chronological updates (batch_size=1, zero retrospective batch shuffling), learning dynamics must achieve variance control and long-horizon retention using strictly causal bounded state rather than i.i.d. minibatch averaging.",
+      "capabilities": [
+        "acquire_multimodal_stream_support",
+        "retain_modes_across_correlated_dwells",
+        "preserve_rare_mode_calibrated_mass",
+        "disambiguate_short_term_kinematic_state",
+        "retain_delayed_cue_across_distractors",
+        "sustain_branch_coherent_closed_loop_rollout",
+        "predict_action_conditioned_continuous_kinematics"
+      ]
+    },
+    {
+      "id": "representation-snr-and-invariance",
+      "title": "Representation Signal-to-Noise and Geometric Equivariance",
+      "doc_anchor": "principle-b-representation-signal-to-noise-and-geometric-equivariance",
+      "statement": "Identifiability of fine-scale continuous variation, multi-operand superposition, and spatial motion under finite chronological arrivals requires preserving coordinate signal-to-noise ratio above intrinsic latent perturbation scale while respecting linear superposition and shift equivariance.",
+      "capabilities": [
+        "acquire_high_entropy_dense_patterns",
+        "generalize_local_spatial_operator_to_unseen_inputs",
+        "generalize_compositional_discrete_arithmetic",
+        "extrapolate_unseen_continuous_velocity",
+        "predict_action_conditioned_continuous_kinematics",
+        "predict_coupled_grasp_and_impulsive_contact_motion",
+        "predict_nonprehensile_intermittent_contact_pushing",
+        "predict_high_dof_articulated_kinematics"
+      ]
+    },
+    {
+      "id": "causal-sufficiency-vs-shortcut-collapse",
+      "title": "Causal State Sufficiency and Shortcut Avoidance",
+      "doc_anchor": "principle-c-causal-state-sufficiency-and-shortcut-avoidance",
+      "statement": "Predictive learners trained sequentially must bind outputs to Markov-sufficient causal state rather than spurious single-frame shortcuts; otherwise closed-loop rollouts and held-out counterfactual queries collapse whenever instantaneous frames are ambiguous or outside training support.",
+      "capabilities": [
+        "disambiguate_short_term_kinematic_state",
+        "retain_delayed_cue_across_distractors",
+        "represent_conditional_multimodal_branching",
+        "sustain_branch_coherent_closed_loop_rollout",
+        "sustain_closed_loop_geometric_orbit",
+        "sustain_bidirectional_cross_domain_cycle",
+        "predict_high_dof_articulated_kinematics"
+      ]
+    }
+  ],
+  "theories": [
+    {
+      "id": "sequential-measure-retention",
+      "title": "Sequential Measure Retention Under Non-IID Arrivals",
+      "status": "active",
+      "doc_anchor": "1-sequential-measure-retention-under-non-iid-arrivals",
+      "statement": "Temporally correlated dwell blocks and skewed arrival proportions create exponential recency overwrite under batch_size=1 updates unless conditional support capacity decouples stored mode identity from instantaneous arrival frequency without destructive inter-mode repulsion.",
+      "falsifier": "A single-arrival learner passes cyclic uniform mode acquisition yet loses previously visited modes or fails rare-mode occupancy calibration across correlated dwell blocks or skewed 5:5:5:1 streams.",
+      "predictions": [
+        "Mode total variation is lower-bounded by invalid sample mass (TV >= 1 - valid_fraction), so sharp support fidelity is prerequisite to calibrated occupancy.",
+        "Non-repulsive conditional support retention preserves both correlated-dwell balance and rare 1/16 occupancy without sacrificing high-entropy dense pattern or discrete symbol fidelity."
+      ],
+      "capabilities": [
+        "acquire_multimodal_stream_support",
+        "retain_modes_across_correlated_dwells",
+        "preserve_rare_mode_calibrated_mass",
+        "acquire_high_entropy_dense_patterns",
+        "emit_calibrated_discrete_symbols"
+      ]
+    },
+    {
+      "id": "causal-memory-disambiguation",
+      "title": "Causal History Disambiguation and Distractor-Invariant Recall",
+      "status": "active",
+      "doc_anchor": "2-causal-history-disambiguation-and-distractor-invariant-recall",
+      "statement": "When instantaneous observations are non-Markovian, accurate prediction requires a bounded causal state that separates immediate temporal derivatives from contrast-gated long-horizon content so uninformative distractor frames cannot overwrite retained cues.",
+      "falsifier": "A causal state representation that solves adjacent-frame velocity disambiguation fails to exceed chance accuracy once four pixel-identical distractor frames separate cue and outcome.",
+      "predictions": [
+        "Pure first-order frame differencing resolves adjacent velocity ambiguity but decays exponentially to zero across repeated identical distractors.",
+        "Gating long-horizon state updates on observation contrast preserves delayed cues across arbitrary identical-distractor intervals while preserving short-term motion sensitivity."
+      ],
+      "capabilities": [
+        "disambiguate_short_term_kinematic_state",
+        "retain_delayed_cue_across_distractors"
+      ]
+    },
+    {
+      "id": "stochastic-branching-and-closed-loop-coherence",
+      "title": "Conditional Multimodal Branching and Closed-Loop Trajectory Coherence",
+      "status": "active",
+      "doc_anchor": "3-conditional-multimodal-branching-and-closed-loop-trajectory-coherence",
+      "statement": "Conditional stochastic futures require latent variation anchored to causal state to avoid invalid mode averaging; sustaining multi-step closed-loop rollouts further requires that generated states stay inside the invariant support of the transition operator so self-fed predictions neither switch branches nor drift off-manifold.",
+      "falsifier": "A learner passes depth-1 multimodal branching yet exhibits mid-rollout branch switching (trajectory_consistency < 0.95) or off-manifold divergence during 3-to-8-step closed-loop rollouts without teacher forcing.",
+      "predictions": [
+        "Deterministic state-only predictors collapse at stochastic forks onto invalid average frames, failing within-state mode coverage.",
+        "Preserving fixed latent branch identity and low one-step geometric distortion yields coherent multi-step forks, orbits, and bidirectional cross-domain cycles."
+      ],
+      "capabilities": [
+        "represent_conditional_multimodal_branching",
+        "sustain_branch_coherent_closed_loop_rollout",
+        "sustain_closed_loop_geometric_orbit",
+        "sustain_bidirectional_cross_domain_cycle"
+      ]
+    },
+    {
+      "id": "compositional-and-kinematic-generalization",
+      "title": "Compositional Structure and Out-of-Support Kinematic Extrapolation",
+      "status": "active",
+      "doc_anchor": "4-compositional-structure-and-out-of-support-kinematic-extrapolation",
+      "statement": "Generalizing from finite chronological transitions to unseen spatial patches, novel multi-operand discrete sums, and out-of-hull continuous speeds requires preserving linear superposition and spatial shift equivariance rather than collapsing novel queries onto nearest seen exemplars.",
+      "falsifier": "A learner achieves zero error on seen training pairs or interpolated speeds while failing held-out binary carry combinations, unseen local patches, or extrapolated velocities outside the training hull.",
+      "predictions": [
+        "Unit-norm context normalization breaks additive operand superposition and fails held-out compositional carry combinations.",
+        "Shift-equivariant kinematic state coordinates enable accurate multi-step rollout at velocities strictly beyond the maximum training speed."
+      ],
+      "capabilities": [
+        "generalize_local_spatial_operator_to_unseen_inputs",
+        "generalize_compositional_discrete_arithmetic",
+        "extrapolate_unseen_continuous_velocity"
+      ]
+    },
+    {
+      "id": "continuous-physical-transition-identifiability",
+      "title": "Action-Conditioned Continuous Physical Transition Identifiability",
+      "status": "active",
+      "doc_anchor": "5-action-conditioned-continuous-physical-transition-identifiability",
+      "statement": "Predicting millimetre-scale continuous physical displacements from chronological state-action streams requires preserving sparse low-amplitude action signals above state gating thresholds and maintaining full-rank continuous coordinate precision across smooth and impulsive transitions.",
+      "falsifier": "A learner with finite outputs fails to beat zero-motion persistence (relative_mse <= 0.80) or fails 5 mm accuracy and 75% moving-direction accuracy on smooth reaching, grasping, or impulsive sliding episodes.",
+      "predictions": [
+        "Coarse observation-contrast thresholds erase low-amplitude action commands near grasp contact, degrading conditional motion prediction toward persistence.",
+        "Unbounded invertible displacement encodings and high coordinate signal-to-noise ratio allow accurate prediction across both millimetre precision and fast impulsive sliding."
+      ],
+      "capabilities": [
+        "predict_action_conditioned_continuous_kinematics",
+        "predict_coupled_grasp_and_impulsive_contact_motion"
+      ]
+    },
+    {
+      "id": "hybrid-contact-regime-switching",
+      "title": "Hybrid Contact-Discontinuity Regime Switching",
+      "status": "provisional",
+      "doc_anchor": "6-hybrid-contact-discontinuity-regime-switching",
+      "statement": "Non-prehensile manipulation separates into smooth post-impulse ballistic glide (where object motion tracks pre-step velocity nearly linearly with zero action coupling) versus sustained intermittent pushing across coupled unilateral boundaries (actuator-object stick-slip contact, environmental support release, and actuator workspace stops). Globally smooth, non-equivariant predictors fail sustained pushing through two distinct mechanisms: blurring discontinuous active-contact Jacobians across zero gap and collapsing or exploding along zero-excitation axes during unobserved unilateral support release.",
+      "falsifier": "A globally smooth, non-inertial single-regime strictly online predictor without contact-boundary partitioning or isotropic inertial-continuation equivariance achieves <= 5 mm joint actuator-and-object RMSE, relative_mse <= 0.80, and >= 75% moving-direction accuracy across five terminal checks on sustained intermittent non-prehensile pushing within 480 chronological transitions; or, restricted strictly to in-support on-table transitions, explicit contact-gap partitioning fails to improve active-contact object RMSE or direction accuracy over an equal-capacity smooth single-regime predictor.",
+      "predictions": [
+        "Impulsive ballistic sliding (action-decoupled post-strike glide with in-support boundary departures) is resolved below 5 mm by single-regime continuous predictors, whereas sustained non-prehensile pushing concentrates object error at active stick-slip impulses and unobserved unilateral support-release boundaries.",
+        "Decomposing held-out pushing error into in-support on-table transitions versus unobserved unilateral support-release transitions isolates a dominant normal-axis free-fall variance floor (~9+ mm if predicted displacement collapses toward zero) on top of on-table stick-slip and causal-compression error (~3-6 mm).",
+        "Factoring isotropic inertial velocity continuation (predicting contact acceleration residuals relative to pre-step velocity) together with bounded local conditioning across active-contact and workspace-stop boundaries lowers pushing RMSE below 5 mm without regressing smooth reaching, grasp-lift, or impulsive sliding."
+      ],
+      "capabilities": [
+        "predict_nonprehensile_intermittent_contact_pushing"
+      ]
+    },
+    {
+      "id": "closed-loop-physical-rollout-stability",
+      "title": "Closed-Loop Physical Rollout Stability Beyond One-Step Accuracy",
+      "status": "proposed",
+      "doc_anchor": "7-closed-loop-physical-rollout-stability-beyond-one-step-accuracy",
+      "statement": "Accurate one-step physical displacement prediction is necessary but not sufficient for multi-step closed-loop world modeling; small systematic directional biases and contact-boundary errors compound exponentially once predicted states replace simulator observations.",
+      "falsifier": "Models achieving <= 5 mm one-step displacement error automatically maintain bounded multi-step closed-loop physical rollout error across contact transitions without additional trajectory-stability constraints.",
+      "predictions": [
+        "Closed-loop physical rollout error grows superlinearly with horizon length around contact onset even when one-step held-out RMSE is below 5 mm.",
+        "Dedicated multi-step closed-loop physical rollout probes will discriminate world models that tie on one-step transition accuracy."
+      ],
+      "capabilities": [
+        "sustain_multi_step_closed_loop_physical_rollout"
+      ]
+    },
+    {
+      "id": "articulated-kinematic-spectral-bottleneck",
+      "title": "High-DoF Articulated Kinematic Spectral Bottlenecks",
+      "status": "provisional",
+      "doc_anchor": "8-high-dof-articulated-kinematic-spectral-bottlenecks",
+      "statement": "Predicting coordinated multi-effector displacements of a high-DoF articulated kinematic chain under strict batch_size=1 updates is limited primarily by a coupled two-sided spectral rank bottleneck rather than finite-sample count starvation alone: target-agnostic causal input compression below the input effective spectral rank aliases the articulated Jacobian row space into its nullspace (with unsupervised input-variance compression often worse than random projection), while greedy sub-rank target bases inflate truncation error above the Eckart-Young floor across broad multi-digit displacement spectra.",
+      "falsifier": "Either a strictly causal online learner restricted to a fixed, target-agnostic input compression of width d_c << r_eff(u) achieves <= 5 mm RMSE, relative_mse <= 0.80, and >= 75% moving-direction accuracy on high-DoF articulated kinematics (d_in >= 80, d_y >= 15) without target-aligned input adaptation or expanded channel rank; or a learner supplied with a full-rank (d_c >= r_eff(u)) or target-aligned (d_c >= rank(J)) causal state and full variance-aligned latent rank still fails to beat 5 mm within 480 chronological arrivals due to sample-count starvation alone.",
+      "predictions": [
+        "Holding a target-agnostic causal input bottleneck at d_c << r_eff(u) imposes a persistent relative-MSE floor near 1 - d_c / d_in that survives downstream nonlinear regression and order-of-magnitude increases in chronological sample count N.",
+        "Unsupervised input-variance compression into d_c = d_y dimensions degrades multi-effector accuracy below isotropic random projection whenever slow posture variance dominates faster actuator-velocity sensitivity, whereas target-aligned Jacobian row-space compression of the exact same width d_c = d_y reduces RMSE below 5 mm within 480 arrivals.",
+        "Expanding target-side latent basis utilization from greedily locked early-arrival subsets (k < d_z) to variance-aligned full latent rank (k = d_z) substantially lowers the irreducible Eckart-Young target floor and improves multi-effector accuracy even before input-channel expansion."
+      ],
+      "capabilities": [
+        "predict_high_dof_articulated_kinematics"
+      ]
+    }
+  ]
+}

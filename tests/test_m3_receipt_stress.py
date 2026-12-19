@@ -10,7 +10,8 @@ import math
 from pathlib import Path
 
 import pytest
-from PIL import Image, ImageSequence
+
+from tests._artifact_check import assert_gif_verified
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[1]
 RECEIPTS_DIR = WORKSPACE_ROOT / "reports/forge/receipts/cuda/fast-weight-bcap-ns"
@@ -187,16 +188,17 @@ def test_m3_candidate_qualification_matrix_summary():
     "seq_img_fork_rollout",
 ])
 def test_m3_actual_training_gifs_integrity(task_id: str):
-    """Verify GIF artifacts exist, are non-empty, and contain exactly 24 frames."""
-    gif_path = GIFS_DIR / f"fast-weight-bcap-ns_{task_id}.gif"
-    assert gif_path.exists(), f"Missing GIF artifact: {gif_path}"
-    assert gif_path.stat().st_size > 0, f"Empty GIF file: {gif_path}"
-
-    with Image.open(gif_path) as im:
-        assert im.format == "GIF"
-        frames = [f.copy() for f in ImageSequence.Iterator(im)]
-        assert len(frames) == 24, f"Expected 24 frames, got {len(frames)}"
-        assert frames[0].size == (900, 300)
+    """Verify GIF artifacts exist (locally or via live HF manifests), match SHA-256, and have 24 frames."""
+    receipt = json.loads((RECEIPTS_DIR / f"{task_id}.json").read_text())
+    assert_gif_verified(
+        WORKSPACE_ROOT,
+        f"reports/forge/{receipt['artifacts']['goal_gif']}",
+        receipt["artifacts"]["gif_sha256"],
+        candidate_id="fast-weight-bcap-ns",
+        task_id=task_id,
+        expected_frames=24,
+        expected_size=(900, 300),
+    )
 
 
 def test_m3_terminal_step480_pass_all_tasks():
@@ -221,8 +223,7 @@ def test_m3_terminal_step480_pass_all_tasks():
 
 
 def test_all_cuda_receipt_hashes_match_disk():
-    """Verify that every CUDA receipt on disk has a matching goal_gif whose SHA-256 equals receipt['artifacts']['gif_sha256']."""
-    import hashlib
+    """Verify that every CUDA receipt has a goal_gif matching gif_sha256 on disk or in live HF manifests."""
     receipts = list(WORKSPACE_ROOT.glob("reports/forge/receipts/cuda/*/*.json"))
     assert len(receipts) >= 16, f"Historical receipts are missing: found {len(receipts)}"
     for p in sorted(receipts):
@@ -230,11 +231,11 @@ def test_all_cuda_receipt_hashes_match_disk():
         assert "artifacts" in data, f"Receipt {p} missing artifacts"
         assert "goal_gif" in data["artifacts"], f"Receipt {p} missing goal_gif"
         assert "gif_sha256" in data["artifacts"], f"Receipt {p} missing gif_sha256"
-        gif_file = WORKSPACE_ROOT / "reports/forge" / data["artifacts"]["goal_gif"]
-        assert gif_file.exists(), f"Missing artifact {gif_file} for receipt {p}"
-        disk_sha = hashlib.sha256(gif_file.read_bytes()).hexdigest()
-        assert disk_sha == data["artifacts"]["gif_sha256"], (
-            f"Receipt hash mismatch in {p.parent.name}/{p.name}: recorded {data['artifacts']['gif_sha256']} "
-            f"vs disk {disk_sha}"
+        assert_gif_verified(
+            WORKSPACE_ROOT,
+            f"reports/forge/{data['artifacts']['goal_gif']}",
+            data["artifacts"]["gif_sha256"],
+            candidate_id=data.get("candidate_id") or p.parent.name,
+            task_id=data.get("task_id") or p.stem,
         )
 

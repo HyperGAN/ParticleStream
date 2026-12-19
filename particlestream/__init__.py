@@ -1,65 +1,90 @@
-"""ParticleStream: single-stream (batch_size=1) sequential image and memory-GAN benchmark."""
-from .models import FastWeightMemory, StreamImageCritic, StreamImageGenerator
-from .online import OnlineSession
-from .memory import CausalStateMemory, make_stream_memory
-from .transport import TransportGANTrainer
-from .feature_prior import FeatureConditionalReconstruction
-from .challenges import (
-    CIRCLE_WAYPOINTS,
-    SQUARE_WAYPOINTS,
-    CircleOrbitStream,
-    SquareCircleCycleStream,
-    circle_orbit_coords,
-    circle_orbit_templates,
-    extract_circle_coords,
-    render_circle_orbit_gif,
-    render_square_circle_cycle_gif,
-    score_circle_orbit,
-    score_square_circle_cycle,
-    square_orbit_coords,
-    square_orbit_templates,
-)
-from .streams import (
-    ForkStream,
-    SequentialBarsStream,
-    TranslatingBarStream,
-    bars4_templates,
-    fork_templates,
-    score_fork_rollout,
-    score_multimodal_bars,
-    score_translating_next,
-    translating_bar_cycle,
+"""ParticleStream: sequential online and generalized batched streaming recipes on ParticleGAN.
+
+Recipe inspection (:mod:`particlestream.recipes`) is strictly Torch-free.
+Torch-backed modules are loaded lazily on attribute access so CLI tools can
+inspect ``particlestream`` recipes without importing PyTorch.
+"""
+from __future__ import annotations
+
+import importlib
+from importlib.metadata import PackageNotFoundError, version as _version
+
+from .recipes import (
+    DEFAULT_STREAM_RECIPE,
+    StreamRecipe,
+    get_stream_recipe,
+    get_stream_recipe_fields,
+    list_stream_recipes,
 )
 
+try:
+    __version__ = _version("particlestream")
+except PackageNotFoundError:  # uninstalled source checkout
+    __version__ = "0+unknown"
+
+_LAZY_EXPORTS: dict[str, tuple[str, str]] = {
+    # Legacy single-stream (8x8) models, memory, trainers, and priors
+    "FastWeightMemory": (".models", "FastWeightMemory"),
+    "StreamImageCritic": (".models", "StreamImageCritic"),
+    "StreamImageGenerator": (".models", "StreamImageGenerator"),
+    "OnlineSession": (".online", "OnlineSession"),
+    "CausalStateMemory": (".memory", "CausalStateMemory"),
+    "make_stream_memory": (".memory", "make_stream_memory"),
+    "TransportGANTrainer": (".transport", "TransportGANTrainer"),
+    "FeatureConditionalReconstruction": (".feature_prior", "FeatureConditionalReconstruction"),
+    "GAILConditionalReconstruction": (".gail_prior", "GAILConditionalReconstruction"),
+    "ResidualFeatureConditionalReconstruction": (".residual_prior", "ResidualFeatureConditionalReconstruction"),
+    "SubspaceResidualConditionalReconstruction": (".subspace_prior", "SubspaceResidualConditionalReconstruction"),
+    # Generalized domain-agnostic [B, ...] functional memories and vector priors
+    "FunctionalFastWeightMemory": (".functional_memory", "FunctionalFastWeightMemory"),
+    "FunctionalCausalStateMemory": (".functional_memory", "FunctionalCausalStateMemory"),
+    "VectorFeatureConditionalPrior": (".vector_priors", "VectorFeatureConditionalPrior"),
+    "VectorGAILConditionalPrior": (".vector_priors", "VectorGAILConditionalPrior"),
+    # Benchmarks and streams
+    "CIRCLE_WAYPOINTS": (".challenges", "CIRCLE_WAYPOINTS"),
+    "SQUARE_WAYPOINTS": (".challenges", "SQUARE_WAYPOINTS"),
+    "CircleOrbitStream": (".challenges", "CircleOrbitStream"),
+    "SquareCircleCycleStream": (".challenges", "SquareCircleCycleStream"),
+    "circle_orbit_coords": (".challenges", "circle_orbit_coords"),
+    "circle_orbit_templates": (".challenges", "circle_orbit_templates"),
+    "extract_circle_coords": (".challenges", "extract_circle_coords"),
+    "render_circle_orbit_gif": (".challenges", "render_circle_orbit_gif"),
+    "render_square_circle_cycle_gif": (".challenges", "render_square_circle_cycle_gif"),
+    "score_circle_orbit": (".challenges", "score_circle_orbit"),
+    "score_square_circle_cycle": (".challenges", "score_square_circle_cycle"),
+    "square_orbit_coords": (".challenges", "square_orbit_coords"),
+    "square_orbit_templates": (".challenges", "square_orbit_templates"),
+    "ForkStream": (".streams", "ForkStream"),
+    "SequentialBarsStream": (".streams", "SequentialBarsStream"),
+    "TranslatingBarStream": (".streams", "TranslatingBarStream"),
+    "bars4_templates": (".streams", "bars4_templates"),
+    "fork_templates": (".streams", "fork_templates"),
+    "score_fork_rollout": (".streams", "score_fork_rollout"),
+    "score_multimodal_bars": (".streams", "score_multimodal_bars"),
+    "score_translating_next": (".streams", "score_translating_next"),
+    "translating_bar_cycle": (".streams", "translating_bar_cycle"),
+}
+
 __all__ = [
-    "CIRCLE_WAYPOINTS",
-    "SQUARE_WAYPOINTS",
-    "CircleOrbitStream",
-    "SquareCircleCycleStream",
-    "FastWeightMemory",
-    "OnlineSession",
-    "CausalStateMemory",
-    "make_stream_memory",
-    "TransportGANTrainer",
-    "FeatureConditionalReconstruction",
-    "ForkStream",
-    "SequentialBarsStream",
-    "StreamImageCritic",
-    "StreamImageGenerator",
-    "TranslatingBarStream",
-    "bars4_templates",
-    "circle_orbit_coords",
-    "circle_orbit_templates",
-    "extract_circle_coords",
-    "fork_templates",
-    "render_circle_orbit_gif",
-    "render_square_circle_cycle_gif",
-    "score_circle_orbit",
-    "score_fork_rollout",
-    "score_multimodal_bars",
-    "score_square_circle_cycle",
-    "score_translating_next",
-    "square_orbit_coords",
-    "square_orbit_templates",
-    "translating_bar_cycle",
+    "DEFAULT_STREAM_RECIPE",
+    "StreamRecipe",
+    "get_stream_recipe",
+    "get_stream_recipe_fields",
+    "list_stream_recipes",
+    *_LAZY_EXPORTS.keys(),
 ]
+
+
+def __getattr__(name: str):
+    target = _LAZY_EXPORTS.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module_name, attr_name = target
+    module = importlib.import_module(module_name, __name__)
+    value = getattr(module, attr_name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))

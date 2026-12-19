@@ -6,12 +6,14 @@ The inventory is the only ranked leaderboard; family pages explain exact recipes
 from __future__ import annotations
 
 from collections import defaultdict
+from importlib.metadata import version
 import json
 from pathlib import Path
 
 from particlegan_forge import atomic_text
 from particlegan_forge.tiers import resolve_device
 
+from .family_documentation import FAMILY_DOCUMENTATION, TRAINING_DETAILS, validate_family_documentation
 from .online import validate_execution_policy
 
 
@@ -62,6 +64,38 @@ METHODS = {
         "trains the image decoder. Serving receives neither the current target nor stored images, "
         "and this policy uses no generator-center probes.",
         "feature_prior.py",
+    ),
+    "ResidualPrior-BCAP": (
+        "ResidualPrior-BCAP replaces FeaturePrior-BCAP's nearest-neighbor context lookup on unseen "
+        "states with a closed-form online Sherman-Morrison RLS affine predictor, a precision-weighted "
+        "Mahalanobis spike-and-slab prototype posterior, and an empirical-Bayes kernel-gated live "
+        "residual quantile transform, paired with a Markov bottleneck penalty on direct generator "
+        "context-shortcut weights. All statistics live in detached buffers updated strictly after "
+        "successful batch_size=1 arrivals without replay, generator probes, or target retention.",
+        "residual_prior.py",
+    ),
+    "GAIL-BCAP": (
+        "GAIL-BCAP adapts stabilized generative adversarial imitation control to strict batch-one "
+        "online world modeling. A Hinge critic with BCAP input-gradient capping pairs on the "
+        "generator with a prioritized reconstruction anchor and a bounded sigmoid critic style "
+        "bonus (canceling unbounded linear generator slopes), modulated by a causal discounted "
+        "return advantage baseline and entropy-regularized categorical outcome quantiles. Unseen "
+        "contexts extrapolate through a detached Sherman-Morrison associative fast-weight operator "
+        "(radial distance-blended or precision-weighted Mahalanobis spike-and-slab with kernel-gated "
+        "residual quantiles, Markov context-bypass regularization, precision-whitened Gram-Schmidt "
+        "innovation subspaces, Matérn-3/2 kernel ridge residuals, causal Dirichlet-Sobolev and "
+        "wavepacket shift-equivariant calibration, and causal primal-dual Schedule-Free "
+        "generator optimization) without storing or replaying frames.",
+        "gail_prior.py",
+    ),
+    "SubspacePrior-BCAP": (
+        "SubspacePrior-BCAP replaces blind fixed 8×64 random projection on the leading six latent "
+        "coordinates with a causally anchored two-pass Gram-Schmidt innovation subspace scaled once at "
+        "discovery by precision-whitening gains, paired with a 2-row deterministic Johnson-Lindenstrauss "
+        "tail and a semiparametric global RLS plus unquantized Nadaraya-Watson kernel-ridge residual "
+        "prior. This eliminates random-projection nullspace loss and 1:1 MoG Wiener attenuation on "
+        "millimetre physical micro-displacements without retroactive coordinate drift or stored frames.",
+        "subspace_prior.py",
     ),
 }
 
@@ -135,7 +169,40 @@ def _receipt(workspace, outcome):
     return json.loads(path.read_text()) if path.is_file() else None
 
 
-def _evidence(workspace, candidate, task, outcome, device):
+def _load_hf_gif_links(reports_dir: Path) -> dict[tuple[str, str], str]:
+    """Return ``(candidate_id, task_id) -> HF resolve URL`` when a verified live HF receipt exists."""
+    receipt_path = reports_dir / "publications/inventory-latest.json"
+    media_path = reports_dir / "leaderboard-media-index.json"
+    if not receipt_path.is_file() or not media_path.is_file():
+        return {}
+    try:
+        rec = json.loads(receipt_path.read_text(encoding="utf-8"))
+        media = json.loads(media_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    rev = rec.get("hf_revision")
+    repo = rec.get("repo") or media.get("hf_repo") or "HyperGAN/particlestream-forge-evidence"
+    if rec.get("dry_run") or not isinstance(rev, str) or len(rev) != 40:
+        return {}
+    links: dict[tuple[str, str], str] = {}
+    for item in media.get("items") or ():
+        if not isinstance(item, dict):
+            continue
+        cid, tid, rel = item.get("candidate_id"), item.get("task_id"), item.get("gif_relpath")
+        if isinstance(cid, str) and isinstance(tid, str) and isinstance(rel, str) and rel.strip():
+            links[(cid, tid)] = f"https://huggingface.co/datasets/{repo}/resolve/{rev}/{rel.lstrip('/')}"
+    return links
+
+
+def _gif_href(workspace, candidate_id: str, task_id: str, goal_gif: str, hf_links: dict[tuple[str, str], str], *, family_page: bool) -> str:
+    if (workspace.reports_dir / goal_gif).is_file():
+        return f"../{goal_gif}" if family_page else goal_gif
+    if (candidate_id, task_id) in hf_links:
+        return hf_links[(candidate_id, task_id)]
+    return f"../{goal_gif}" if family_page else goal_gif
+
+
+def _evidence(workspace, candidate, task, outcome, device, hf_links=None):
     receipt = _receipt(workspace, outcome)
     links = []
     stamp = "—"
@@ -143,7 +210,8 @@ def _evidence(workspace, candidate, task, outcome, device):
         links.append(f"[receipt](../receipts/{device}/{candidate.id}/{task.id}.json)")
         stamp = receipt.get("completed_at", receipt.get("timestamp", "—"))
     if outcome.get("goal_gif"):
-        links.append(f"[goal.gif](../{outcome['goal_gif']})")
+        href = _gif_href(workspace, candidate.id, task.id, outcome["goal_gif"], hf_links or {}, family_page=True)
+        links.append(f"[goal.gif]({href})")
     readings = "; ".join(f"`{bound.metric}={outcome.get('live', {}).get(bound.metric, '—'):.5g}`"
                          if isinstance(outcome.get("live", {}).get(bound.metric), (int, float))
                          else f"`{bound.metric}=—`" for bound in task.thresholds)
@@ -161,17 +229,106 @@ def _evidence(workspace, candidate, task, outcome, device):
             terminal, readings, " · ".join(links) or "—", stamp]
 
 
-def _family_report(workspace, technique, members, declarations, qualifications, tasks, view, device):
+def _family_documentation_lines(technique, explanation, source, documentation):
+    doc = documentation.get(technique)
+    page = f"{slug(technique)}.md"
+    if doc is None:
+        return [
+            _anchor("technique-overview"),
+            "## Technique overview",
+            "",
+            explanation,
+            "",
+            f"[Implementation](../../../particlestream/{source}) · "
+            "[Protocol](../../../EXPERIMENTATION.md) · [Terminology](../../../RESEARCH_GLOSSARY.md)",
+            "",
+        ]
+    nav = [
+        f"[Implementation](../../../particlestream/{source})",
+        f"[Mathematical formulation]({page}#mathematical-formulation)",
+        f"[Simplified pseudocode]({page}#simplified-pseudocode)",
+        f"[Training details]({page}#training-details)",
+        "[Protocol](../../../EXPERIMENTATION.md)",
+        "[Terminology](../../../RESEARCH_GLOSSARY.md)",
+    ]
+    lines = [
+        _anchor("technique-overview"),
+        "## Technique overview",
+        "",
+        doc["overview"],
+        "",
+        " · ".join(nav),
+        "",
+        _anchor("mathematical-formulation"),
+        "## Mathematical formulation",
+        "",
+        doc["symbols"],
+        "",
+    ]
+    for equation in doc["equations"]:
+        lines.extend([
+            f"**{equation['label']}**",
+            "",
+            "$$",
+            equation["latex"],
+            "$$",
+            "",
+            equation["explanation"],
+            "",
+        ])
+    lines.extend([
+        _anchor("simplified-pseudocode"),
+        "## Simplified pseudocode",
+        "",
+        "```text",
+        *doc["pseudocode"],
+        "```",
+        "",
+        _anchor("training-details"),
+        "## Training details",
+        "",
+        *_table(
+            ["Characteristic", "Behavior"],
+            [[label, doc["training_details"][key]] for key, label in TRAINING_DETAILS],
+        ),
+        _anchor("configuration-differences"),
+        "## Configuration differences",
+        "",
+        *[f"- {note}" for note in doc["configuration_notes"]],
+        "",
+        "<details>",
+        "<summary>Implementation and recipe sources</summary>",
+        "",
+        "These links support the explanation. Recorded results below remain bound to their own executed source.",
+        "",
+        *[f"- [{src}](../../../{src})" for src in doc["sources"]],
+        "",
+        "</details>",
+        "",
+    ])
+    return lines
+
+
+def _family_report(workspace, technique, members, declarations, qualifications, tasks, view, device, documentation, hf_links=None):
     explanation, source = METHODS.get(technique, (f"Declared {technique} training family.", "tier1.py"))
-    lines = [f"# {technique}", "", "[← Technique leaderboard](../technique-inventory.md)", "",
-             explanation, "", f"[Implementation](../../../particlestream/{source}) · "
-             "[Protocol](../../../EXPERIMENTATION.md) · [Terminology](../../../RESEARCH_GLOSSARY.md)", "",
-             "Each section describes one exact global recipe. Configuration and parent deltas come from "
-             "the declarations; results come from Forge's current source-bound receipts. Required and "
-             "stretch evidence stay separate. A final metric can meet its gate while the sustained verdict "
-             "fails: every one of the last five checks must pass.", "",
-             "The installed engine is pinned to ParticleGAN/Forge 0.9.7. Older version or replay wording "
-             "in declaration history describes provenance; the effective configuration below controls execution.", ""]
+    doc = documentation.get(technique)
+    lines = [
+        "<!-- Generated Forge family report -->",
+        "",
+        f"# {technique}",
+        "",
+        "[← Technique leaderboard](../technique-inventory.md)",
+        "",
+        *_family_documentation_lines(technique, explanation, source, documentation),
+        "Each section below describes one exact global recipe. Configuration and parent deltas come from "
+        "the declarations; results come from Forge's current source-bound receipts. Required and "
+        "stretch evidence stay separate. A final metric can meet its gate while the sustained verdict "
+        "fails: every one of the last five checks must pass.",
+        "",
+        f"ParticleGAN/Forge {version('particlegan')} generated this report. "
+        "Each receipt records the engine used for training. The configuration below controls new runs.",
+        "",
+    ]
     for candidate in members:
         try:
             validate_execution_policy(candidate)
@@ -231,15 +388,41 @@ def _family_report(workspace, technique, members, declarations, qualifications, 
                 if not outcomes:
                     continue
                 lines.extend([_anchor(f"{candidate.id}-tier-{tier}-{role}"), f"#### Tier {tier} {role}", ""])
-                rows = [_evidence(workspace, candidate, tasks[tid], outcome, device) for tid, outcome in outcomes]
+                rows = [_evidence(workspace, candidate, tasks[tid], outcome, device, hf_links=hf_links) for tid, outcome in outcomes]
                 lines.extend(_table(["Task and gates", "Verdict", "Terminal checks", "Final gate readings / failure", "Evidence", "Completed UTC"], rows))
         lines.extend([f"Reproduce this exact global recipe on every task: `particlestream compare --all-tasks "
                       f"--candidate {candidate.id} --device {device}`.", ""])
+    lines.extend([
+        _anchor("refresh"),
+        "## Refresh",
+        "",
+        "```sh",
+        f"particlestream compile --device {device}",
+        "```",
+        "",
+        "This page is generated alongside the leaderboard from committed source-bound receipts and declarations; "
+        "editing a generated page cannot change a verdict or earn qualification.",
+        "",
+    ])
+    if doc is not None:
+        lines.extend([_anchor("references"), "## References", ""])
+        if not doc["references"]:
+            lines.extend([
+                "This technique is repository-specific; no dedicated paper reference is declared. "
+                "Its implementation and recipe sources are linked above.",
+                "",
+            ])
+        else:
+            lines.extend([f"- [{ref['title']}]({ref['url']}). {ref['component']}" for ref in doc["references"]])
+            lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
 
 def compile_linked_reports(workspace, *, view_id=None, device=None, seed=0):
     """Write the sole inventory plus linked explanatory family pages."""
+    repo_root = workspace.root if (workspace.root / "particlestream").is_dir() else None
+    documentation = validate_family_documentation(repo_root)
+    hf_links = _load_hf_gif_links(workspace.reports_dir)
     device = resolve_device(device)
     views = workspace.load_views()
     view = views[view_id] if view_id else next(iter(views.values()))
@@ -329,6 +512,64 @@ def compile_linked_reports(workspace, *, view_id=None, device=None, seed=0):
                           f"recipe is [`{best.id}`]({_recipe_link(best)}), with {p}/{total} required "
                           f"passes ({measured} measured). Complete missing evidence and address the recorded "
                           "failures without changing gates or selecting recipes per task.", ""])
+    has_theory_graph = (
+        (workspace.configs_dir / "capabilities.json").is_file()
+        and (workspace.configs_dir / "theory.json").is_file()
+    )
+    if has_theory_graph:
+        from .theory_graph import (
+            audit_theory_graph,
+            build_capability_matrix,
+            render_capability_matrix_markdown,
+            render_theory_hub_markdown,
+        )
+
+        lb_hint = {
+            "families": {
+                candidate.technique: {
+                    "candidate_id": candidate.id,
+                    "tasks": {
+                        tid: outcome["status"]
+                        for tid, outcome in _outcomes(qualifications[candidate.id])
+                    },
+                }
+                for candidate in representatives
+            }
+        }
+        matrix = build_capability_matrix(workspace.root, leaderboard=lb_hint)
+        audit = audit_theory_graph(workspace.root)
+        lines.extend([render_capability_matrix_markdown(matrix).rstrip(), ""])
+        summary = audit.get("summary", {})
+        gaps = audit.get("gaps", {})
+        lines.extend([
+            "## Theory Alignment & Open Discovery Gaps",
+            "",
+            "[Theory Hub](THEORY_HUB.md) · [Pure Theory](../../docs/theory.md) · "
+            "[Empirical Learnings](../../docs/theory-learnings.md) · "
+            "[Agent Loops](../../docs/agent-loops/README.md)",
+            "",
+            f"- **Graph audit:** `{'OK' if audit.get('ok') else 'ERRORS'}` "
+            f"({summary.get('principles', 0)} principles · {summary.get('theories', 0)} theories · "
+            f"{summary.get('capabilities', 0)} capabilities · {summary.get('tasks', 0)} tasks · "
+            f"{summary.get('isolated_edges', 0)} isolating edges)",
+            f"- **Unisolated capabilities ({len(gaps.get('unisolated_capabilities', []))}):** "
+            + (", ".join(f"`{c}`" for c in gaps.get("unisolated_capabilities", [])) or "_none_"),
+            f"- **Unexercised capabilities ({len(gaps.get('unexercised_capabilities', []))}):** "
+            + (", ".join(f"`{c}`" for c in gaps.get("unexercised_capabilities", [])) or "_none_"),
+            f"- **Unexplained capabilities ({len(gaps.get('unexplained_capabilities', []))}):** "
+            + (", ".join(f"`{c}`" for c in gaps.get("unexplained_capabilities", [])) or "_none_"),
+            f"- **Untested theories ({len(gaps.get('untested_theories', []))}):** "
+            + (", ".join(f"`{t}`" for t in gaps.get("untested_theories", [])) or "_none_"),
+            f"- **Contested theories ({len(gaps.get('contested_theories', []))}):** "
+            + (", ".join(f"`{t}`" for t in gaps.get("contested_theories", [])) or "_none_"),
+            "",
+            "Run `particlestream theory audit` and `particlestream discover backlog` to inspect or close open gaps.",
+            "",
+        ])
+        atomic_text(
+            workspace.reports_dir / "THEORY_HUB.md",
+            render_theory_hub_markdown(workspace.root, audit=audit, matrix=matrix),
+        )
     lines.extend(["## Historical declarations", "",
                   "These declarations are read-only because they lack the explicit no-replay policy "
                   "required by the current executor. Their saved artifacts remain available; stale "
@@ -355,7 +596,8 @@ def compile_linked_reports(workspace, *, view_id=None, device=None, seed=0):
             outcome = qualifications[candidate.id]["tiers"][assignment.qualification_tier]["tasks"][task.id]
             evidence = f"[details]({_recipe_link(candidate, f'-tier-{assignment.qualification_tier}-{assignment.importance}')})"
             if outcome.get("goal_gif"):
-                evidence += f" · [goal.gif]({outcome['goal_gif']})"
+                href = _gif_href(workspace, candidate.id, task.id, outcome["goal_gif"], hf_links, family_page=False)
+                evidence += f" · [goal.gif]({href})"
             terminal = f"{outcome.get('terminal_passing', 0)}/{task.minimum_stable_checks}" if outcome["status"] != "NOT_RUN" else "—"
             rows.append([f"[`{candidate.id}`]({_recipe_link(candidate)})", outcome["status"], terminal, evidence])
         lines.extend(_table(["Recipe", "Verdict", "Terminal checks", "Evidence"], rows))
@@ -366,13 +608,16 @@ def compile_linked_reports(workspace, *, view_id=None, device=None, seed=0):
                   f"# Regenerate this inventory and every linked explanation without training:",
                   f"particlestream compile --device {device}", "```", "",
                   "[Protocol](../../EXPERIMENTATION.md) · [Task contracts](EXPERIMENTS_BY_TIER.md) · "
-                  "[Experiment memory](EXPERIMENT_MEMORY.md) · [Historical interpretation](research-notes.md)", ""])
+                  "[Theory Hub](THEORY_HUB.md) · [Experiment memory](EXPERIMENT_MEMORY.md) · "
+                  "[Historical interpretation](research-notes.md)", ""])
     atomic_text(workspace.reports_dir / "technique-inventory.md", "\n".join(lines).rstrip() + "\n")
     family_paths = []
     for technique in sorted({c.technique for c in declarations.values()}):
         members = [c for c in online if c.technique == technique]
         members += sorted([c for c in historical if c.technique == technique], key=lambda c: c.id)
         path = workspace.reports_dir / f"families/{slug(technique)}.md"
-        atomic_text(path, _family_report(workspace, technique, members, declarations, qualifications, tasks, view, device))
+        atomic_text(path, _family_report(
+            workspace, technique, members, declarations, qualifications, tasks, view, device, documentation, hf_links=hf_links
+        ))
         family_paths.append(str(path))
     return family_paths

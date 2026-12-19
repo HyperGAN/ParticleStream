@@ -1,0 +1,90 @@
+name: ParticleStream release
+
+on:
+  pull_request:
+    branches: [develop, master]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test package and installed CLI
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'release' && '0' || '1' }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Check the release tag and source
+        if: github.event_name == 'release'
+        run: |
+          git merge-base --is-ancestor HEAD origin/master
+          python - <<'PY'
+          import os, tomllib
+          from pathlib import Path
+          project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
+          if project["name"] != "particlestream" or os.environ["GITHUB_REF"] != f"refs/tags/v{project['version']}":
+              raise SystemExit("The GitHub release tag must match the ParticleStream package version")
+          PY
+      - name: Build both distributions and check metadata
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+      - name: Install the wheel with CPU PyTorch
+        run: |
+          wheel=("$GITHUB_WORKSPACE"/dist/*.whl)
+          cd "$RUNNER_TEMP"
+          python -m pip install 'torch>=2.13,<3' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install "${wheel[0]}[dev,hf,robotics]"
+          python -m pip check
+      - name: Test the installed CLI outside the source tree
+        run: |
+          cd "$(mktemp -d)"
+          particlestream --version
+          particlestream bootstrap
+          particlestream validate
+          particlestream theory audit --strict
+          particlestream controls
+      - name: Check the repository and run the full suite
+        run: |
+          python scripts/check_repo_bloat.py --summary
+          xvfb-run -a python -m pytest -q
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: distributions
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish tested files to PyPI
+    if: github.repository == 'HyperGAN/ParticleStream' && github.event_name == 'release' && !github.event.release.prerelease
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/particlestream/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

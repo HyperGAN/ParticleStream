@@ -22,6 +22,7 @@
 | `single_stream_stability` | 2 | `seq_robotics_fetch_pick_and_place` | `stretch` | 1 | 32 | 480 | `mog` (σ=0.025) | `position_delta_rmse_m<=0.005`, `relative_mse<=0.8`, `moving_direction_accuracy>=0.75`, `finite_fraction==1.0` |
 | `single_stream_stability` | 2 | `seq_robotics_hand_reach` | `stretch` | 1 | 32 | 480 | `mog` (σ=0.025) | `position_delta_rmse_m<=0.005`, `relative_mse<=0.8`, `moving_direction_accuracy>=0.75`, `finite_fraction==1.0` |
 | `single_stream_stability` | 3 | `seq_minimal_velocity_extrapolation` | `stretch` | 1 | 32 | 384 | `mog` (σ=0.025) | `interpolation_centroid_rmse<=0.01`, `interpolation_speed_error<=0.01`, `interpolation_raw_rmse<=0.12`, `interpolation_point_validity==1.0`, `interpolation_direction_accuracy==1.0`, `extrapolation_centroid_rmse<=0.01`, `extrapolation_speed_error<=0.01`, `extrapolation_raw_rmse<=0.12`, `extrapolation_point_validity==1.0`, `extrapolation_direction_accuracy==1.0` |
+| `single_stream_stability` | 3 | `seq_rollout_planar_body_closed_loop` | `stretch` | 1 | 32 | 480 | `mog` (σ=0.025) | `rollout_position_rmse_m<=0.015`, `horizon_relative_mse<=0.15`, `contact_consistency>=0.85`, `finite_fraction==1.0` |
 
 ## Declared Evaluation Contracts
 
@@ -47,10 +48,11 @@
 | `seq_robotics_fetch_reach` | `deterministic_orthogonal` | `enumerated_prior_clean` | 24 (20..480) | last 5: [400, 420, 440, 460, 480] | 300 |
 | `seq_robotics_fetch_slide` | `deterministic_orthogonal` | `enumerated_prior_clean` | 24 (20..480) | last 5: [400, 420, 440, 460, 480] | 300 |
 | `seq_robotics_hand_reach` | `deterministic_orthogonal` | `enumerated_prior_clean` | 24 (20..480) | last 5: [400, 420, 440, 460, 480] | 300 |
+| `seq_rollout_planar_body_closed_loop` | `deterministic_orthogonal` | `enumerated_prior_clean` | 24 (20..480) | last 5: [400, 420, 440, 460, 480] | 300 |
 
 ## Minimal and robotics probe sampling
 
-ParticleGAN/Forge 0.9.7 writes the generic `enumerated_prior_clean` label in its evaluation schema. For these probes, `host_definition.sampling` and the matching receipt artifact specify the actual latent law. All generated outputs omit additional output noise.
+ParticleGAN/Forge 0.18.0 writes the generic `enumerated_prior_clean` label in its evaluation schema. For these probes, `host_definition.sampling` and the matching receipt artifact specify the actual latent law. All generated outputs omit additional output noise.
 
 | Task | Latent law | Rows per case |
 | --- | --- | --- |
@@ -64,3 +66,4 @@ ParticleGAN/Forge 0.9.7 writes the generic `enumerated_prior_clean` label in its
 | `seq_robotics_fetch_reach` | `four_clean_centers_v1` | 4 |
 | `seq_robotics_fetch_slide` | `four_clean_centers_v1` | 4 |
 | `seq_robotics_hand_reach` | `four_clean_centers_v1` | 4 |
+| `seq_rollout_planar_body_closed_loop` | `four_clean_centers_v1` | 4 |

@@ -1,6 +1,7 @@
 """Full-suite orchestration and safe resume, without launching any training."""
 from __future__ import annotations
 
+from importlib.metadata import version
 import json
 from pathlib import Path
 import shutil
@@ -11,7 +12,7 @@ from particlegan_forge import atomic_json, file_hash, stable_hash
 from particlegan_forge.tiers import adapter_source_digest
 from particlestream import refresh
 from particlestream.forge import StreamWorkspace
-from particlestream.suite import PRIMARY_VIEW, REGISTRY
+from particlestream.suite import ALL_TASKS, PRIMARY_VIEW, REGISTRY
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,6 +22,8 @@ CANDIDATE = "online-bcap-adam"
 @pytest.fixture
 def mocked_workspace(tmp_path, monkeypatch):
     shutil.copytree(ROOT / "configs/forge", tmp_path / "configs/forge")
+    (tmp_path / "docs").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / "docs/theory.md", tmp_path / "docs/theory.md")
     workspace = StreamWorkspace(tmp_path, registry=REGISTRY)
     calls, compile_calls, outcomes = [], [], {}
 
@@ -62,26 +65,27 @@ def load_audit(workspace):
     return json.loads((workspace.reports_dir / "refresh-audit.json").read_text())
 
 
-def test_default_refresh_measures_all_30_executable_recipes_and_20_tasks(mocked_workspace):
+def test_default_refresh_measures_all_executable_recipes_and_all_tasks(mocked_workspace):
     workspace, calls, _, _ = mocked_workspace
     result = refresh.refresh_all(workspace, PRIMARY_VIEW.id, device="cpu")
     audit = load_audit(workspace)
-    assert result["completed_runs"] == audit["planned_runs"] == 600
-    assert len(audit["candidates"]) == 30
+    expected_runs = 50 * len(ALL_TASKS)
+    assert result["completed_runs"] == audit["planned_runs"] == expected_runs
+    assert len(audit["candidates"]) == 50
     assert len(audit["historical_read_only"]) == 14
     assert all(cid.startswith("online-") for cid in audit["candidates"])
-    assert len(set(calls)) == len(calls) == 600
+    assert len(set(calls)) == len(calls) == expected_runs
     assert set(audit["tasks"]) == set(workspace.load_tasks())
     assert audit["completed_at"] is not None
     assert audit["sessions"][0]["device_name"] == "cpu"
-    assert audit["sessions"][0]["particlegan_version"] == "0.9.7"
+    assert audit["sessions"][0]["particlegan_version"] == version("particlegan")
 
 
 def test_numerical_failures_measure_higher_tiers_without_changing_qualification(mocked_workspace):
     workspace, calls, _, _ = mocked_workspace
     before = workspace.load_views()[PRIMARY_VIEW.id].to_dict()
     result = refresh.refresh_all(workspace, PRIMARY_VIEW.id, device="cpu", candidates=[CANDIDATE])
-    assert result["completed_runs"] == len(calls) == 20
+    assert result["completed_runs"] == len(calls) == len(ALL_TASKS)
     assert workspace.load_views()[PRIMARY_VIEW.id].to_dict() == before
     qualification = workspace.qualify(CANDIDATE, PRIMARY_VIEW.id, device="cpu")
     assert qualification["status"] == "FAIL"
@@ -97,8 +101,8 @@ def test_repeated_candidate_selection_runs_each_pair_once(mocked_workspace):
     workspace, calls, _, _ = mocked_workspace
     result = refresh.refresh_all(workspace, PRIMARY_VIEW.id, device="cpu",
                                  candidates=[CANDIDATE, CANDIDATE])
-    assert result["completed_runs"] == len(calls) == 20
-    assert load_audit(workspace)["planned_runs"] == 20
+    assert result["completed_runs"] == len(calls) == len(ALL_TASKS)
+    assert load_audit(workspace)["planned_runs"] == len(ALL_TASKS)
 
 
 def test_explicit_historical_recipe_rejected_before_any_execution(mocked_workspace):
@@ -150,7 +154,7 @@ def test_resume_skips_only_unchanged_receipts_and_gifs_with_current_bindings(moc
 
     refresh.refresh_all(workspace, PRIMARY_VIEW.id, device="cpu", candidates=[CANDIDATE], resume=True)
     assert calls == [(CANDIDATE, tid) for tid in task_ids[:3]]
-    assert len(load_audit(workspace)["runs"]) == 20
+    assert len(load_audit(workspace)["runs"]) == len(ALL_TASKS)
 
 
 def test_resume_clears_completed_timestamp_before_a_failed_rerun(mocked_workspace):
@@ -167,7 +171,7 @@ def test_resume_clears_completed_timestamp_before_a_failed_rerun(mocked_workspac
     assert calls == [(CANDIDATE, task_id)]
     audit = load_audit(workspace)
     assert audit["completed_at"] is None
-    assert len(audit["runs"]) == 19
+    assert len(audit["runs"]) == len(ALL_TASKS) - 1
 
 
 def test_resume_rejects_changed_declarations_before_any_execution(mocked_workspace):
