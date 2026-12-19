@@ -1,4 +1,4 @@
-"""Domain-agnostic batched conditional prior manipulators for ParticleGAN >= 0.18.1.
+"""Domain-agnostic batched conditional prior manipulators for ParticleGAN.
 
 Generalizes ParticleStream's ``FeatureConditionalReconstruction`` and
 ``GAILConditionalReconstruction`` to:

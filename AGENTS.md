@@ -4,7 +4,7 @@ Read [reports/forge/EXPERIMENT_MEMORY.md](reports/forge/EXPERIMENT_MEMORY.md), [
 - Do not run seed-only experiments (protocol seed is `0`).
 - Be token efficient and keep logs easy to tail (`runs/forge/events.jsonl`, `runs/forge/loop-events.jsonl`).
 - Use one global recipe across tasks; declare recipe deltas explicitly.
-- Every task must execute through `particlegan==0.18.0` and `particlegan_forge`, declare numerical pass/fail gates, validate with oracle and destructive controls, and produce an actual-training `goal.gif`.
+- Every task must execute through `particlegan==0.19.0` and `particlegan_forge`, declare numerical pass/fail gates, validate with oracle and destructive controls, and produce an actual-training `goal.gif`.
 - Keep the `Theory -> Capability <- Task` graph clean (`particlestream validate`, `particlestream theory audit`): zero mechanism bleed in `configs/forge/capabilities.json` or pure `docs/theory.md`, zero direct task->theory tags, and inline `capabilities` + `isolation_metrics` on tasks.
 - Use the 4 closed agent discovery loops (`particlestream discover backlog`, `particlestream loop prompt|log|history`, `particlestream study ...`) to discover experiments, capabilities, theory revisions, and recipe hill-climbs.
 - Only keep one generated leaderboard per goal (`reports/forge/technique-inventory.md`, with embedded Capability Matrix and companion `reports/forge/THEORY_HUB.md`).

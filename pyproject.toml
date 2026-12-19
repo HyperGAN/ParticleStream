@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "particlestream"
-version = "0.2.0"
-description = "Single-stream (batch_size=1) sequential image and world-model experiments built on particlegan and particlegan_forge"
-readme = "EXPERIMENTATION.md"
+version = "0.3.0"
+description = "Streaming memory, conditional priors and sequential world-model benchmarks for ParticleGAN"
+readme = "docs/pypi.md"
 requires-python = ">=3.11"
 dependencies = [
-    "particlegan>=0.18.1,<0.19",
+    "particlegan>=0.19.0,<0.20",
     "torch>=2.13,<3",
     "numpy>=1.26,<3",
     "matplotlib>=3.8,<4",
@@ -24,10 +24,27 @@ hf = ["huggingface_hub>=0.30,<3", "pyarrow>=17"]
 [project.scripts]
 particlestream = "particlestream.forge:main"
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["particlestream", "particlestream.*"]
-namespaces = false
+[project.urls]
+Repository = "https://github.com/HyperGAN/ParticleStream"
+Documentation = "https://github.com/HyperGAN/ParticleStream/blob/master/EXPERIMENTATION.md"
+Changelog = "https://github.com/HyperGAN/ParticleStream/blob/master/CHANGELOG.md"
+Issues = "https://github.com/HyperGAN/ParticleStream/issues"
+
+[tool.setuptools]
+packages = ["particlestream", "particlestream._workspace", "configs.forge.ideas"]
+package-dir = {"particlestream._workspace" = "."}
+include-package-data = false
+
+[tool.setuptools.package-data]
+# The source-bound Tier 1 adapter reads these three parents relative to the
+# package's parent directory. Keep its bytes and historical receipt hashes intact.
+"configs.forge.ideas" = ["stream-bcap-adam.json", "stream-bispf-early.json", "stream-ka2-ready.json"]
+"particlestream._workspace" = [
+    "configs/forge/ideas/*.json",
+    "configs/forge/capabilities.json",
+    "configs/forge/theory.json",
+    "docs/theory.md",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
