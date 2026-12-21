@@ -253,3 +253,9 @@ See [`reports/forge/technique-inventory.md`](reports/forge/technique-inventory.m
 - [`EXPERIMENTATION.md`](EXPERIMENTATION.md) — Protocol rules, task/recipe ownership, and CLI usage.
 - [`RESEARCH_GLOSSARY.md`](RESEARCH_GLOSSARY.md) — Definitions of trainer formulations (`BCAP`, `BISPF`, `KA2`), priors, and metrics.
 - [`DEAD_ENDS.md`](DEAD_ENDS.md) — Documented negative results and dead-end hypotheses.
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).
