@@ -409,12 +409,14 @@ def test_unconditional_context_dim_zero_and_gail_hinge_cancel_linear_gan():
 
 
 @pytest.mark.parametrize("preset", ["feature_prior", "gail_core"])
-def test_single_arrival_unified_v21_trainer_with_stream_prior(preset):
+def test_single_arrival_unified_v22_trainer_with_stream_prior(preset):
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(0)
         stream = get_stream_recipe(preset)
+        assert stream.base_recipe == "unified_v22"
         recipe = get_recipe(stream.base_recipe, batch_size=1, total_steps=3,
                             z_dim=8, num_particles=32, prior_kind="mog")
+        assert recipe.effective_critic_formulation == "unified_v22"
         manip = stream.make_prior_manipulator(target_dim=16, context_dim=8)
         prior = ManipulatedPrior(recipe.make_prior(), [manip])
         gen = nn.Sequential(nn.Linear(8, 32), nn.LeakyReLU(0.2), nn.Linear(32, 16))

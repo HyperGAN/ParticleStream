@@ -66,7 +66,16 @@ assert "torch" not in sys.modules
 def test_all_presets_roundtrip_and_build_expected_components():
     presets = list_stream_recipes()
     assert DEFAULT_STREAM_RECIPE in presets
-    assert {"stateful_unified_v20", "feature_prior", "gail_core"}.issubset(set(presets))
+    assert {
+        "stateful_unified_v20",
+        "fast_weight_unified_v20",
+        "stateful_unified_v21",
+        "fast_weight_unified_v21",
+        "stateful_unified_v22",
+        "fast_weight_unified_v22",
+        "feature_prior",
+        "gail_core",
+    }.issubset(set(presets))
 
     for preset in presets:
         fields = get_stream_recipe_fields(preset)
@@ -92,19 +101,22 @@ def test_all_presets_roundtrip_and_build_expected_components():
             assert isinstance(manip, VectorGAILConditionalPrior)
 
 
-def test_unified_defaults_track_particlegan_and_preserve_v20():
+def test_unified_defaults_track_particlegan_and_preserve_previous_versions():
     from particlegan import get_recipe
 
-    assert DEFAULT_STREAM_RECIPE == "stateful_unified_v21"
+    assert DEFAULT_STREAM_RECIPE == "stateful_unified_v22"
     assert get_stream_recipe() == StreamRecipe()
-    assert get_stream_recipe().base_recipe == get_recipe().effective_critic_formulation == "unified_v21"
+    assert get_stream_recipe().base_recipe == get_recipe().effective_critic_formulation == "unified_v22"
     for kind in ("stateful", "fast_weight"):
-        previous = get_stream_recipe(f"{kind}_unified_v20")
-        current = get_stream_recipe(f"{kind}_unified_v21")
-        assert previous.base_recipe == "unified_v20"
-        assert current == previous.replace(name=f"{kind}_unified_v21", base_recipe="unified_v21")
+        current = get_stream_recipe(f"{kind}_unified_v22")
+        assert current.base_recipe == "unified_v22"
+        for old_base in ("unified_v20", "unified_v21"):
+            previous = get_stream_recipe(f"{kind}_{old_base}")
+            assert previous.base_recipe == old_base
+            assert current == previous.replace(name=f"{kind}_unified_v22", base_recipe="unified_v22")
     for name in ("feature_prior", "gail_core"):
-        assert get_stream_recipe(name).base_recipe == "unified_v21"
+        assert get_stream_recipe(name).base_recipe == "unified_v22"
+        assert get_stream_recipe(name, base_recipe="unified_v21").base_recipe == "unified_v21"
         assert get_stream_recipe(name, base_recipe="unified_v20").base_recipe == "unified_v20"
 
 

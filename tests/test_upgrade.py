@@ -33,7 +33,7 @@ def test_cli_reports_installed_package_and_engine_versions(capsys):
 def test_both_public_namespaces_come_from_the_pinned_wheel():
     wheel = distribution("particlegan")
     parts = tuple(int(p) for p in wheel.version.split(".")[:3])
-    assert (0, 19, 0) <= parts < (0, 20, 0), wheel.version
+    assert (0, 20, 0) <= parts < (0, 21, 0), wheel.version
     direct_url = wheel.read_text("direct_url.json")
     editable_root = None
     if direct_url:
@@ -52,7 +52,7 @@ def test_both_public_namespaces_come_from_the_pinned_wheel():
 def test_pyproject_and_hf_optional_dependencies():
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
     deps = pyproject["project"]["dependencies"]
-    assert "particlegan>=0.19.0,<0.20" in deps
+    assert "particlegan>=0.20.0,<0.21" in deps
     assert "torch>=2.13,<3" in deps
     hf_deps = pyproject["project"]["optional-dependencies"]["hf"]
     assert any(d.startswith("huggingface_hub") for d in hf_deps)
