@@ -35,7 +35,7 @@ if str(REPO_ROOT) not in sys.path:
 
 DEFAULT_REPO_URL = "https://github.com/HyperGAN/ParticleStream.git"
 DEFAULT_VIEW = "single_stream_stability"
-DEFAULT_PARTICLEGAN_VERSION = "0.19.0"
+DEFAULT_PARTICLEGAN_VERSION = "0.20.0"
 DEFAULT_WORKERS = 2
 DEFAULT_GPU = "L4"
 PROTOCOL_SEED = 0

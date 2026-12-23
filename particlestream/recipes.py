@@ -14,7 +14,7 @@ import math
 from typing import Any
 
 
-_DEFAULT_BASE_RECIPE = "unified_v21"
+_DEFAULT_BASE_RECIPE = "unified_v22"
 DEFAULT_STREAM_RECIPE = f"stateful_{_DEFAULT_BASE_RECIPE}"
 
 VALID_MEMORY_KINDS = ("none", "fast_weight", "causal_state")
@@ -346,7 +346,7 @@ _STREAM_PRESETS: dict[str, dict[str, Any]] = {
     },
 }
 
-for _base in ("unified_v20", "unified_v21"):
+for _base in ("unified_v20", "unified_v21", "unified_v22"):
     _STREAM_PRESETS[f"stateful_{_base}"] = {
         "name": f"stateful_{_base}",
         "base_recipe": _base,
