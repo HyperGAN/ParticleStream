@@ -2,6 +2,8 @@
 
 All notable changes to ParticleStream are documented in this file.
 
+## [Unreleased](https://github.com/HyperGAN/ParticleStream/compare/v0.4.0...develop)
+
 ## [0.4.0](https://github.com/HyperGAN/ParticleStream/releases/tag/v0.4.0) - 2026-12-23
 
 - Support ParticleGAN `>=0.20.0,<0.21`. Colab workers install the tested lower bound, `0.20.0`.
