@@ -1230,3 +1230,105 @@ def test_rls_v3_support_gated_variance_gate_and_detached_recall_clamp():
     p_in = (torch.randn(2, 16, dtype=torch.float64) * 0.2 + 0.5).requires_grad_(True)
     p_tan = torch.randn(2, 16, dtype=torch.float64)
     assert _fwad_vs_revad_max_diff(lambda x: router.postprocess_generated(x), (p_in,), (p_tan,)) < 1e-10
+
+
+def test_v4_pure_quadratic_variance_gate_zero_norm_slot_rls_and_schema():
+    """Verify v4-pure quadratic var-gate, zero-norm/zero-softmax slot-RLS routing, and schema."""
+    # 1. Fail closed on invalid v4-pure kwargs
+    for bad in (
+        {"rls_var_power": 0},
+        {"slot_router_mode": "kmeans"},
+        {"slot_rls_d_k": 3},
+        {"slot_scale": 0.0},
+    ):
+        with pytest.raises(ValueError):
+            _make_prior(context_dim=0, **bad)
+
+    # 2. Unconditional context_dim==0: 4 discrete bar modes allocate 4 slots, quantile-balanced,
+    # immediate slot-RLS recall, zero buffer mutation in eval, and clean rollback on abort
+    model0, router0, prior0 = _make_prior(
+        context_dim=0,
+        target_dim=64,
+        rff_update_mode="rls",
+        rls_clamp_recall=True,
+        rls_var_tau=0.007,
+        rls_var_power=2,
+        slot_router_mode="slot_rls",
+        slot_rls_d_k=64,
+        slot_gate_init_bias=2.0,
+        contraction_mode="off",
+    )
+    assert router0.slot_copy_gate is not None
+    assert router0.penalty_weight == 0.0
+    assert prior0.has_regularizer is False
+
+    bars = bars4_templates()  # [4, 1, 8, 8]
+    for step_i in range(16):
+        bar = bars[step_i % 4 : step_i % 4 + 1]
+        _observe_step(router0, prior0, bar, fake_d=torch.full_like(bar, 0.5), fake_g=torch.full_like(bar, 0.5), seed=step_i)
+
+    assert int(router0.slot_count.item()) == 4
+    assert int(router0.slot_rls_writes.item()) == 16
+    assert router0.diagnostics()["observation_state_retained"] is False
+
+    saved = deepcopy(router0.state_dict())
+    router0.eval()
+    _, idx32 = prior0.sample(32, fixed_first_n=True)
+    assert len(idx32) == 32
+    flat_head = torch.full((32, 1, 8, 8), 0.5)
+    out32 = prior0.postprocess_generated(flat_head)
+    assert out32.shape == (32, 1, 8, 8) and torch.isfinite(out32).all()
+    # Each block of 8 particles corresponds to one of the 4 equal-count bars
+    matched_modes = set()
+    for p_i in range(32):
+        dists = [(out32[p_i] - bars[m]).square().mean().item() for m in range(4)]
+        best_m = int(min(range(4), key=lambda m: dists[m]))
+        assert dists[best_m] < 0.05
+        matched_modes.add(best_m)
+    assert matched_modes == {0, 1, 2, 3}
+    for key, val in router0.state_dict().items():
+        if isinstance(val, torch.Tensor):
+            assert torch.equal(val, saved[key]), f"Eval mutated buffer {key}"
+
+    # 3. Context-conditioned quadratic variance gate separates low-var deterministic vs fork
+    model1, router1, prior1 = _make_prior(
+        context_dim=16,
+        target_dim=64,
+        rff_update_mode="rls",
+        rff_omegas=(3.5, 4.0),
+        rff_d_k=64,
+        rls_clamp_recall=True,
+        rls_var_tau=0.007,
+        rls_var_power=2,
+        slot_router_mode="slot_rls",
+        slot_rls_d_k=64,
+        slot_gate_init_bias=2.0,
+        contraction_mode="off",
+    )
+    gen = torch.Generator().manual_seed(7)
+    ctx_fork = torch.randn(1, 16, generator=gen) * 0.5
+    model1.active_context.copy_(ctx_fork)
+    for step_i in range(10):
+        tgt = bars[0:1] if step_i % 2 == 0 else bars[1:2]
+        _observe_step(router1, prior1, tgt, fake_d=torch.full_like(tgt, 0.5), fake_g=torch.full_like(tgt, 0.5), seed=step_i)
+    _, hit_fork, hgate_fork = router1.recall_for_context(ctx_fork)
+    assert float(hgate_fork.max().item()) == 0.0
+    router1.eval()
+    prior1.sample(32, fixed_first_n=True)
+    out_fork = prior1.postprocess_generated(torch.full((32, 1, 8, 8), 0.5))
+    fork_modes = {int(min((0, 1), key=lambda m: (out_fork[i] - bars[m]).square().mean().item())) for i in range(32)}
+    assert fork_modes == {0, 1}
+
+    # 4. Validate v4-pure candidate JSON schema
+    v4_path = ROOT / "configs/forge/ideas/online-causal-contraction-v22-rls-v4-pure.json"
+    assert v4_path.is_file()
+    v4_spec = CandidateSpec.from_dict(json.loads(v4_path.read_text(encoding="utf-8")))
+    validate_execution_policy(v4_spec)
+    assert v4_spec.technique == "CausalContraction-GAN"
+    assert v4_spec.recipe_preset == "unified_v22"
+    tr = v4_spec.memory_policy["transport"]
+    assert tr["penalty_weight"] == 0.0 and tr["reconstruction_weight"] == 0.0
+    assert tr["rls_var_power"] == 2 and tr["rls_var_tau"] == pytest.approx(0.007)
+    assert tr["contraction_warmup_steps"] == 40
+    assert tr["slot_router_mode"] == "slot_rls"
+

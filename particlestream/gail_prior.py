@@ -95,6 +95,10 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
 
             filtered = {k: v for k, v in kwargs.items() if k != "contraction_prior"}
             return CausalContractionPrior(*args, **filtered)
+        if cls is GAILConditionalReconstruction and kwargs.get("hybrid_contraction_prior") is True:
+            from .hybrid_contraction_prior import HybridCausalContractionPrior
+
+            return object.__new__(HybridCausalContractionPrior)
         return super().__new__(cls)
 
     def __init__(
