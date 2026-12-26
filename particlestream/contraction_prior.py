@@ -198,7 +198,17 @@ class CausalContractionPrior(CompetitiveReconstruction):
         "rls_p_cap_mult",
         "rls_clamp_recall",
         "rls_var_tau",
+        "rls_var_power",
         "rls_var_min_leverage",
+        "slot_router_mode",
+        "slot_scale",
+        "slot_tol_sq",
+        "ctx_bucket_tol_sq",
+        "ctx_bucket_capacity",
+        "slot_rls_d_k",
+        "slot_rls_omega",
+        "slot_rls_reg",
+        "slot_gate_init_bias",
         "rff_omegas",
         "rff_d_k",
         "rff_gamma",
@@ -251,7 +261,17 @@ class CausalContractionPrior(CompetitiveReconstruction):
         rls_p_cap_mult: float = 10.0,
         rls_clamp_recall: bool = False,
         rls_var_tau: float = 0.0,
+        rls_var_power: int = 1,
         rls_var_min_leverage: float = 0.5,
+        slot_router_mode: str = "off",
+        slot_scale: float = 2.1,
+        slot_tol_sq: float = 0.0225,
+        ctx_bucket_tol_sq: float = 0.0625,
+        ctx_bucket_capacity: int = 64,
+        slot_rls_d_k: int = 256,
+        slot_rls_omega: float = 1.5,
+        slot_rls_reg: float = 0.01,
+        slot_gate_init_bias: float = 0.5,
         rff_omegas: Sequence[float] = (1.5, 3.5),
         rff_d_k: int = 512,
         rff_gamma: float = 0.999,
@@ -299,6 +319,10 @@ class CausalContractionPrior(CompetitiveReconstruction):
             raise ValueError(
                 f"rff_update_mode must be 'delta' or 'rls', got {rff_update_mode!r}"
             )
+        if slot_router_mode not in ("off", "latent_only", "slot_rls"):
+            raise ValueError(
+                f"slot_router_mode must be 'off', 'latent_only', or 'slot_rls', got {slot_router_mode!r}"
+            )
         if drift_proj_mode not in ("orthogonal", "tangent"):
             raise ValueError(
                 f"drift_proj_mode must be 'orthogonal' or 'tangent', got {drift_proj_mode!r}"
@@ -317,9 +341,20 @@ class CausalContractionPrior(CompetitiveReconstruction):
         r_reg = _check_finite_float("rls_reg", rls_reg, min_value=0.0, min_strict=True)
         r_cap_mult = _check_finite_float("rls_p_cap_mult", rls_p_cap_mult, min_value=1.0)
         r_var_tau = _check_finite_float("rls_var_tau", rls_var_tau, min_value=0.0)
+        r_var_pow = _check_int("rls_var_power", rls_var_power, minimum=1)
         r_var_min_lev = _check_finite_float(
             "rls_var_min_leverage", rls_var_min_leverage, min_value=0.0, max_value=1.0
         )
+        s_scale = _check_finite_float("slot_scale", slot_scale, min_value=0.0, min_strict=True)
+        s_tol_sq = _check_finite_float("slot_tol_sq", slot_tol_sq, min_value=0.0, min_strict=True)
+        cb_tol_sq = _check_finite_float("ctx_bucket_tol_sq", ctx_bucket_tol_sq, min_value=0.0, min_strict=True)
+        cb_cap = _check_int("ctx_bucket_capacity", ctx_bucket_capacity, minimum=1)
+        s_rls_dk = _check_int("slot_rls_d_k", slot_rls_d_k, minimum=2)
+        if s_rls_dk % 2 != 0:
+            raise ValueError(f"slot_rls_d_k must be an even integer >= 2, got {s_rls_dk!r}")
+        s_rls_omega = _check_finite_float("slot_rls_omega", slot_rls_omega, min_value=0.0, min_strict=True)
+        s_rls_reg = _check_finite_float("slot_rls_reg", slot_rls_reg, min_value=0.0, min_strict=True)
+        s_gate_bias = _check_finite_float("slot_gate_init_bias", slot_gate_init_bias)
         gamma = _check_finite_float("rff_gamma", rff_gamma, min_value=0.0, max_value=1.0)
         if rff_update_mode == "rls" and gamma <= 0.0:
             raise ValueError(f"rff_gamma must be > 0.0 for rff_update_mode='rls', got {gamma!r}")
@@ -389,7 +424,19 @@ class CausalContractionPrior(CompetitiveReconstruction):
         self.rls_p_cap_mult = r_cap_mult
         self.rls_clamp_recall = rls_clamp_recall
         self.rls_var_tau = r_var_tau
+        self.rls_var_power = r_var_pow
         self.rls_var_min_leverage = r_var_min_lev
+        self.slot_router_mode = slot_router_mode
+        self.slot_scale = s_scale
+        self.slot_tol_sq = s_tol_sq
+        self.ctx_bucket_tol_sq = cb_tol_sq
+        self.ctx_bucket_capacity = cb_cap
+        self.slot_rls_d_k = s_rls_dk
+        self._slot_num_freqs = s_rls_dk // 2
+        self._slot_scale_rff = 1.0 / math.sqrt(float(max(1, self._slot_num_freqs)))
+        self.slot_rls_omega = s_rls_omega
+        self.slot_rls_reg = s_rls_reg
+        self.slot_gate_init_bias = s_gate_bias
         self.rff_omegas = omegas
         self.num_heads = len(omegas)
         self.rff_d_k = d_k
@@ -533,6 +580,20 @@ class CausalContractionPrior(CompetitiveReconstruction):
         self.register_buffer("last_drift_msd", torch.zeros(()))
         self.register_buffer("last_rls_p_max_diag", torch.zeros(()))
         self.register_buffer("last_rls_var_mean", torch.zeros(()))
+        self.register_buffer("slot_encoder", torch.empty(0, 0))
+        self.register_buffer("slot_centroids", torch.empty(0, 0))
+        self.register_buffer("slot_visits", torch.empty(0, dtype=torch.long))
+        self.register_buffer("slot_count", torch.zeros((), dtype=torch.long))
+        self.register_buffer("slot_ctx_keys", torch.empty(0, 0))
+        self.register_buffer("slot_ctx_outcomes", torch.empty(0, 0, dtype=torch.long))
+        self.register_buffer("slot_ctx_visits", torch.empty(0, dtype=torch.long))
+        self.register_buffer("slot_ctx_last", torch.empty(0, dtype=torch.long))
+        self.register_buffer("slot_ctx_count", torch.zeros((), dtype=torch.long))
+        self.register_buffer("slot_rls_w", torch.empty(0, 0))
+        self.register_buffer("slot_rls_s", torch.empty(0, 0))
+        self.register_buffer("slot_rls_p", torch.empty(0, 0))
+        self.register_buffer("slot_rls_writes", torch.zeros((), dtype=torch.long))
+        self.slot_copy_gate: StickBreakingCopyGate | None = None
 
         self._fallback_rng = torch.Generator(device="cpu")
         self._fallback_rng.manual_seed(self.encoder_seed + 31337)
@@ -546,6 +607,8 @@ class CausalContractionPrior(CompetitiveReconstruction):
         self._pending_used_self_feed: bool = False
         self._pending_ctx_self: torch.Tensor | None = None
         self._pending_is_reset: bool = False
+        self._pending_slot_u: torch.Tensor | None = None
+        self._ephemeral_slot_anchor: torch.Tensor | None = None
 
         ref_tensor = next(generator.parameters(), None)
         if ref_tensor is None:
@@ -566,6 +629,8 @@ class CausalContractionPrior(CompetitiveReconstruction):
         self._pending_used_self_feed = False
         self._pending_ctx_self = None
         self._pending_is_reset = False
+        self._pending_slot_u = None
+        self._ephemeral_slot_anchor = None
 
     def _restore_clean_generator_context(self) -> None:
         if self.context_dim == 0 or self._pending_ctx_clean is None:
@@ -611,6 +676,38 @@ class CausalContractionPrior(CompetitiveReconstruction):
     def bind(self, base_prior: nn.Module) -> None:
         super().bind(base_prior)
         device = base_prior.z.device
+        if self.slot_router_mode != "off":
+            n_part = int(base_prior.num_particles)
+            z_dim = int(base_prior.z_dim)
+            if self.slot_encoder.numel() == 0:
+                enc = _make_orthonormal_projection(z_dim, self.target_dim, self.encoder_seed + 503)
+                self.slot_encoder = enc.to(device=device, dtype=torch.float32)
+                self.slot_centroids = torch.zeros(n_part, z_dim, device=device, dtype=torch.float32)
+                self.slot_visits = torch.zeros(n_part, device=device, dtype=torch.long)
+                c_dim = max(1, self.context_dim)
+                self.slot_ctx_keys = torch.zeros(self.ctx_bucket_capacity, c_dim, device=device, dtype=torch.float32)
+                self.slot_ctx_outcomes = torch.zeros(self.ctx_bucket_capacity, n_part, device=device, dtype=torch.long)
+                self.slot_ctx_visits = torch.zeros(self.ctx_bucket_capacity, device=device, dtype=torch.long)
+                self.slot_ctx_last = torch.zeros(self.ctx_bucket_capacity, device=device, dtype=torch.long)
+                if self.slot_router_mode == "slot_rls":
+                    w_slot = _make_orthogonal_rff_weights(
+                        self._slot_num_freqs, z_dim, self.slot_rls_omega, self.encoder_seed + 911
+                    )
+                    self.slot_rls_w = w_slot.to(device=device, dtype=torch.float32)
+                    self.slot_rls_s = torch.zeros(self.target_dim, self.slot_rls_d_k, device=device, dtype=torch.float32)
+                    self.slot_rls_p = (
+                        torch.eye(self.slot_rls_d_k, device=device, dtype=torch.float32) * (1.0 / self.slot_rls_reg)
+                    )
+                    with torch.random.fork_rng(devices=[]):
+                        torch.manual_seed(self.encoder_seed + 9973)
+                        self.slot_copy_gate = StickBreakingCopyGate(
+                            d_ctx=z_dim + 2,
+                            num_heads=1,
+                            hit_deadzone=self.hit_deadzone,
+                            hit_full=self.hit_full,
+                            unbias_clamp=self.unbias_clamp,
+                            init_bias=self.slot_gate_init_bias,
+                        ).to(device=device)
         self.to(device=device)
 
     @torch.no_grad()
@@ -669,7 +766,14 @@ class CausalContractionPrior(CompetitiveReconstruction):
                 if self.rls_var_tau > 0.0:
                     v_1d: torch.Tensor = getattr(self, f"rls_v_{h}").detach().to(device=dev, dtype=work_dtype)
                     pred_var = F.relu(k_q @ v_1d)
-                    hit_h = hit_h * (1.0 / (1.0 + pred_var / self.rls_var_tau))
+                    ratio = pred_var / self.rls_var_tau
+                    if self.rls_var_power == 1:
+                        denom = 1.0 + ratio
+                    elif self.rls_var_power == 2:
+                        denom = 1.0 + ratio * ratio
+                    else:
+                        denom = 1.0 + ratio.pow(self.rls_var_power)
+                    hit_h = hit_h * (1.0 / denom)
                 hits.append(hit_h)
             return torch.stack(recalls, dim=1), torch.stack(hits, dim=1)
 
@@ -740,6 +844,8 @@ class CausalContractionPrior(CompetitiveReconstruction):
         self._pending_target_flat = frame.detach().reshape(1, self.target_dim).to(
             device=self.drift_state.device
         )
+        if self.slot_router_mode != "off" and self.slot_encoder.numel() > 0:
+            self._pending_slot_u = self._encode_slot_u(self._pending_target_flat)[0]
         is_reset, _ = self._detect_episode_reset(self._pending_ctx_clean)
         self._pending_is_reset = is_reset
         try:
@@ -815,6 +921,139 @@ class CausalContractionPrior(CompetitiveReconstruction):
 
         return indices.detach().clone()
 
+    def _encode_slot_u(self, target_flat: torch.Tensor) -> torch.Tensor:
+        return self.slot_scale * (
+            (target_flat.detach().to(self.slot_encoder) - self.value_center) @ self.slot_encoder.t()
+        )
+
+    def _slot_rls_features(self, anchor: torch.Tensor, work_dtype: torch.dtype) -> torch.Tensor:
+        w_slot = self.slot_rls_w.to(device=anchor.device, dtype=work_dtype)
+        proj = F.linear(anchor, w_slot)
+        return torch.cat((torch.cos(proj), torch.sin(proj)), dim=-1) * self._slot_scale_rff
+
+    @torch.no_grad()
+    def _lookup_slot_ctx_bucket_sq(self, ctx: torch.Tensor, *, require_match: bool) -> int | None:
+        cnt = int(self.slot_ctx_count.item())
+        if cnt == 0:
+            return None
+        if self.context_dim == 0:
+            return 0
+        sq = (self.slot_ctx_keys[:cnt] - ctx.to(self.slot_ctx_keys)).square().sum(dim=-1)
+        nearest = int(sq.argmin().item())
+        if not require_match or float(sq[nearest].item()) <= self.ctx_bucket_tol_sq:
+            return nearest
+        return None
+
+    @torch.no_grad()
+    def _ctx_rls_is_confident(self, ctx: torch.Tensor) -> bool:
+        if self.context_dim == 0 or self.disable_memory or int(self.rff_writes.item()) == 0:
+            return False
+        _, hit = self._query_rff_readonly(ctx, work_dtype=ctx.dtype)
+        return bool((hit > self.hit_deadzone).any().item())
+
+    def transform(self, codes, idx=None, *, base_prior, generator=None, training=True):
+        if self.slot_router_mode == "off" or idx is None or self.slot_encoder.numel() == 0:
+            self._ephemeral_slot_anchor = None
+            return codes
+        if self.context_dim > 0:
+            ctx = (
+                self._pending_ctx_clean
+                if (self._target is not None and self._pending_ctx_clean is not None)
+                else self._current_context()
+            )
+            if self._ctx_rls_is_confident(ctx):
+                self._ephemeral_slot_anchor = None
+                return codes
+
+        centers = base_prior.means() if hasattr(base_prior, "means") else base_prior.z
+        perturbation = codes - centers[idx]
+
+        # G-phase: anchor purely adversarially to current arrival's orthogonal latent slot.
+        if training and self._target is not None and self._phase == 2 and self._pending_slot_u is not None:
+            anchor = self._pending_slot_u.unsqueeze(0).to(codes)
+            self._ephemeral_slot_anchor = anchor.detach()
+            return anchor + perturbation
+
+        # D-phase & eval: deterministic empirical CDF quantile over observed mode slots (zero softmax, zero norms).
+        ctx_cur = (
+            self._pending_ctx_clean
+            if (self._target is not None and self._pending_ctx_clean is not None)
+            else self._current_context()
+        )
+        bucket = self._lookup_slot_ctx_bucket_sq(ctx_cur, require_match=False)
+        if bucket is None:
+            self._ephemeral_slot_anchor = None
+            return codes
+        counts = self.slot_ctx_outcomes[bucket]
+        total = int(counts.sum().item())
+        if total == 0:
+            self._ephemeral_slot_anchor = None
+            return codes
+        active = counts > 0
+        last_active = int(torch.nonzero(active, as_tuple=False)[-1].item())
+        probs = counts.double() / float(total)
+        cdf = probs.cumsum(0)
+        cdf[last_active:] = 1.0
+        quantiles = (idx.double() + 0.5) / float(base_prior.num_particles)
+        chosen = torch.searchsorted(cdf, quantiles, right=True).clamp_max(last_active)
+        anchor = self.slot_centroids[chosen].to(codes)
+        self._ephemeral_slot_anchor = anchor.detach()
+        return anchor + perturbation
+
+    def _postprocess_slot_rls(
+        self,
+        generated: torch.Tensor,
+        anchor: torch.Tensor,
+        *,
+        is_d_phase: bool,
+        is_g_phase: bool,
+    ) -> torch.Tensor:
+        bsz = int(generated.shape[0])
+        assert self.slot_copy_gate is not None
+        gate_dtype = self.slot_copy_gate.copy_gate_pre.weight.dtype
+        work_dtype = torch.promote_types(generated.dtype, gate_dtype)
+        p_head = generated.reshape(bsz, self.target_dim).to(dtype=work_dtype)
+        p_head_c = p_head - self.value_center
+        anch = anchor.to(device=generated.device, dtype=work_dtype)
+        if anch.shape[0] == 1 and bsz > 1:
+            anch = anch.expand(bsz, -1)
+
+        k_q = self._slot_rls_features(anch, work_dtype)
+        s_2d = self.slot_rls_s.detach().to(device=generated.device, dtype=work_dtype)
+        p_2d = self.slot_rls_p.detach().to(device=generated.device, dtype=work_dtype)
+        rec = k_q @ s_2d.t()
+        if self.rls_clamp_recall:
+            rec = rec.clamp(1e-6 - self.value_center, (1.0 - 1e-6) - self.value_center)
+        quad = ((k_q @ p_2d) * k_q).sum(dim=-1)
+        hit = (1.0 - self.slot_rls_reg * quad).clamp(0.0, 1.0).unsqueeze(-1)
+        rec_h = rec.unsqueeze(1)
+
+        if self.training and is_g_phase and self.train_copy_drop_prob > 0.0:
+            hit_gate_in = self.thermostat.mask_hit(
+                hit, self.train_copy_drop_prob, training=True, generator=self._rng()
+            )
+        else:
+            hit_gate_in = hit
+
+        match_feat = rff_match_features(
+            p_head_c.detach(),
+            rec_h,
+            hit_gate_in,
+            hit_deadzone=self.hit_deadzone,
+            hit_full=self.hit_full,
+            unbias_clamp=self.unbias_clamp,
+        )
+        h_in = torch.cat((anch, match_feat.to(dtype=work_dtype)), dim=-1)
+        gate_out = self.slot_copy_gate(
+            p_head_c, h_in, rec_h, hit_gate_in, disable_memory=False, return_details=True
+        )
+        any_hit = (gate_out.h_gate > 0.0).any(dim=-1, keepdim=True)
+        p_out = torch.where(any_hit, gate_out.p_out + self.value_center, p_head).to(dtype=generated.dtype)
+        out = p_out.reshape_as(generated)
+        if is_d_phase:
+            self._pending_fake_d = out.detach().reshape(bsz, self.target_dim)[:1].clone()
+        return out
+
     def postprocess_generated(self, generated: torch.Tensor) -> torch.Tensor:
         if not isinstance(generated, torch.Tensor) or not generated.is_floating_point() or generated.ndim < 2:
             raise ValueError("postprocess_generated requires a floating tensor with batch dimension")
@@ -824,11 +1063,27 @@ class CausalContractionPrior(CompetitiveReconstruction):
                 f"generated must have B >= 1 and {self.target_dim} elements per sample, "
                 f"got shape {tuple(generated.shape)}"
             )
+        anchor = self._ephemeral_slot_anchor
+        self._ephemeral_slot_anchor = None
         in_train_step = self._target is not None
         is_d_phase = in_train_step and self._phase == 1
         is_g_phase = in_train_step and self._phase == 2
         try:
-            if self.disable_memory or self.context_dim == 0 or self.copy_gate is None:
+            if self.disable_memory:
+                if is_d_phase:
+                    self._pending_fake_d = generated.detach().reshape(bsz, self.target_dim)[:1].clone()
+                return generated
+
+            if self.context_dim == 0 or self.copy_gate is None:
+                if (
+                    self.slot_router_mode == "slot_rls"
+                    and anchor is not None
+                    and self.slot_copy_gate is not None
+                    and int(self.slot_count.item()) > 0
+                ):
+                    return self._postprocess_slot_rls(
+                        generated, anchor, is_d_phase=is_d_phase, is_g_phase=is_g_phase
+                    )
                 if is_d_phase:
                     self._pending_fake_d = generated.detach().reshape(bsz, self.target_dim)[:1].clone()
                 return generated
@@ -847,6 +1102,19 @@ class CausalContractionPrior(CompetitiveReconstruction):
             )
             if is_d_phase:
                 self._pending_rff_hit = rff_hit_1.detach().clone()
+
+            # On stochastic forks / low-hit misses where context RLS falls below deadzone,
+            # delegate to slot-keyed pure-adversarial RFF-RLS when enabled.
+            if (
+                not bool((rff_hit_1 > self.hit_deadzone).any().item())
+                and self.slot_router_mode == "slot_rls"
+                and anchor is not None
+                and self.slot_copy_gate is not None
+                and int(self.slot_count.item()) > 0
+            ):
+                return self._postprocess_slot_rls(
+                    generated, anchor, is_d_phase=is_d_phase, is_g_phase=is_g_phase
+                )
 
             ctx_b = ctx_active.to(device=generated.device, dtype=work_dtype).expand(bsz, -1)
             rff_recall_b = rff_recall_1.expand(bsz, -1, -1)
@@ -986,8 +1254,78 @@ class CausalContractionPrior(CompetitiveReconstruction):
         self.rff_writes.add_(1)
 
     @torch.no_grad()
+    def _commit_slot_observation(self) -> None:
+        if (
+            self.slot_router_mode == "off"
+            or self._pending_target_flat is None
+            or self.slot_encoder.numel() == 0
+        ):
+            return
+        u = self._encode_slot_u(self._pending_target_flat)[0]
+        cnt = int(self.slot_count.item())
+        if cnt > 0:
+            sq = (self.slot_centroids[:cnt] - u.unsqueeze(0)).square().sum(dim=-1)
+            nearest = int(sq.argmin().item())
+            min_sq = float(sq[nearest].item())
+        else:
+            nearest, min_sq = 0, float("inf")
+        if cnt < len(self.slot_centroids) and (cnt == 0 or min_sq > self.slot_tol_sq):
+            nearest = cnt
+            self.slot_count.add_(1)
+        vis = int(self.slot_visits[nearest].item()) + 1
+        self.slot_centroids[nearest].add_((u - self.slot_centroids[nearest]) / float(vis))
+        self.slot_visits[nearest].fill_(vis)
+
+        ctx = (
+            self._pending_ctx_clean
+            if (self.context_dim > 0 and self._pending_ctx_clean is not None)
+            else u.new_zeros(1, 1)
+        )
+        bucket = self._lookup_slot_ctx_bucket_sq(ctx, require_match=True)
+        if bucket is None:
+            occ = int(self.slot_ctx_count.item())
+            if occ < self.ctx_bucket_capacity:
+                bucket = occ
+                self.slot_ctx_count.add_(1)
+            else:
+                bucket = int(self.slot_ctx_last.argmin().item())
+            if self.context_dim > 0:
+                self.slot_ctx_keys[bucket].copy_(ctx[0].to(self.slot_ctx_keys))
+            self.slot_ctx_outcomes[bucket].zero_()
+            self.slot_ctx_visits[bucket].zero_()
+        b_vis = int(self.slot_ctx_visits[bucket].item()) + 1
+        if self.context_dim > 0:
+            self.slot_ctx_keys[bucket].add_(
+                (ctx[0].to(self.slot_ctx_keys) - self.slot_ctx_keys[bucket]) / float(b_vis)
+            )
+        self.slot_ctx_outcomes[bucket, nearest].add_(1)
+        self.slot_ctx_visits[bucket].fill_(b_vis)
+        self.slot_ctx_last[bucket].copy_(self.assignment_updates)
+
+        if self.slot_router_mode == "slot_rls" and not self.disable_memory and self.slot_rls_s.numel() > 0:
+            anch = self.slot_centroids[nearest : nearest + 1]
+            k_i = self._slot_rls_features(anch, self.slot_rls_s.dtype)[0]
+            q = self.slot_rls_p @ k_i
+            denom = self.rff_gamma + torch.dot(k_i, q)
+            gain = q / denom
+            v_c = self._pending_target_flat[0].to(self.slot_rls_s) - self.value_center
+            err = v_c - (self.slot_rls_s @ k_i)
+            self.slot_rls_s.add_(err.unsqueeze(1) * gain.unsqueeze(0))
+            self.slot_rls_p.sub_(gain.unsqueeze(1) * q.unsqueeze(0))
+            if self.rff_gamma < 1.0:
+                self.slot_rls_p.div_(self.rff_gamma)
+                p_cap = self.rls_p_cap_mult / self.slot_rls_reg
+                dmax = float(torch.diagonal(self.slot_rls_p).amax().item())
+                if dmax > p_cap:
+                    self.slot_rls_p.mul_(p_cap / dmax)
+            self.slot_rls_writes.add_(1)
+
+    @torch.no_grad()
     def _commit_observation(self) -> None:
-        if self.context_dim == 0 or self._pending_ctx_clean is None or self._pending_target_flat is None:
+        if self._pending_target_flat is None:
+            return
+        if self.context_dim == 0 or self._pending_ctx_clean is None:
+            self._commit_slot_observation()
             return
         ctx_clean = self._pending_ctx_clean.to(self.drift_state)
         target_flat = self._pending_target_flat.to(self.drift_state)
@@ -1070,6 +1408,9 @@ class CausalContractionPrior(CompetitiveReconstruction):
         if self._pending_dirac_p_drop is not None:
             self.last_dirac_p_drop.fill_(float(self._pending_dirac_p_drop))
 
+        # 6. Post-commit zero-norm marginal / fork slot statistics & slot-keyed RFF-RLS.
+        self._commit_slot_observation()
+
     def diagnostics(self) -> dict[str, Any]:
         return {
             "manipulator": self.manipulator_spec(),
@@ -1089,6 +1430,8 @@ class CausalContractionPrior(CompetitiveReconstruction):
                 or self._pending_fake_d is not None
                 or self._pending_rff_hit is not None
                 or self._pending_ctx_self is not None
+                or self._pending_slot_u is not None
+                or self._ephemeral_slot_anchor is not None
                 or bool(self._pending_used_self_feed)
             ),
             "source_sha256": _source_sha256_manifest(),
@@ -1097,7 +1440,12 @@ class CausalContractionPrior(CompetitiveReconstruction):
             "rls_reg": self.rls_reg,
             "rls_clamp_recall": self.rls_clamp_recall,
             "rls_var_tau": self.rls_var_tau,
+            "rls_var_power": self.rls_var_power,
             "rls_var_min_leverage": self.rls_var_min_leverage,
+            "slot_router_mode": self.slot_router_mode,
+            "slot_count": int(self.slot_count.item()),
+            "slot_ctx_count": int(self.slot_ctx_count.item()),
+            "slot_rls_writes": int(self.slot_rls_writes.item()),
             "train_copy_drop_prob": self.train_copy_drop_prob,
             "contraction_mode": self.contraction_mode,
             "drift_proj_mode": self.drift_proj_mode,

@@ -160,6 +160,7 @@ FAMILY_DOCUMENTATION = {
             "The generalized batched API (`get_stream_recipe(\"causal_contraction\")` and `VectorCausalContractionPrior`) exposes both chunked `[B, T, D]` multi-chunk carry with dual-critic `clean_d_self_g` losses and `batch_size=1` online `GANTrainer` execution while keeping top-level `particlestream` and `particlestream.recipes` strictly Torch-free.",
             "Stage 1b (`online-causal-contraction-v22-rls-memory` -> `online-causal-contraction-v22-rls`) upgrades Primitive 2's single-pass Delta-Rule write law to exact causal single-arrival Sherman-Morrison RLS over paired unit-energy `[cos(W x), sin(W x)] / sqrt(d_k / 2)` orthogonal Gaussian RFFs (`rff_omegas=(3.5, 4.0)`, `rff_d_k=1024`, `rls_reg=0.01`, `rff_gamma=0.998`, `rls_p_cap_mult=10.0`, `unbias_clamp=1.0`) paired with conservative copy-gate bias `(-1.5, -0.5)`, `train_copy_drop_prob=0.20` (eval identity), and calibrated `clean_d_self_g` (`drift_proj_mode=\"orthogonal\"`, `drift_scale=2.0`, `reset_jump_ratio=35.0`).",
             "Stage 1c (`online-causal-contraction-v22-rls-v3`) completes the single global recipe by raising `rff_d_k=1536` and `drift_scale=3.5` to match physical closed-loop drift scale, clamping only the detached linear RLS recall readout inside valid target support (`rls_clamp_recall=True`, zero squashing on `p_head`), and adding support-gated conditional residual-variance gating (`rls_v_h`, `rls_var_tau=0.005`, `rls_var_min_leverage=0.5`) so deterministic states keep full RLS recall while stochastic multimodal forks attenuate hit toward `0` and sample crisp modes through stochastic MoG `p_head`.",
+            "Stage 2 (`online-causal-contraction-v22-rls-v4-pure`) upgrades `v3` while remaining 100% pure-adversarial (`penalty_weight=0.0`, zero norms, zero softmax, zero auxiliary losses, `_fwad_path_is_attn_free=True`) via quadratic residual-variance gating (`rls_var_tau=0.007`, `rls_var_power=2`), earlier `contraction_warmup_steps=20`, and ctx-hit-gated zero-norm/zero-softmax marginal slot routing (`slot_router_mode=\"slot_rls\"`, 8D QR orthogonal projections, squared-distance clustering, empirical CDF quantiles, and slot-keyed pure-adversarial RFF-RLS + `StickBreakingCopyGate` with `slot_gate_init_bias=0.5`) for `context_dim == 0` unconditional streams and stochastic forks.",
             "All four primitives obey the zero-norm, zero-softmax, zero-auxiliary-loss, and `_fwad_path_is_attn_free=True` contract with float64 `fwAD` vs `revAD` JVP parity `< 1e-10` on CPU and CUDA.",
         ],
         "sources": [
@@ -180,6 +181,7 @@ FAMILY_DOCUMENTATION = {
             "configs/forge/ideas/online-causal-contraction-v22-rls-memory.json",
             "configs/forge/ideas/online-causal-contraction-v22-rls.json",
             "configs/forge/ideas/online-causal-contraction-v22-rls-v3.json",
+            "configs/forge/ideas/online-causal-contraction-v22-rls-v4-pure.json",
         ],
         "references": [
             {
@@ -865,10 +867,13 @@ FAMILY_DOCUMENTATION = {
             "`online-gail-bcap-debiased-krr` upgrades `online-gail-bcap-schedule-free` with orthogonal previous-frame value readout (`prev_val_weight=1.0`), pre-birth subspace RLS/KRR zero-debiasing (`subspace_birth_debias=True`, `subspace_rel_tol=0.055`, `assoc_ridge=0.08`), unbucketed 512-point Matérn-3/2 KRR (`krr_capacity=512`, `residual_bandwidth=0.72`, `residual_ridge=0.025`), consistent discrete-fork control-variate branch anchoring (`consistent_fork_branch=True`), discreteness-gated style bonus (`disc_gate_style=True`), and short-horizon Adam $\\beta_2=0.95$ Schedule-Free cooling (`lr=0.016`, `lr_decay_rate=0.58`, `schedule_free_poly_k=2.4`, `schedule_free_c_min=0.005`), reaching `16/20` (`+ seq_robotics_fetch_slide` `5/5`).",
             "`online-gail-bcap-dirichlet-sobolev` is a strict single-factor child of `online-gail-bcap-debiased-krr` adding causal Empirical-Bayes Dirichlet-precision gated Fisher-Sobolev $H^1$ regularization (`sobolev_weight=36.0`, `sobolev_sigma=1e-7`), quartic boundary logit calibration (`boundary_quartic_gain=0.85`), Dirichlet Markov bottleneck shrinkage (`dirichlet_bypass_weight=55.0`), and Schedule-Free polynomial/floor boost (`dirichlet_c_boost=0.02`), reaching `17/20` (`+ seq_minimal_kernel2x2` `5/5`).",
             "`online-gail-bcap-kinematic-equivariant` is a strict single-factor child of `online-gail-bcap-dirichlet-sobolev` adding causal $\\alpha$-$\\beta$ barycentric kinematic tracking (`barycentric_kinematics=True`, `kinematic_alpha=0.2`, `kinematic_beta=0.04`), 2D lattice-harmonic barycentric latent lifting (`wavepacket_snr_scale=2.5`), and $\\mathbb Z^2$ shift-equivariant central-moment + $L_2$ decoder calibration (`wavepacket_equiv_weight=3.0`, `wavepacket_moment_weight=0.07`, `wavepacket_mse_weight=2.5`, `wavepacket_bypass_weight=80.0`, `wavepacket_shifts=6`, `wavepacket_c_boost=0.205`), ranking #1 overall on `single_stream_stability` view 10 at `18/20` (`10/10` required + `8/10` stretch: conquering Tier 3 `seq_minimal_velocity_extrapolation` `5/5` alongside all 4 Tier 2 minimal tasks and 3 Tier 3 Fetch robotics tasks).",
-            "Executed strictly with `batch_size=1` (real and fake), `seed=0`, `replay_policy=\"none\"`, `rehearsal_batch=0`, and zero generator probes across all 20 tasks.",
+            "`online-causal-contraction-v4-hybrid` (`HybridCausalContractionPrior` in `particlestream/hybrid_contraction_prior.py`) composes Frontier 6 `online-gail-bcap-loo-support-gp` (`subspace_dims=8`, `subspace_jl_fill=True`, `loo_calibrate=True`, `loo_ridge_floor=True`, `ood_support_gate=True`) as the un-starved base `p_head` provider with `v4` paired ORF Sherman-Morrison RLS (`rff_d_k=1536`, `rff_omegas=(3.5, 4.0)`, `rff_gamma=0.998`, `rls_clamp_recall=True`, quadratic residual-variance gating `rls_var_tau=0.007, rls_var_power=2`), causal continuous non-wavepacket manifold gating `cont_gate=(1-g_disc)*I[wavepacket_steps==0]*var_gate` (preserving bit-exact Frontier 5/6 on unconditional, discrete, wavepacket, and stochastic fork tasks), scale-invariant normalized relative-MSE `StickBreakingCopyGate` supervision against causal D-phase `p_head_d`, and calibrated `clean_d_self_g` rollout contraction (`warmup=20`, `drift_scale=3.5`, releasing `context_bypass_weight` on continuous regimes).",
+            "Executed strictly with `batch_size=1` (real and fake), `seed=0`, `replay_policy=\"none\"`, `rehearsal_batch=0`, and zero generator probes across all 21 tasks.",
         ],
         "sources": [
             "particlestream/gail_prior.py",
+            "particlestream/hybrid_contraction_prior.py",
+            "particlestream/contraction_prior.py",
             "particlestream/transport.py",
             "particlestream/feature_prior.py",
             "particlestream/memory.py",
@@ -883,6 +888,8 @@ FAMILY_DOCUMENTATION = {
             "configs/forge/ideas/online-gail-bcap-debiased-krr.json",
             "configs/forge/ideas/online-gail-bcap-dirichlet-sobolev.json",
             "configs/forge/ideas/online-gail-bcap-kinematic-equivariant.json",
+            "configs/forge/ideas/online-gail-bcap-loo-support-gp.json",
+            "configs/forge/ideas/online-causal-contraction-v4-hybrid.json",
         ],
         "references": [
             {

@@ -1,0 +1,41 @@
+{
+  "candidate": "online-causal-contraction-v4-hybrid",
+  "competing_explanation": "On high-DoF articulated hand kinematics (hand_reach) and zero-support table-edge unilateral release (fetch_push), neither pure-adversarial slot/RLS contraction nor Frontier 6 hybrid contraction can bypass Theory 6/8 physical channel floors inside the frozen 16D CausalStateMemory interface; meanwhile, pure-adversarial v4-pure without equivariant barycentric lifting or Dirichlet Sobolev calibration should still fail OOD velocity extrapolation, held-out 2-bit carry composition, and smooth constant-field kernel interpolation.",
+  "control": "online-causal-contraction-v22-rls-v4-pure",
+  "created_at": "2026-12-26T07:20:00Z",
+  "falsifier": "Either (a) v4-pure fails Tier 1 10/10 qualification or fails 5/5 PASS on seq_rollout_planar_body_closed_loop or violates 0-norm/0-softmax/0-aux-loss/all_finite/rng_dev=0 invariants, OR (b) v4-hybrid regresses any of Frontier 5's 18/21 passing tasks or fails 5/5 PASS on seq_rollout_planar_body_closed_loop.",
+  "hypothesis": "A controlled 2-arm 21/21 global-recipe study under strict batch_size=1, seed=0, replay_policy=none separates pure-adversarial capability from Frontier hybrid composition: (1) Arm 1 (v4-pure: CausalContraction-GAN, unified_v22, 0 norms/0 softmax/0 aux losses) adds quadratic conditional variance gating (tau=0.007, power=2), warmup=20, and a ctx-hit-gated zero-norm/zero-softmax marginal slot router to lift CausalContraction-GAN from 3/10 required (6/21 total) to full 10/10 Tier 1 qualification + 5/5 PASS on seq_rollout_planar_body_closed_loop (target 16/21 PASS); (2) Arm 2 (v4-hybrid: GAIL-BCAP, bcap_adam + Schedule-Free) composes Frontier 6 loo-support-gp with v4 paired ORF Sherman-Morrison RLS, causal continuous non-wavepacket manifold gating cont_gate, apples-to-apples normalized relative-MSE StickBreakingCopyGate supervision, and clean_d_self_g contraction (releasing Markov context-bypass shrinkage on continuous dynamical regimes) to preserve all 18/21 Frontier 5 wins while conquering seq_rollout_planar_body_closed_loop 5/5 PASS (target 19/21 PASS, 2/2 Tier 3).",
+  "id": "causal-contraction-rollout-v4",
+  "loop_type": "hill_climb",
+  "notes": "2-arm 21/21 controlled study (v4-pure vs v4-hybrid) cut on feat/causal-contraction-v4-study from develop a40a36f. Strictly 0/16 frozen files touched; 0 prior receipt invalidations.",
+  "prediction": "Arm 1 (v4-pure) qualifies Tier 1 10/10 PASS and reaches ~16/21 PASS including 5/5 PASS on seq_rollout_planar_body_closed_loop (<=15mm, hRel<=0.15, con>=0.85, pen=0.000) under 100% pure-adversarial unified_v22; Arm 2 (v4-hybrid) qualifies Tier 1 10/10 PASS and reaches 19/21 PASS (10/10 required + 9/11 stretch, 2/2 Tier 3) with ~11mm closed-loop rollout RMSE and >=0.90 contact consistency across all 5 terminal checkpoints.",
+  "protocol": {
+    "batch_size": 1,
+    "replay_policy": "none",
+    "seed": 0
+  },
+  "receipt_refs": [],
+  "schema": "particlestream_study_v1",
+  "schema_version": 1,
+  "status": "planned",
+  "target_capabilities": [
+    "sustain_multi_step_closed_loop_physical_rollout",
+    "retain_modes_across_correlated_dwells",
+    "preserve_rare_mode_calibrated_mass",
+    "maintain_multimodal_trajectory_consistency",
+    "extrapolate_continuous_velocity_out_of_hull"
+  ],
+  "target_tasks": [
+    "seq_rollout_planar_body_closed_loop",
+    "seq_img_delayed_cue",
+    "seq_img_dwell_bars4",
+    "seq_img_persistent_fork",
+    "seq_minimal_velocity_extrapolation"
+  ],
+  "target_theories": [
+    "closed-loop-physical-rollout-stability",
+    "sequential-measure-retention",
+    "conditional-multimodal-branching-coherence"
+  ],
+  "title": "2-Arm 21/21 Global-Recipe Study: Pure-Adversarial Slot+RLS Contraction (v4-pure) vs Unified Frontier Hybrid (v4-hybrid)"
+}

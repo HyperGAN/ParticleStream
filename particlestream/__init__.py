@@ -36,6 +36,7 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "ResidualFeatureConditionalReconstruction": (".residual_prior", "ResidualFeatureConditionalReconstruction"),
     "SubspaceResidualConditionalReconstruction": (".subspace_prior", "SubspaceResidualConditionalReconstruction"),
     "CausalContractionPrior": (".contraction_prior", "CausalContractionPrior"),
+    "HybridCausalContractionPrior": (".hybrid_contraction_prior", "HybridCausalContractionPrior"),
     # Generalized domain-agnostic [B, ...] functional memories and vector priors
     "FunctionalFastWeightMemory": (".functional_memory", "FunctionalFastWeightMemory"),
     "FunctionalCausalStateMemory": (".functional_memory", "FunctionalCausalStateMemory"),
