@@ -150,7 +150,7 @@ FAMILY_DOCUMENTATION = {
             "gradient_clipping": "Managed internally by `unified_v22`'s equilibrated step-size geometry (`UnifiedV22Optimizer` / `UnifiedV22CriticAdam`).",
             "critic_penalty": "ParticleGAN `unified_v22` `UnifiedV22CriticPenalty` using exact forward-mode AD (`fwAD`), verified attention-free (`_fwad_path_is_attn_free=True`, `_critic_needs_fwad_attn_mode(...) is False`) with zero normalization or softmax ops.",
             "damping_and_guards": "Zero generator-center probes (`probe_law=\"no_generator_probes_v1\"`), bounded stick-breaking convex loop gain $\\le 1.0$, deadzone hit gating ($\\tau_0=0.25$, $\\tau_1=0.80$), and self-regulating Dirac thermostat ($p_{\\max}=0.25$) active only during training.",
-            "online_memory_and_routing": "Detached `CausalStateMemory` ($d_c=16$, `normalize_key=False`, `contrast_threshold=0.002`, `prev_val_weight=1.0`) paired with `CausalContractionPrior` (and generalized batched `VectorCausalContractionPrior` via Torch-free `get_stream_recipe(\"causal_contraction\")`): causal decay-reset drift scan, zero-norm multi-scale RFF Delta-Rule bank (`rff_omegas=(1.5, 3.5)`, `rff_d_k=512`, `rff_gamma=0.999`), `StickBreakingCopyGate`, and `CausalSelfFeedContraction(mode=\"clean_d_self_g\")` under `replay_policy=\"none\"`, `rehearsal_batch=0`.",
+            "online_memory_and_routing": "Detached `CausalStateMemory` ($d_c=16$, `normalize_key=False`, `contrast_threshold=0.002`, `prev_val_weight=1.0`) paired with `CausalContractionPrior` (and generalized batched `VectorCausalContractionPrior` via Torch-free `get_stream_recipe(\"causal_contraction\")`): causal decay-reset drift scan, zero-norm multi-scale RFF associative bank (`rff_update_mode=\"delta\"` via `MultiScaleRFFDeltaMemory`, or `rff_update_mode=\"rls\"` exact causal Sherman-Morrison RLS over paired unit-energy orthogonal Gaussian RFFs with bounded inverse covariance `P` and leverage hit `1 - reg * k^T P k`), `StickBreakingCopyGate` (with optional training-only `train_copy_drop_prob` floor, exact identity in `.eval()`), and `CausalSelfFeedContraction(mode=\"clean_d_self_g\")` under `replay_policy=\"none\"`, `rehearsal_batch=0`.",
             "noise": "Zero extra scheduled critic or generator noise; base `MoGParticlePrior` perturbation ($\\sigma=0.025$) is preserved intact without distorting latent codes.",
             "averaging": "Live weights under `unified_v22` (`ema_decay=0.0`, `serve_average=False`). Evaluation and `isolated_session` serving perform strictly stateless read-only RFF queries with zero buffer or RNG mutation.",
         },
@@ -158,6 +158,7 @@ FAMILY_DOCUMENTATION = {
             "Controlled 3-arm ablation structure on `unified_v22` isolates each mechanism cleanly: `online-causal-contraction-v22-base` (`disable_memory=True`, `contraction_mode=\"off\"`) establishes the pure-adversarial baseline; `online-causal-contraction-v22-memory` (`disable_memory=False`, `contraction_mode=\"off\"`) adds Primitives 1–3 under teacher forcing; and `online-causal-contraction-v22` (`disable_memory=False`, `contraction_mode=\"clean_d_self_g\"`) flips solely Primitive 4 to test Theory 7's closed-loop contraction falsifier.",
             "Unsafe self-feeding contraction modes (`clean_d_self_man` and `alt_cond_man`) are rejected explicitly at configuration time in both `RolloutContractionSchedule` and Torch-free `StreamRecipe` validation.",
             "The generalized batched API (`get_stream_recipe(\"causal_contraction\")` and `VectorCausalContractionPrior`) exposes both chunked `[B, T, D]` multi-chunk carry with dual-critic `clean_d_self_g` losses and `batch_size=1` online `GANTrainer` execution while keeping top-level `particlestream` and `particlestream.recipes` strictly Torch-free.",
+            "Stage 1b (`online-causal-contraction-v22-rls-memory` -> `online-causal-contraction-v22-rls`) upgrades Primitive 2's single-pass Delta-Rule write law to exact causal single-arrival Sherman-Morrison RLS over paired unit-energy `[cos(W x), sin(W x)] / sqrt(d_k / 2)` orthogonal Gaussian RFFs (`rff_omegas=(3.5, 4.0)`, `rff_d_k=1024`, `rls_reg=0.01`, `rff_gamma=0.998`, `rls_p_cap_mult=10.0`, `unbias_clamp=1.0`) paired with conservative copy-gate bias `(-1.5, -0.5)`, `train_copy_drop_prob=0.20` (eval identity), and calibrated `clean_d_self_g` (`drift_proj_mode=\"orthogonal\"`, `drift_scale=2.0`, `reset_jump_ratio=35.0`).",
             "All four primitives obey the zero-norm, zero-softmax, zero-auxiliary-loss, and `_fwad_path_is_attn_free=True` contract with float64 `fwAD` vs `revAD` JVP parity `< 1e-10` on CPU and CUDA.",
         ],
         "sources": [
@@ -175,6 +176,8 @@ FAMILY_DOCUMENTATION = {
             "configs/forge/ideas/online-causal-contraction-v22-base.json",
             "configs/forge/ideas/online-causal-contraction-v22-memory.json",
             "configs/forge/ideas/online-causal-contraction-v22.json",
+            "configs/forge/ideas/online-causal-contraction-v22-rls-memory.json",
+            "configs/forge/ideas/online-causal-contraction-v22-rls.json",
         ],
         "references": [
             {

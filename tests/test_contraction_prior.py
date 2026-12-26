@@ -915,3 +915,233 @@ def test_three_candidate_idea_jsons_schema_single_factor_deltas_and_rollout_smok
         "particlestream.contraction_prior.CausalContractionPrior"
     )
     assert (roll_dir / "goal.gif").is_file()
+
+
+@pytest.mark.parametrize("dtype,tol", [(torch.float32, 1e-5), (torch.float64, 1e-12)])
+@pytest.mark.parametrize("rff_gamma", [1.0, 0.995])
+def test_rls_matches_closed_form_discounted_ridge_regression(dtype, tol, rff_gamma):
+    torch.manual_seed(123)
+    d_k = 32
+    reg = 0.05
+    model, router, wrapped = _make_prior(
+        context_dim=16,
+        target_dim=16,
+        rff_update_mode="rls",
+        rff_omegas=(2.5, 4.0),
+        rff_d_k=d_k,
+        rls_reg=reg,
+        rff_gamma=rff_gamma,
+        rls_p_cap_mult=100.0,
+        unbias_clamp=1.0,
+        contraction_mode="off",
+    )
+    router.to(dtype=dtype)
+    model.to(dtype=dtype)
+    wrapped.to(dtype=dtype)
+
+    # Check exact unit-energy [cos, sin] identity & exact step-0 hit == 0.0 -> bit-exact p_head
+    probe_ctx = torch.randn(1, 16, dtype=dtype)
+    k0 = router._rls_features(0, probe_ctx, probe_ctx.device, dtype)
+    assert abs(float(k0.square().sum().item()) - 1.0) < 1e-6
+    _, hit0, hgate0 = router.recall_for_context(probe_ctx)
+    assert float(hit0.abs().max().item()) <= 1e-6
+    assert float(hgate0.abs().max().item()) == 0.0
+    model.active_context.copy_(probe_ctx)
+    p_head = torch.randn(1, 16, dtype=dtype)
+    router.eval()
+    assert torch.equal(router.postprocess_generated(p_head), p_head)
+    router.train()
+
+    # Feed 25 chronological single arrivals and compare to exact closed-form discounted ridge
+    ctxs, tgts = [], []
+    for t in range(25):
+        ctx_t = torch.randn(1, 16, dtype=dtype) * 0.6
+        tgt_t = torch.randn(1, 16, dtype=dtype) * 0.25 + 0.5
+        model.active_context.copy_(ctx_t)
+        _observe_step(router, wrapped, tgt_t, seed=t)
+        ctxs.append(ctx_t)
+        tgts.append(tgt_t - 0.5)
+
+    X = torch.cat(ctxs, dim=0)  # [T, 16]
+    Y = torch.cat(tgts, dim=0)  # [T, 16]
+    T = X.shape[0]
+    weights = torch.tensor([rff_gamma ** (T - 1 - i) for i in range(T)], dtype=dtype)
+
+    for h in range(router.num_heads):
+        K = router._rls_features(h, X, X.device, dtype)  # [T, d_k]
+        Lambda = (rff_gamma ** T) * reg * torch.eye(d_k, dtype=dtype) + (K * weights.unsqueeze(1)).t() @ K
+        B_rhs = (Y * weights.unsqueeze(1)).t() @ K  # [target_dim, d_k]
+        P_exact = torch.linalg.inv(Lambda)
+        S_exact = B_rhs @ P_exact
+        s_buf = getattr(router, f"rls_s_{h}")
+        p_buf = getattr(router, f"rls_p_{h}")
+        assert float((s_buf - S_exact).abs().max().item()) < tol
+        assert float((p_buf - P_exact).abs().max().item()) < tol * (1.0 / reg)
+
+
+def test_rls_bounded_covariance_over_long_stream_and_stateless_eval():
+    d_k = 24
+    reg = 0.02
+    cap_mult = 5.0
+    p_cap = cap_mult / reg
+    model, router, wrapped = _make_prior(
+        context_dim=8,
+        target_dim=8,
+        rff_update_mode="rls",
+        rff_omegas=(3.5, 4.0),
+        rff_d_k=d_k,
+        rls_reg=reg,
+        rff_gamma=0.98,
+        rls_p_cap_mult=cap_mult,
+        unbias_clamp=1.0,
+        train_copy_drop_prob=0.2,
+        contraction_mode="off",
+    )
+    gen = torch.Generator().manual_seed(7)
+    for t in range(400):
+        ctx_t = torch.randn(1, 8, generator=gen) * 0.5
+        tgt_t = torch.randn(1, 8, generator=gen) * 0.1 + 0.5
+        model.active_context.copy_(ctx_t)
+        _observe_step(router, wrapped, tgt_t, seed=t)
+
+    for h in range(router.num_heads):
+        p_buf = getattr(router, f"rls_p_{h}")
+        s_buf = getattr(router, f"rls_s_{h}")
+        assert torch.isfinite(p_buf).all() and torch.isfinite(s_buf).all()
+        assert float(torch.diagonal(p_buf).amax().item()) <= p_cap + 1e-4
+
+    # Snapshot all buffers, verify .eval() serving does ZERO mutation and ignores train_copy_drop_prob
+    snap = {name: buf.detach().clone() for name, buf in router.named_buffers()}
+    router.eval()
+    probe_in = torch.full((1, 8), 0.5)
+    out1 = router.postprocess_generated(probe_in)
+    out2 = router.postprocess_generated(probe_in)
+    assert torch.equal(out1, out2)
+    for name, buf in router.named_buffers():
+        assert torch.equal(buf, snap[name]), f"Buffer mutated during eval: {name}"
+    diag = router.diagnostics()
+    assert diag["rff_update_mode"] == "rls"
+    assert diag["train_copy_drop_prob"] == pytest.approx(0.2)
+    assert diag["last_rls_p_max_diag"] <= p_cap + 1e-4
+    assert diag["observation_state_retained"] is False
+    assert diag["target_retained"] is False
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_rls_float64_fwad_vs_revad_parity(device):
+    model, router, wrapped = _make_prior(
+        context_dim=16,
+        target_dim=16,
+        device=device,
+        rff_update_mode="rls",
+        rff_omegas=(3.5, 4.0),
+        rff_d_k=32,
+        rls_reg=0.01,
+        rff_gamma=0.998,
+        unbias_clamp=1.0,
+        train_copy_drop_prob=0.2,
+        contraction_mode="clean_d_self_g",
+        drift_proj_mode="orthogonal",
+        drift_scale=2.0,
+    )
+    for t in range(6):
+        ctx_t = torch.randn(1, 16, device=device) * 0.4
+        tgt_t = torch.randn(1, 16, device=device) * 0.1 + 0.5
+        model.active_context.copy_(ctx_t)
+        _observe_step(router, wrapped, tgt_t, seed=t)
+
+    router.eval().to(dtype=torch.float64)
+    model.to(dtype=torch.float64)
+    p_in = (torch.randn(2, 16, device=device, dtype=torch.float64) * 0.2 + 0.5).requires_grad_(True)
+    p_tan = torch.randn(2, 16, device=device, dtype=torch.float64)
+    diff = _fwad_vs_revad_max_diff(
+        lambda x: router.postprocess_generated(x),
+        (p_in,),
+        (p_tan,),
+    )
+    assert diff < 1e-10
+
+
+def test_rls_v2_candidate_jsons_single_factor_delta_and_isolated_session_restore(tmp_path):
+    v2_ids = ("online-causal-contraction-v22-rls-memory", "online-causal-contraction-v22-rls")
+    tasks_by_id = {task.id: task for task in ALL_TASKS}
+    rollout_task = tasks_by_id["seq_rollout_planar_body_closed_loop"]
+
+    specs: dict[str, CandidateSpec] = {}
+    for cid in v2_ids:
+        path = ROOT / "configs/forge/ideas" / f"{cid}.json"
+        assert path.is_file(), f"Missing v2 candidate JSON: {path}"
+        spec = CandidateSpec.from_dict(json.loads(path.read_text(encoding="utf-8")))
+        validate_execution_policy(spec)
+        tr = spec.memory_policy["transport"]
+        assert spec.technique == "CausalContraction-GAN"
+        assert spec.recipe_preset == "unified_v22"
+        assert tr["router"] == "gail_conditional"
+        assert tr["contraction_prior"] is True
+        assert tr["rff_update_mode"] == "rls"
+        assert tr["penalty_weight"] == 0.0 and tr["reconstruction_weight"] == 0.0
+        assert tr["train_copy_drop_prob"] == pytest.approx(0.2)
+        assert tr["unbias_clamp"] == pytest.approx(1.0)
+        for task in ALL_TASKS:
+            recipe = _build_recipe(task, spec, task.steps)
+            assert recipe.batch_size == 1
+        specs[cid] = spec
+
+    t_mem = specs[v2_ids[0]].memory_policy["transport"]
+    t_full = specs[v2_ids[1]].memory_policy["transport"]
+    assert specs[v2_ids[1]].parent == v2_ids[0]
+    diff = {k for k in set(t_mem) | set(t_full) if t_mem.get(k) != t_full.get(k)}
+    assert diff == {"contraction_mode"}
+    assert t_mem["contraction_mode"] == "off"
+    assert t_full["contraction_mode"] == "clean_d_self_g"
+
+    # Verify isolated_session snapshots & restores RLS S/P buffers with zero leak
+    streams = NamedStreams(seed=0)
+    trainer, g, d, memory, _ = build_minimal_trainer(
+        rollout_task, specs[v2_ids[1]], streams, steps=4, device="cpu"
+    )
+    assert type(trainer.transport) is CausalContractionPrior
+    assert trainer.transport.rff_update_mode == "rls"
+    session = RolloutSession(
+        trainer,
+        g,
+        d,
+        memory,
+        serving_generator=streams.generator("eval", component="serving", purpose="prediction", device="cpu"),
+    )
+    data_rng = streams.generator("data", component="rollout", purpose="smoke_rls", device="cpu")
+    state, actions = sample_episode_plan(data_rng, 4)
+    for step_i in range(2):
+        sf, af = encode_source(state, actions[step_i], device="cpu")
+        session.source_pair(sf, af)
+        with streams.isolated_evaluation():
+            _ = session.predict()
+        next_state = physics_step(state, actions[step_i])
+        session.observe_target(encode_delta(next_state - state, device="cpu"))
+        state = next_state
+
+    p_before = trainer.transport.rls_p_0.detach().clone()
+    s_before = trainer.transport.rls_s_0.detach().clone()
+    with isolated_session(session):
+        trainer.transport.rls_p_0.zero_()
+        trainer.transport.rls_s_0.fill_(99.0)
+    assert torch.equal(trainer.transport.rls_p_0, p_before)
+    assert torch.equal(trainer.transport.rls_s_0, s_before)
+
+    # Full adapter smoke on physical_rollout with v2 RLS candidate
+    from particlestream.rollout_adapter import run_rollout_task
+
+    roll_dir = tmp_path / "rollout_rls_smoke"
+    roll_dir.mkdir(parents=True, exist_ok=True)
+    roll_res = run_rollout_task(
+        task=rollout_task,
+        candidate=specs[v2_ids[1]],
+        streams=NamedStreams(seed=0),
+        attempt_dir=roll_dir,
+        device="cpu",
+        steps_override=4,
+    )
+    assert roll_res["all_finite"] is True
+    assert roll_res["unintended_rng_deviations"] == 0
+    assert roll_res["artifacts"]["transport"]["rff_update_mode"] == "rls"
+    assert (roll_dir / "goal.gif").is_file()

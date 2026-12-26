@@ -1,0 +1,32 @@
+{
+  "candidate": "online-causal-contraction-v22-rls",
+  "competing_explanation": "Pure-adversarial StickBreakingCopyGate may under-open on continuous physical rollout under train_copy_drop_prob=0.20 (leaving excess p_head error in the blend), or over-open on stochastic bimodal forks before D pushes copy_gate closed.",
+  "control": "online-causal-contraction-v22-rls-memory",
+  "created_at": "2026-12-26T05:32:26Z",
+  "falsifier": "Both v2 RLS arms fail to break below 15.0 mm or fail contact_consistency >= 0.85 or produce non-finite/INVALID outputs, OR the winning v2 global recipe collapses multimodal tasks (e.g., seq_minimal_bimodal_split / seq_img_persistent_fork / seq_img_dwell_bars4) via copy-gate mean averaging.",
+  "hypothesis": "Upgrading Primitive 2 from single-pass Delta-Rule (rff_omegas=(1.5,3.5), d_k=512) to exact causal single-arrival Sherman-Morrison RLS over paired unit-energy orthogonal Gaussian RFFs (rff_omegas=(3.5,4.0), d_k=1024, rls_reg=0.01, rff_gamma=0.998, rls_p_cap_mult=10.0) eliminates overlapping-key cross-talk and bandwidth miscalibration (RC1), while conservative StickBreakingCopyGate bias (-1.5,-0.5) plus training-only copy-drop floor (train_copy_drop_prob=0.20, eval identity) prevents p_head starvation (RC3) and calibrated orthogonal clean_d_self_g drift (drift_scale=2.0, reset_jump_ratio=35.0, period=3, phases=(1,2)) contracts physical closed-loop drift purely adversarially (RC2) under one global batch_size=1 recipe compatible with both closed-loop contact physics and discrete/multimodal memory.",
+  "id": "causal-contraction-rollout-v2",
+  "loop_type": "hill_climb",
+  "notes": "Stage 1b hill-climb directly resolving RC1/RC2/RC3 diagnosed in falsified v1 study causal-contraction-rollout-v1. Strictly zero norms, zero softmax, zero auxiliary losses, replay_policy=none, rehearsal_batch=0, 0/16 frozen files touched.",
+  "prediction": "Both v2 RLS arms dramatically outperform v1 (37.96 mm) and all 9 existing families (best 23.23 mm), approaching or clearing all four hard pass gates on seq_rollout_planar_body_closed_loop (rollout_position_rmse_m <= 15.0 mm, horizon_relative_mse <= 0.15, contact_consistency >= 0.85, finite_fraction == 1.0 across all 5 terminal checks), with calibrated clean_d_self_g (online-causal-contraction-v22-rls) further stabilizing rollout amplification over teacher-forced RLS (online-causal-contraction-v22-rls-memory), while generalizing cleanly across discrete memory and multimodal tasks without mid-gray collapse.",
+  "protocol": {
+    "batch_size": 1,
+    "replay_policy": "none",
+    "seed": 0
+  },
+  "readout": null,
+  "receipt_refs": [],
+  "schema": "particlestream_study_v1",
+  "schema_version": 1,
+  "status": "planned",
+  "target_capabilities": [
+    "sustain_multi_step_closed_loop_physical_rollout"
+  ],
+  "target_tasks": [
+    "seq_rollout_planar_body_closed_loop"
+  ],
+  "target_theories": [
+    "closed-loop-physical-rollout-stability"
+  ],
+  "title": "Causal Online Sherman-Morrison RLS RFF Memory + Calibrated Clean-D/Self-G Rollout Contraction"
+}
