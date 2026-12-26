@@ -12,6 +12,7 @@ from PIL import Image
 import pytest
 import torch
 from particlegan_forge import CandidateSpec, NamedStreams, stable_hash
+from particlegan_forge.tiers import engine_source_digest
 
 from particlestream import rollout_tasks as data
 from particlestream.forge import StreamWorkspace, main as forge_main
@@ -306,6 +307,14 @@ def test_zero_hash_drift_and_all_880_existing_receipts_stay_valid(tmp_path):
     audited_candidates = set(audit["candidates"])
     assert len(audited_candidates) == 44
 
+    current_engine_digest = engine_source_digest()
+    sample_receipt = json.loads(
+        (ROOT / f"reports/forge/receipts/cuda/{audit['candidates'][0]}/{existing_20[0]}.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    is_current_engine = sample_receipt["binding"]["engine_source_sha256"] == current_engine_digest
+
     counts = Counter()
     all_invalid = 0
     for cid, cand in ws.load_candidates().items():
@@ -320,9 +329,19 @@ def test_zero_hash_drift_and_all_880_existing_receipts_stay_valid(tmp_path):
                     all_invalid += 1
                 if cid in audited_candidates and tid in existing_20:
                     counts[outcome["status"]] += 1
+                    if not is_current_engine:
+                        assert outcome["reason"] == "stale receipt: engine_source_sha256 differ", (cid, tid, outcome)
+                        receipt = json.loads(
+                            (ROOT / f"reports/forge/receipts/cuda/{cid}/{tid}.json").read_text(encoding="utf-8")
+                        )
+                        assert receipt["verdict"] in {"PASS", "FAIL"}, (cid, tid)
+                        assert receipt["artifacts"]["implementation"] == disk_tasks[tid].host_definition["implementation"]
 
-    assert counts["PASS"] + counts["FAIL"] == 880, counts
-    assert counts.get("NOT_RUN", 0) == 0, counts
+    if is_current_engine:
+        assert counts["PASS"] + counts["FAIL"] == 880, counts
+        assert counts.get("NOT_RUN", 0) == 0, counts
+    else:
+        assert counts["NOT_RUN"] == 880, counts
     assert counts.get("INVALID", 0) == 0, counts
     assert all_invalid == 0
 

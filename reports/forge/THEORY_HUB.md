@@ -65,28 +65,28 @@ ParticleStream decouples evolving theory from fixed `batch_size=1` benchmarks th
 
 Each cell grades one representative global recipe per technique family strictly on tasks that **isolate** that problem-side capability (bypassable `exercises` tasks are excluded; `FAIL` stays distinct from `BLOCKED`, `NOT_RUN`, and `NO_PROBE`).
 
-| Capability | Isolating tasks | GAIL-BCAP | SubspacePrior-BCAP | ResidualPrior-BCAP | FeaturePrior-BCAP | BCAP | BISPF | FastWeight-BCAP | Global-Stream-BCAP | KA2 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `acquire_multimodal_stream_support` | `seq_img_round_robin_bars4` | PASS | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL |
-| `retain_modes_across_correlated_dwells` | `seq_img_dwell_bars4`, `seq_img_variable_dwell_bars4` | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `preserve_rare_mode_calibrated_mass` | `seq_img_rare_mode_bars4` | PASS | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL |
-| `acquire_high_entropy_dense_patterns` | `seq_minimal_dense4` | PASS | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `emit_calibrated_discrete_symbols` | `seq_minimal_tokens4` | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `disambiguate_short_term_kinematic_state` | `seq_img_translating_bar_next` | PASS | PASS | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL |
-| `retain_delayed_cue_across_distractors` | `seq_img_delayed_cue` | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `represent_conditional_multimodal_branching` | `seq_img_fork_rollout` | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `sustain_branch_coherent_closed_loop_rollout` | `seq_img_persistent_fork` | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `sustain_closed_loop_geometric_orbit` | `seq_img_circle_orbit` | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `sustain_bidirectional_cross_domain_cycle` | `seq_img_square_circle_cycle` | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `generalize_local_spatial_operator_to_unseen_inputs` | `seq_minimal_kernel2x2` | PASS | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `generalize_compositional_discrete_arithmetic` | `seq_minimal_addition2bit` | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `extrapolate_unseen_continuous_velocity` | `seq_minimal_velocity_extrapolation` | PASS | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `predict_action_conditioned_continuous_kinematics` | `seq_robotics_fetch_reach` | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `predict_coupled_grasp_and_impulsive_contact_motion` | `seq_robotics_fetch_pick_and_place`, `seq_robotics_fetch_slide` | PASS | PARTIAL (1/2) | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `predict_nonprehensile_intermittent_contact_pushing` | `seq_robotics_fetch_push` | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `predict_high_dof_articulated_kinematics` | `seq_robotics_hand_reach` | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `sustain_multi_step_closed_loop_physical_rollout` | `seq_rollout_planar_body_closed_loop` | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
+| Capability | Isolating tasks | GAIL-BCAP | CausalContraction-GAN | SubspacePrior-BCAP | ResidualPrior-BCAP | FeaturePrior-BCAP | BCAP | BISPF | FastWeight-BCAP | Global-Stream-BCAP | KA2 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `acquire_multimodal_stream_support` | `seq_img_round_robin_bars4` | PASS | PASS | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL |
+| `retain_modes_across_correlated_dwells` | `seq_img_dwell_bars4`, `seq_img_variable_dwell_bars4` | PASS | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `preserve_rare_mode_calibrated_mass` | `seq_img_rare_mode_bars4` | PASS | PASS | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL |
+| `acquire_high_entropy_dense_patterns` | `seq_minimal_dense4` | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `emit_calibrated_discrete_symbols` | `seq_minimal_tokens4` | PASS | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `disambiguate_short_term_kinematic_state` | `seq_img_translating_bar_next` | PASS | PASS | PASS | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL |
+| `retain_delayed_cue_across_distractors` | `seq_img_delayed_cue` | PASS | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `represent_conditional_multimodal_branching` | `seq_img_fork_rollout` | PASS | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `sustain_branch_coherent_closed_loop_rollout` | `seq_img_persistent_fork` | PASS | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `sustain_closed_loop_geometric_orbit` | `seq_img_circle_orbit` | PASS | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `sustain_bidirectional_cross_domain_cycle` | `seq_img_square_circle_cycle` | PASS | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `generalize_local_spatial_operator_to_unseen_inputs` | `seq_minimal_kernel2x2` | PASS | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `generalize_compositional_discrete_arithmetic` | `seq_minimal_addition2bit` | PASS | FAIL | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `extrapolate_unseen_continuous_velocity` | `seq_minimal_velocity_extrapolation` | PASS | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `predict_action_conditioned_continuous_kinematics` | `seq_robotics_fetch_reach` | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `predict_coupled_grasp_and_impulsive_contact_motion` | `seq_robotics_fetch_pick_and_place`, `seq_robotics_fetch_slide` | PASS | PARTIAL (1/2) | PARTIAL (1/2) | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `predict_nonprehensile_intermittent_contact_pushing` | `seq_robotics_fetch_push` | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `predict_high_dof_articulated_kinematics` | `seq_robotics_hand_reach` | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `sustain_multi_step_closed_loop_physical_rollout` | `seq_rollout_planar_body_closed_loop` | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
 
-**Representative recipes:** GAIL-BCAP=`online-gail-bcap-kinematic-equivariant`, SubspacePrior-BCAP=`online-subspace-prior`, ResidualPrior-BCAP=`online-residual-prior-linear-key`, FeaturePrior-BCAP=`online-feature-prior-bce`, BCAP=`online-bcap-balanced-bce`, BISPF=`online-bispf-frozen`, FastWeight-BCAP=`online-fast-weight-bcap`, Global-Stream-BCAP=`online-fast-weight-bcap-ns`, KA2=`online-ka2`
+**Representative recipes:** GAIL-BCAP=`online-causal-contraction-v4-hybrid`, CausalContraction-GAN=`online-causal-contraction-v22-rls-v4-pure`, SubspacePrior-BCAP=`online-subspace-prior`, ResidualPrior-BCAP=`online-residual-prior-linear-key`, FeaturePrior-BCAP=`online-feature-prior-bce`, BCAP=`online-bcap-balanced-bce`, BISPF=`online-bispf-frozen`, FastWeight-BCAP=`online-fast-weight-bcap`, Global-Stream-BCAP=`online-fast-weight-bcap-ns`, KA2=`online-ka2`
 
 **Coverage:** 19/19 capabilities isolated (0 unisolated).

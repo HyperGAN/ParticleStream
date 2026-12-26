@@ -1,0 +1,79 @@
+{
+  "candidate": "online-causal-contraction-v4-hybrid",
+  "competing_explanation": "On high-DoF articulated hand kinematics (hand_reach) and zero-support table-edge unilateral release (fetch_push), neither pure-adversarial slot/RLS contraction nor Frontier 6 hybrid contraction can bypass Theory 6/8 physical channel floors inside the frozen 16D CausalStateMemory interface; meanwhile, pure-adversarial v4-pure without equivariant barycentric lifting or Dirichlet Sobolev calibration should still fail OOD velocity extrapolation, held-out 2-bit carry composition, and smooth constant-field kernel interpolation.",
+  "control": "online-causal-contraction-v22-rls-v4-pure",
+  "created_at": "2026-12-26T07:20:00Z",
+  "falsifier": "Either (a) v4-pure fails Tier 1 10/10 qualification or fails 5/5 PASS on seq_rollout_planar_body_closed_loop or violates 0-norm/0-softmax/0-aux-loss/all_finite/rng_dev=0 invariants, OR (b) v4-hybrid regresses any of Frontier 5's 18/21 passing tasks or fails 5/5 PASS on seq_rollout_planar_body_closed_loop.",
+  "hypothesis": "A controlled 2-arm 21/21 global-recipe study under strict batch_size=1, seed=0, replay_policy=none separates pure-adversarial capability from Frontier hybrid composition: (1) Arm 1 (v4-pure: CausalContraction-GAN, unified_v22, 0 norms/0 softmax/0 aux losses) adds quadratic conditional variance gating (tau=0.007, power=2, warmup=40) and a ctx-hit-gated zero-norm/zero-softmax marginal slot router to lift CausalContraction-GAN from 3/10 required (6/21 total) to full 10/10 Tier 1 qualification + 5/5 PASS on seq_rollout_planar_body_closed_loop (target 16/21 PASS); (2) Arm 2 (v4-hybrid: GAIL-BCAP, bcap_adam + Schedule-Free) composes Frontier 6 loo-support-gp with v4 paired ORF Sherman-Morrison RLS, causal continuous non-wavepacket manifold gating cont_gate, apples-to-apples normalized relative-MSE StickBreakingCopyGate supervision, and clean_d_self_g contraction (warmup=20, releasing Markov context-bypass shrinkage on continuous dynamical regimes) to preserve all 18/21 Frontier 5 wins while conquering seq_rollout_planar_body_closed_loop 5/5 PASS (target 19/21 PASS, 2/2 Tier 3).",
+  "id": "causal-contraction-rollout-v4",
+  "loop_type": "hill_climb",
+  "notes": "2-arm 21/21 controlled study (v4-pure vs v4-hybrid) cut on feat/causal-contraction-v4-study from develop a40a36f. Strictly 0/16 frozen files touched; 0 prior receipt invalidations.",
+  "prediction": "Arm 1 (v4-pure) qualifies Tier 1 10/10 PASS and reaches ~16/21 PASS including 5/5 PASS on seq_rollout_planar_body_closed_loop (<=15mm, hRel<=0.15, con>=0.85, pen=0.000) under 100% pure-adversarial unified_v22; Arm 2 (v4-hybrid) qualifies Tier 1 10/10 PASS and reaches 19/21 PASS (10/10 required + 9/11 stretch, 2/2 Tier 3) with ~11mm closed-loop rollout RMSE and >=0.90 contact consistency across all 5 terminal checkpoints.",
+  "protocol": {
+    "batch_size": 1,
+    "replay_policy": "none",
+    "seed": 0
+  },
+  "readout": {
+    "comparison": "Full 21/21 global-recipe CUDA qualification (particlegan==0.20.0, batch_size=1, seed=0, replay_policy=none, 42/42 all_finite=True & rng_dev=0, actual-training goal.gif verified): (1) Arm 1 v4-pure (CausalContraction-GAN, 100% pure-adversarial: 0 norms, 0 softmax, 0 aux losses) = 15/21 PASS (10/10 Tier 1 required PASS — first pure-adversarial Tier 1 qualifier — + 5/11 stretch: dense4, tokens4, fetch_reach 1.56mm/97.9%, fetch_pick_and_place 1.24mm/98.2%, seq_rollout_planar_body_closed_loop 5/5 PASS at 13.81mm/hRel=0.0366/con=0.8915/pen=0.000; plus 4/5 near-pass on fetch_slide 4.48mm/95.1%, st420=5.06mm) vs v3 control 6/21 (3/10 required, rollout 4/5); (2) Arm 2 v4-hybrid (GAIL-BCAP, Frontier 6 loo-support-gp + v4 paired ORF-RLS + StickBreakingCopyGate + clean_d_self_g) = 19/21 PASS (10/10 Tier 1 required PASS + 9/11 stretch including 2/2 Tier 3 — new repo record!) vs Frontier 5 control 18/21 (0/5 rollout at 29.53mm/con=0.396/pen=0.531) and Frontier 6 control 17/21 (0/5 rollout at 27.01mm/con=0.634/pen=0.021). On seq_rollout_planar_body_closed_loop, v4-hybrid achieved 5/5 PASS across all 5 terminal checks (steps 400-480: 12.52/11.33/10.60/11.04/11.06mm, con=0.880/0.907/0.916/0.938/0.9125, pen=0.000 on steps 460-480, 1step=1.37mm, hRel=0.0235, vel=0.071 m/s) while improving every deterministic/robotics pass over Frontier 5 (circle_orbit 0.0108->0.0017, square_circle_cycle 0.0102->0.0027, translating_bar 0.0043->0.0018, fetch_reach 1.60->1.23mm, fetch_slide 4.47->4.22mm 5/5, fetch_pick_and_place 1.45->1.18mm/98.2%, hand_reach 7.52->7.11mm/rMSE=0.7472) and preserving Frontier 5/6 parity on all 12 discrete/marginal/multimodal/wavepacket tasks (cu132 exact on 10/12 Frontier 5 tasks and exact on fork_rollout/persistent_fork vs cu130 Frontier 6, within <=2.3e-4 on kernel2x2).",
+    "conclusion": "Both study hypotheses were decisively supported under one global batch_size=1 recipe per arm with zero frozen-file edits and zero prior receipt invalidations: (1) Pure-adversarial CausalContraction-GAN (online-causal-contraction-v22-rls-v4-pure) jumped from 3/10 to 10/10 Tier 1 required PASS (6/21 -> 15/21 total) and became the first pure-adversarial 5/5 PASS on seq_rollout_planar_body_closed_loop (13.81mm, con=0.8915, pen=0.000) via quadratic conditional variance gating (tau=0.007, power=2) — cleanly separating delayed_cue (pred_var~0.002, gate=0.92, 5/5 PASS) from persistent_fork (pred_var~0.023, gate=0.09, 5/5 PASS) and fork_rollout (pred_var~0.070, gate=0.01, 5/5 PASS) — combined with a strictly zero-norm/zero-softmax ctx-hit-gated marginal slot router; (2) Unified Frontier Hybrid (online-causal-contraction-v4-hybrid) reached a new all-time repository record of 19/21 PASS (10/10 Tier 1 required + 9/11 stretch + 2/2 Tier 3) with 11.06mm 12-step rollout RMSE, hRel=0.0235, con=0.9125, and pen=0.000 by gating v4 ORF-RLS + clean_d_self_g (with release_bypass_on_continuous=True) exclusively onto continuous non-wavepacket dynamical manifolds while preserving Frontier 5/6 parity on discrete/marginal/fork/equivariant tasks. Honest boundaries confirmed: v4-pure reached 15/21 (missing fetch_slide at 4/5 due to a +60 um step-420 excursion to 5.06mm, plus kernel2x2/addition2bit/velocity_extrapolation without equivariant/Sobolev priors), and both arms confirm the Theory 6 (fetch_push off-table freefall, though dir climbed to 81.4-82.0%) and Theory 8 (hand_reach 16D spectral rank floor, v4-hybrid improved to 7.11mm / rMSE=0.7472) physical channel ceilings.",
+    "next_action": "Independent verification of code, AST pure-adversarial invariants, 42 new CUDA receipts, compiled reports, and bloat audit, followed by live HF dataset/Space publish and PR into develop. Next research frontier: close the remaining 2/21 robotics channel ceilings (Theory 6 fetch_push / Theory 8 hand_reach) and study whether pure-adversarial equivariant lifting can unlock kernel2x2/addition2bit/velocity_extrapolation inside CausalContraction-GAN.",
+    "receipt_refs": [
+      "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_rollout_planar_body_closed_loop.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_img_delayed_cue.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_img_dwell_bars4.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_img_persistent_fork.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_minimal_velocity_extrapolation.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_robotics_fetch_slide.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_robotics_fetch_reach.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_robotics_fetch_pick_and_place.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v4-pure/seq_rollout_planar_body_closed_loop.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v4-pure/seq_img_delayed_cue.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v4-pure/seq_img_dwell_bars4.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v4-pure/seq_img_persistent_fork.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v4-pure/seq_img_circle_orbit.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v4-pure/seq_robotics_fetch_slide.json"
+    ],
+    "recorded_at": "2026-12-26T08:02:00Z"
+  },
+  "receipt_refs": [
+    "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_rollout_planar_body_closed_loop.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_img_delayed_cue.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_img_dwell_bars4.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_img_persistent_fork.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_minimal_velocity_extrapolation.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_robotics_fetch_slide.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_robotics_fetch_reach.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_robotics_fetch_pick_and_place.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v4-pure/seq_rollout_planar_body_closed_loop.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v4-pure/seq_img_delayed_cue.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v4-pure/seq_img_dwell_bars4.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v4-pure/seq_img_persistent_fork.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v4-pure/seq_img_circle_orbit.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v4-pure/seq_robotics_fetch_slide.json"
+  ],
+  "schema": "particlestream_study_v1",
+  "schema_version": 1,
+  "status": "supported",
+  "target_capabilities": [
+    "sustain_multi_step_closed_loop_physical_rollout",
+    "retain_modes_across_correlated_dwells",
+    "preserve_rare_mode_calibrated_mass",
+    "retain_delayed_cue_across_distractors",
+    "sustain_branch_coherent_closed_loop_rollout",
+    "extrapolate_unseen_continuous_velocity"
+  ],
+  "target_tasks": [
+    "seq_rollout_planar_body_closed_loop",
+    "seq_img_delayed_cue",
+    "seq_img_dwell_bars4",
+    "seq_img_persistent_fork",
+    "seq_minimal_velocity_extrapolation"
+  ],
+  "target_theories": [
+    "closed-loop-physical-rollout-stability",
+    "sequential-measure-retention",
+    "stochastic-branching-and-closed-loop-coherence"
+  ],
+  "title": "2-Arm 21/21 Global-Recipe Study: Pure-Adversarial Slot+RLS Contraction (v4-pure) vs Unified Frontier Hybrid (v4-hybrid)"
+}
