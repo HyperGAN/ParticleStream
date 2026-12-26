@@ -14,11 +14,25 @@
     "replay_policy": "none",
     "seed": 0
   },
-  "readout": null,
-  "receipt_refs": [],
+  "readout": {
+    "comparison": "Base=31.18mm (L5=32.50mm, preq=5.88mm, con=0.525); Memory=37.96mm (L5=29.83mm, best=24.28mm@360, preq=2.93mm, con=0.599); Full=37.96mm (L5=29.82mm, best=24.28mm@360, preq=2.93mm, con=0.599) vs Control 0 kinematic-equiv=29.53mm and feature-prior-bce=23.23mm. Memory halved live prequential RMSE (5.88->2.93mm, best in repo) and lowered L5 mean rollout; direct GPU sweep confirmed omega=9-10, d_k=2048-4096 drops pure single-pass RFF recall to 14.93-16.39mm (hRel=0.0427-0.0515).",
+    "conclusion": "All 3 Stage 1 arms failed seq_rollout_planar_body_closed_loop (0/5 terminal checks) under initial v1 hyperparameters due to three diagnosed root causes: (RC1) RFF bandwidth omega=(1.5,3.5) was 5-10x too wide for CTX16 (mean_norm=1.366, 1-NN=0.157) and d_k=512 hit the N/d_k=0.938 interpolation boundary at step 480; (RC2) clean_d_self_g drift_msd=2.72e-6 was ~3500x below measured closed-loop ctx_drift_msd=0.0075-0.0108, making Arm 3 a near no-op vs Arm 2 (+0.002 mm); (RC3) copy_w=0.958 starved p_head of gradient while Dirac thermostat remained 0.0 on continuous physics.",
+    "next_action": "Run GPU feasibility comparison of (A) recalibrated Delta-Rule RFF vs (B) causal online Sherman-Morrison RLS Matern-3/2 RFF + calibrated clean_d_self_g drift + train_copy_drop_prob, verifying single-global-recipe compatibility on both closed-loop rollout and discrete memory before launching Stage 1b study causal-contraction-rollout-v2.",
+    "receipt_refs": [
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-base/seq_rollout_planar_body_closed_loop.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-memory/seq_rollout_planar_body_closed_loop.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22/seq_rollout_planar_body_closed_loop.json"
+    ],
+    "recorded_at": "2026-12-26T05:17:53Z"
+  },
+  "receipt_refs": [
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-base/seq_rollout_planar_body_closed_loop.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-memory/seq_rollout_planar_body_closed_loop.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22/seq_rollout_planar_body_closed_loop.json"
+  ],
   "schema": "particlestream_study_v1",
   "schema_version": 1,
-  "status": "planned",
+  "status": "falsified",
   "target_capabilities": [
     "sustain_multi_step_closed_loop_physical_rollout"
   ],
