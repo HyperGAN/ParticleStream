@@ -36,7 +36,11 @@ def _stretch_outcomes(workspace: StreamWorkspace, candidate_id: str, view_id: st
     for assignment in view.assignments:
         if assignment.importance != "stretch":
             continue
-        receipt = json.loads((workspace.reports_dir / "receipts/cuda" / candidate_id / f"{assignment.task}.json").read_text())
+        receipt_path = workspace.reports_dir / "receipts/cuda" / candidate_id / f"{assignment.task}.json"
+        if not receipt_path.is_file():
+            outcomes[assignment.task] = {"status": "NOT_RUN", "terminal_passing": 0}
+            continue
+        receipt = json.loads(receipt_path.read_text())
         outcomes[assignment.task] = {
             "status": receipt["verdict"],
             "terminal_passing": receipt["terminal_passing"],

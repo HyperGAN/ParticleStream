@@ -2,7 +2,11 @@
 
 All notable changes to ParticleStream are documented in this file.
 
-## [Unreleased](https://github.com/HyperGAN/ParticleStream/compare/v0.4.0...develop)
+## [0.5.0](https://github.com/HyperGAN/ParticleStream/releases/tag/v0.5.0) - 2026-12-26
+
+### Changed
+- Support ParticleGAN `>=0.20.1,<0.21`. Colab workers install the tested lower bound, `0.20.1`. `DEFAULT_STREAM_RECIPE` remains `stateful_unified_v22` (`base_recipe="unified_v22"`), preserving backward-compatible defaults and all named v20, v21, and v22 presets.
+- Preserve historical benchmark recipes, numerical gates, Forge task/adapter digests, and recorded ParticleGAN `0.18.0` and `0.20.0` CUDA receipts intact (`particlegan 0.20.1` updates `particlegan_forge`, so its `engine_source_sha256` differs from earlier receipts as expected).
 
 ### Added
 - **Vectorized causal decay-reset linear recurrence & Hebbian memory scans (`particlestream/causal_scan.py`):**
@@ -15,8 +19,14 @@ All notable changes to ParticleStream are documented in this file.
   - Added zero-norm/zero-softmax self-regulating Dirac thermostat (`compute_dirac_copy_drop_prob`, `mask_rff_hit_dirac`, `SelfRegulatingDiracThermostat`) to prevent copy-gate collapse on constant/repeating streams while remaining strictly inactive on diverse streams and in eval mode.
 - **Strictly causal self-feeding rollout contraction (`particlestream/rollout_contraction.py`):**
   - Added `build_causal_self_fed_context`, `RolloutContractionSchedule`, `CausalSelfFeedContraction`, and the pure-adversarial `clean_d_self_g` dual-critic loss contract (`compute_clean_d_self_g_critic_loss`, `compute_clean_d_self_g_generator_loss`, `compute_clean_d_self_g_losses`) with exact `0.0` future and cross-episode leakage.
+- **Generalized `VectorCausalContractionPrior` & Torch-free `causal_contraction` recipe (`particlestream/vector_priors.py`, `particlestream/recipes.py`):**
+  - Added domain-agnostic `VectorCausalContractionPrior` and registered the Torch-free `causal_contraction` stream recipe preset (`base_recipe="unified_v22"`, zero auxiliary losses, zero norms/softmax, and `clean_d_self_g` self-feeding contraction).
+- **Forge `CausalContractionPrior`, `HybridCausalContractionPrior`, and closed-loop contraction studies v1–v4 (`particlestream/contraction_prior.py`, `particlestream/hybrid_contraction_prior.py`, `configs/forge/studies/causal-contraction-rollout-v*.json`):**
+  - Added pure-adversarial `CausalContractionPrior` (`CausalContraction-GAN`) with causal Sherman-Morrison paired-ORF RLS memory, quadratic conditional variance gating, zero-norm/zero-softmax marginal slot routing, and `clean_d_self_g` rollout contraction.
+  - Added `HybridCausalContractionPrior` (`GAIL-BCAP`) composing Frontier 6 LOO support GP with paired-ORF RLS, normalized relative-MSE `StickBreakingCopyGate`, and `clean_d_self_g` continuous-manifold contraction.
+  - Recorded pre-registered CUDA studies `causal-contraction-rollout-v1` through `v4` (`docs/theory-learnings.md`), achieving `15/21 PASS` (`10/10` Tier 1 required + `5/5` closed-loop planar body rollout) with pure-adversarial `v4-pure` and `19/21 PASS` (`10/10` Tier 1 required + `9/11` stretch including `2/2` Tier 3) with `v4-hybrid`.
 - **Lazy top-level exports & verification (`particlestream/__init__.py`, `tests/test_causal_primitives_integration.py`, `scripts/bench_causal_primitives.py`):**
-  - Re-exported all 31 new primitive symbols lazily in `particlestream/__init__.py` while keeping recipe inspection strictly Torch-free and preserving all Forge task digests and historical CUDA receipts unchanged.
+  - Re-exported the new causal memory and contraction symbols lazily in `particlestream/__init__.py` while keeping recipe inspection strictly Torch-free and preserving all Forge task digests and historical CUDA receipts unchanged.
 
 ## [0.4.0](https://github.com/HyperGAN/ParticleStream/releases/tag/v0.4.0) - 2026-12-23
 
