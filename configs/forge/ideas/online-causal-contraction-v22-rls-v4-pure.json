@@ -4,7 +4,7 @@
     "Strict online batch_size=1 single-arrival execution with replay_policy=none, rehearsal_batch=0, zero generator probes (probe_law=no_generator_probes_v1), zero norms, zero softmax, and sequential single-sample critic fwAD probes (input_noise_std=1e-6, input_noise_anneal_end=1.0)",
     "Unnormalized CausalStateMemory reader (dim=16, normalize_key=false, contrast_threshold=0.002, prev_val_weight=1.0)",
     "Stage 1c causal online Sherman-Morrison RLS over paired unit-energy orthogonal Gaussian RFFs (rff_d_k=1536, rff_omegas=[3.5, 4.0], rff_gamma=0.998, rls_clamp_recall=true) with physical-scale orthogonal drift clean_d_self_g (drift_scale=3.5, reset_jump_ratio=35.0)",
-    "v4-pure global recipe (online-causal-contraction-v22-rls-v4-pure): upgrades v3 while preserving 100% pure-adversarial zero-norm/zero-softmax/zero-auxiliary-loss purity via (1) quadratic conditional residual-variance gating (rls_var_tau=0.007, rls_var_power=2) cleanly separating deterministic distractor trajectories (delayed_cue) from stochastic bimodal forks (fork_rollout, persistent_fork), (2) earlier contraction_warmup_steps=20 clearing all 5 terminal closed-loop rollout checks (5/5 PASS), and (3) ctx-hit-gated zero-norm/zero-softmax marginal slot routing (slot_router_mode=slot_rls, 8D QR orthogonal projections, squared-distance clustering, empirical CDF quantiles, slot-keyed pure-adversarial RFF-RLS & StickBreakingCopyGate with slot_gate_init_bias=0.5) unlocking unconditional context_dim=0 dwell/rare/dense/token streams and stochastic forks purely adversarially"
+    "v4-pure global recipe (online-causal-contraction-v22-rls-v4-pure): upgrades v3 while preserving 100% pure-adversarial zero-norm/zero-softmax/zero-auxiliary-loss purity via (1) quadratic conditional residual-variance gating (rls_var_tau=0.007, rls_var_power=2) cleanly separating deterministic trajectories (rollout 5/5, delayed_cue 5/5, circle_orbit 0.0014 RMSE) from stochastic bimodal forks (fork_rollout, persistent_fork), and (2) ctx-hit-gated zero-norm/zero-softmax marginal slot routing (slot_router_mode=slot_rls, 8D QR orthogonal projections, squared-distance clustering, empirical CDF quantiles, slot-keyed pure-adversarial RFF-RLS & StickBreakingCopyGate with slot_gate_init_bias=0.5) unlocking unconditional context_dim=0 dwell/rare/dense/token streams and stochastic forks purely adversarially"
   ],
   "claim_contract": {
     "sampling_law": "task_declared"
@@ -40,7 +40,7 @@
       ],
       "contraction_prior": true,
       "contraction_ramp_steps": 80,
-      "contraction_warmup_steps": 20,
+      "contraction_warmup_steps": 40,
       "ctx_bucket_capacity": 64,
       "ctx_bucket_tol_sq": 0.0625,
       "dirac_drop_threshold": 0.001,

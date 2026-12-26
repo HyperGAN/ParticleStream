@@ -1329,6 +1329,6 @@ def test_v4_pure_quadratic_variance_gate_zero_norm_slot_rls_and_schema():
     tr = v4_spec.memory_policy["transport"]
     assert tr["penalty_weight"] == 0.0 and tr["reconstruction_weight"] == 0.0
     assert tr["rls_var_power"] == 2 and tr["rls_var_tau"] == pytest.approx(0.007)
-    assert tr["contraction_warmup_steps"] == 20
+    assert tr["contraction_warmup_steps"] == 40
     assert tr["slot_router_mode"] == "slot_rls"
 
