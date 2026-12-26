@@ -159,6 +159,7 @@ FAMILY_DOCUMENTATION = {
             "Unsafe self-feeding contraction modes (`clean_d_self_man` and `alt_cond_man`) are rejected explicitly at configuration time in both `RolloutContractionSchedule` and Torch-free `StreamRecipe` validation.",
             "The generalized batched API (`get_stream_recipe(\"causal_contraction\")` and `VectorCausalContractionPrior`) exposes both chunked `[B, T, D]` multi-chunk carry with dual-critic `clean_d_self_g` losses and `batch_size=1` online `GANTrainer` execution while keeping top-level `particlestream` and `particlestream.recipes` strictly Torch-free.",
             "Stage 1b (`online-causal-contraction-v22-rls-memory` -> `online-causal-contraction-v22-rls`) upgrades Primitive 2's single-pass Delta-Rule write law to exact causal single-arrival Sherman-Morrison RLS over paired unit-energy `[cos(W x), sin(W x)] / sqrt(d_k / 2)` orthogonal Gaussian RFFs (`rff_omegas=(3.5, 4.0)`, `rff_d_k=1024`, `rls_reg=0.01`, `rff_gamma=0.998`, `rls_p_cap_mult=10.0`, `unbias_clamp=1.0`) paired with conservative copy-gate bias `(-1.5, -0.5)`, `train_copy_drop_prob=0.20` (eval identity), and calibrated `clean_d_self_g` (`drift_proj_mode=\"orthogonal\"`, `drift_scale=2.0`, `reset_jump_ratio=35.0`).",
+            "Stage 1c (`online-causal-contraction-v22-rls-v3`) completes the single global recipe by raising `rff_d_k=1536` and `drift_scale=3.5` to match physical closed-loop drift scale, clamping only the detached linear RLS recall readout inside valid target support (`rls_clamp_recall=True`, zero squashing on `p_head`), and adding support-gated conditional residual-variance gating (`rls_v_h`, `rls_var_tau=0.005`, `rls_var_min_leverage=0.5`) so deterministic states keep full RLS recall while stochastic multimodal forks attenuate hit toward `0` and sample crisp modes through stochastic MoG `p_head`.",
             "All four primitives obey the zero-norm, zero-softmax, zero-auxiliary-loss, and `_fwad_path_is_attn_free=True` contract with float64 `fwAD` vs `revAD` JVP parity `< 1e-10` on CPU and CUDA.",
         ],
         "sources": [
@@ -178,6 +179,7 @@ FAMILY_DOCUMENTATION = {
             "configs/forge/ideas/online-causal-contraction-v22.json",
             "configs/forge/ideas/online-causal-contraction-v22-rls-memory.json",
             "configs/forge/ideas/online-causal-contraction-v22-rls.json",
+            "configs/forge/ideas/online-causal-contraction-v22-rls-v3.json",
         ],
         "references": [
             {

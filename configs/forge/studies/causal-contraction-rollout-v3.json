@@ -1,0 +1,35 @@
+{
+  "candidate": "online-causal-contraction-v22-rls-v3",
+  "competing_explanation": "Pure-adversarial unified_v22 p_head on 480 single-arrival steps without replay may still under-cover bimodal fork branches or OOD velocity extrapolation speeds even after copy-gate variance gating and recall clamping remove memory artifacts.",
+  "control": "online-causal-contraction-v22-rls",
+  "created_at": "2026-12-26T05:44:58Z",
+  "falsifier": "online-causal-contraction-v22-rls-v3 regresses seq_rollout_planar_body_closed_loop below v2's 3/5 (12.29mm/0.917 con), OR variance gating attenuates deterministic tasks (delayed_cue/circle_orbit/rollout), OR fails all_finite/rng_dev=0 invariants.",
+  "hypothesis": "Building on v2's 3/5 closed-loop rollout win (12.29mm/con=0.917, +0.082 con from clean_d_self_g), three surgical domain-agnostic pure-adversarial upgrades under one global batch_size=1 recipe will resolve all remaining Stage 1b failure modes: (1) rff_d_k=1536 + drift_scale=3.5 closes the final step-400/420 contact margin (0.822/0.847 -> >=0.85 for 5/5 PASS on seq_rollout_planar_body_closed_loop), (2) clamping only detached linear RLS memory recall inside (0,1) eliminates -1e-4 background overshoot on seq_minimal_velocity_extrapolation without output-head squashing, and (3) support-gated conditional residual-variance gating (rls_v_h, tau_var=0.005, min_leverage=0.5) preserves full RLS recall on deterministic states while driving hit->0 on stochastic 50/50 forks so MoG p_head samples crisp modes on fork_rollout and persistent_fork.",
+  "id": "causal-contraction-rollout-v3",
+  "loop_type": "hill_climb",
+  "notes": "Stage 1c + Stage 2 full 21/21 global-recipe qualification study. Strictly 0/16 frozen files touched.",
+  "prediction": "online-causal-contraction-v22-rls-v3 achieves >=3/5 (target 5/5 PASS) on seq_rollout_planar_body_closed_loop, recovers strict point_validity > 0 on seq_minimal_velocity_extrapolation, eliminates blurry mean-averaging on seq_img_fork_rollout and seq_img_persistent_fork, preserves 5/5 PASS on all 4 deterministic sequential/memory tasks, and delivers competitive full 21/21 global-recipe qualification under strictly pure-adversarial unified_v22 (0 norms, 0 softmax, 0 aux losses, batch_size=1, replay=none).",
+  "protocol": {
+    "batch_size": 1,
+    "replay_policy": "none",
+    "seed": 0
+  },
+  "readout": null,
+  "receipt_refs": [],
+  "schema": "particlestream_study_v1",
+  "schema_version": 1,
+  "status": "planned",
+  "target_capabilities": [
+    "sustain_multi_step_closed_loop_physical_rollout"
+  ],
+  "target_tasks": [
+    "seq_rollout_planar_body_closed_loop",
+    "seq_minimal_velocity_extrapolation",
+    "seq_img_fork_rollout",
+    "seq_img_persistent_fork"
+  ],
+  "target_theories": [
+    "closed-loop-physical-rollout-stability"
+  ],
+  "title": "Global-Recipe Causal RLS + Support-Gated Variance Gating + Physical-Scale Rollout Contraction (21/21 Qualification)"
+}

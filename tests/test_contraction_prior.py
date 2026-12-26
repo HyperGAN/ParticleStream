@@ -1145,3 +1145,88 @@ def test_rls_v2_candidate_jsons_single_factor_delta_and_isolated_session_restore
     assert roll_res["unintended_rng_deviations"] == 0
     assert roll_res["artifacts"]["transport"]["rff_update_mode"] == "rls"
     assert (roll_dir / "goal.gif").is_file()
+
+
+def test_rls_v3_support_gated_variance_gate_and_detached_recall_clamp():
+    """Verify 1st+2nd deterministic visits retain full recall while 50/50 forks drive hit -> 0."""
+    model, router, wrapped = _make_prior(
+        context_dim=16,
+        target_dim=16,
+        rff_update_mode="rls",
+        rff_omegas=(3.5, 4.0),
+        rff_d_k=64,
+        rls_reg=0.01,
+        rff_gamma=0.998,
+        unbias_clamp=1.0,
+        rls_clamp_recall=True,
+        rls_var_tau=0.005,
+        rls_var_min_leverage=0.5,
+        contraction_mode="off",
+    )
+    gen = torch.Generator().manual_seed(42)
+    ctx_det = torch.randn(1, 16, generator=gen) * 0.5
+    ctx_fork = torch.randn(1, 16, generator=gen) * 0.5 + 1.5
+    tgt_det = torch.full((1, 16), 0.95)
+    tgt_a = torch.cat([torch.ones(1, 8), torch.zeros(1, 8)], dim=-1)
+    tgt_b = torch.cat([torch.zeros(1, 8), torch.ones(1, 8)], dim=-1)
+
+    # 1st visit to deterministic context must anchor 0 variance (no false novelty penalty)
+    model.active_context.copy_(ctx_det)
+    _observe_step(router, wrapped, tgt_det, seed=0)
+    _, hit_det_1, hgate_det_1 = router.recall_for_context(ctx_det)
+    assert float(hit_det_1.min().item()) > 0.85
+    assert float(hgate_det_1.min().item()) == 1.0
+
+    # 2nd..6th deterministic visits keep var ~ 0 and full recall
+    for step_i in range(1, 6):
+        model.active_context.copy_(ctx_det)
+        _observe_step(router, wrapped, tgt_det, seed=step_i)
+    r_det, hit_det, hgate_det = router.recall_for_context(ctx_det)
+    assert float(hit_det.min().item()) > 0.90
+    assert float(hgate_det.min().item()) == 1.0
+    assert float((r_det - tgt_det).abs().max().item()) < 0.05
+    # Recall strictly clamped inside (0, 1) even on extreme boundary targets
+    assert bool(((r_det > 0.0) & (r_det < 1.0)).all())
+
+    # 50/50 stochastic fork context: repeated alternating A/B observations drive var high & hit -> 0
+    for step_i in range(10):
+        model.active_context.copy_(ctx_fork)
+        tgt_i = tgt_a if step_i % 2 == 0 else tgt_b
+        _observe_step(router, wrapped, tgt_i, seed=100 + step_i)
+
+    _, hit_fork, hgate_fork = router.recall_for_context(ctx_fork)
+    assert float(hit_fork.max().item()) < 0.25
+    assert float(hgate_fork.max().item()) == 0.0
+
+    # Because h_gate == 0 on fork, postprocess_generated passes p_head through bit-exact (no blurring!)
+    router.eval()
+    model.active_context.copy_(ctx_fork)
+    p_sharp = torch.randn(2, 16) * 0.2 + 0.5
+    assert torch.equal(router.postprocess_generated(p_sharp), p_sharp)
+
+    # Meanwhile deterministic context is STILL at full recall (no cross-contamination!)
+    _, hit_det_after, hgate_det_after = router.recall_for_context(ctx_det)
+    assert float(hit_det_after.min().item()) > 0.85
+    assert float(hgate_det_after.min().item()) == 1.0
+
+    # Verify v3 candidate JSON schema + float64 fwAD parity + isolated_session snapshot of rls_v_*
+    v3_path = ROOT / "configs/forge/ideas/online-causal-contraction-v22-rls-v3.json"
+    assert v3_path.is_file()
+    v3_spec = CandidateSpec.from_dict(json.loads(v3_path.read_text(encoding="utf-8")))
+    validate_execution_policy(v3_spec)
+    tr = v3_spec.memory_policy["transport"]
+    assert tr["rff_update_mode"] == "rls"
+    assert tr["rff_d_k"] == 1536
+    assert tr["drift_scale"] == pytest.approx(3.5)
+    assert tr["rls_clamp_recall"] is True
+    assert tr["rls_var_tau"] == pytest.approx(0.005)
+    assert tr["rls_var_min_leverage"] == pytest.approx(0.5)
+    assert tr["penalty_weight"] == 0.0 and tr["reconstruction_weight"] == 0.0
+
+    # Float64 fwAD parity with variance gating & recall clamping enabled
+    router.eval().to(dtype=torch.float64)
+    model.to(dtype=torch.float64)
+    model.active_context.copy_(ctx_det.to(dtype=torch.float64))
+    p_in = (torch.randn(2, 16, dtype=torch.float64) * 0.2 + 0.5).requires_grad_(True)
+    p_tan = torch.randn(2, 16, dtype=torch.float64)
+    assert _fwad_vs_revad_max_diff(lambda x: router.postprocess_generated(x), (p_in,), (p_tan,)) < 1e-10

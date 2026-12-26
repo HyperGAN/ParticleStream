@@ -196,6 +196,9 @@ class CausalContractionPrior(CompetitiveReconstruction):
         "rff_update_mode",
         "rls_reg",
         "rls_p_cap_mult",
+        "rls_clamp_recall",
+        "rls_var_tau",
+        "rls_var_min_leverage",
         "rff_omegas",
         "rff_d_k",
         "rff_gamma",
@@ -246,6 +249,9 @@ class CausalContractionPrior(CompetitiveReconstruction):
         rff_update_mode: str = "delta",
         rls_reg: float = 0.01,
         rls_p_cap_mult: float = 10.0,
+        rls_clamp_recall: bool = False,
+        rls_var_tau: float = 0.0,
+        rls_var_min_leverage: float = 0.5,
         rff_omegas: Sequence[float] = (1.5, 3.5),
         rff_d_k: int = 512,
         rff_gamma: float = 0.999,
@@ -287,6 +293,8 @@ class CausalContractionPrior(CompetitiveReconstruction):
             raise ValueError(f"disable_memory must be a bool, got {disable_memory!r}")
         if not isinstance(keep_memory_clean, bool):
             raise ValueError(f"keep_memory_clean must be a bool, got {keep_memory_clean!r}")
+        if not isinstance(rls_clamp_recall, bool):
+            raise ValueError(f"rls_clamp_recall must be a bool, got {rls_clamp_recall!r}")
         if rff_update_mode not in ("delta", "rls"):
             raise ValueError(
                 f"rff_update_mode must be 'delta' or 'rls', got {rff_update_mode!r}"
@@ -308,6 +316,10 @@ class CausalContractionPrior(CompetitiveReconstruction):
             raise ValueError(f"rff_d_k must be an even integer >= 2 for rff_update_mode='rls', got {d_k!r}")
         r_reg = _check_finite_float("rls_reg", rls_reg, min_value=0.0, min_strict=True)
         r_cap_mult = _check_finite_float("rls_p_cap_mult", rls_p_cap_mult, min_value=1.0)
+        r_var_tau = _check_finite_float("rls_var_tau", rls_var_tau, min_value=0.0)
+        r_var_min_lev = _check_finite_float(
+            "rls_var_min_leverage", rls_var_min_leverage, min_value=0.0, max_value=1.0
+        )
         gamma = _check_finite_float("rff_gamma", rff_gamma, min_value=0.0, max_value=1.0)
         if rff_update_mode == "rls" and gamma <= 0.0:
             raise ValueError(f"rff_gamma must be > 0.0 for rff_update_mode='rls', got {gamma!r}")
@@ -375,6 +387,9 @@ class CausalContractionPrior(CompetitiveReconstruction):
         self.rff_update_mode = rff_update_mode
         self.rls_reg = r_reg
         self.rls_p_cap_mult = r_cap_mult
+        self.rls_clamp_recall = rls_clamp_recall
+        self.rls_var_tau = r_var_tau
+        self.rls_var_min_leverage = r_var_min_lev
         self.rff_omegas = omegas
         self.num_heads = len(omegas)
         self.rff_d_k = d_k
@@ -461,6 +476,10 @@ class CausalContractionPrior(CompetitiveReconstruction):
                         f"rls_p_{h}",
                         torch.eye(self.rff_d_k, dtype=torch.float32) * (1.0 / self.rls_reg),
                     )
+                    self.register_buffer(
+                        f"rls_v_{h}",
+                        torch.zeros(self.rff_d_k, dtype=torch.float32),
+                    )
             with torch.random.fork_rng(devices=[]):
                 torch.manual_seed(self.encoder_seed + 7919)
                 self.copy_gate: StickBreakingCopyGate | None = StickBreakingCopyGate(
@@ -513,6 +532,7 @@ class CausalContractionPrior(CompetitiveReconstruction):
         self.register_buffer("last_dirac_p_drop", torch.zeros(()))
         self.register_buffer("last_drift_msd", torch.zeros(()))
         self.register_buffer("last_rls_p_max_diag", torch.zeros(()))
+        self.register_buffer("last_rls_var_mean", torch.zeros(()))
 
         self._fallback_rng = torch.Generator(device="cpu")
         self._fallback_rng.manual_seed(self.encoder_seed + 31337)
@@ -634,13 +654,23 @@ class CausalContractionPrior(CompetitiveReconstruction):
         recalls: list[torch.Tensor] = []
         hits: list[torch.Tensor] = []
         if self.rff_update_mode == "rls":
+            lo = 1e-6 - self.value_center
+            hi = (1.0 - 1e-6) - self.value_center
             for h in range(self.num_heads):
                 k_q = self._rls_features(h, ctx_w, dev, work_dtype)  # [B_c, d_k]
                 s_2d: torch.Tensor = getattr(self, f"rls_s_{h}").detach().to(device=dev, dtype=work_dtype)
                 p_2d: torch.Tensor = getattr(self, f"rls_p_{h}").detach().to(device=dev, dtype=work_dtype)
-                recalls.append(k_q @ s_2d.t())  # [B_c, target_dim]
+                rec_h = k_q @ s_2d.t()  # [B_c, target_dim]
+                if self.rls_clamp_recall:
+                    rec_h = rec_h.clamp(lo, hi)
+                recalls.append(rec_h)
                 quad = ((k_q @ p_2d) * k_q).sum(dim=-1)  # [B_c]
-                hits.append((1.0 - self.rls_reg * quad).clamp(0.0, 1.0))
+                hit_h = (1.0 - self.rls_reg * quad).clamp(0.0, 1.0)
+                if self.rls_var_tau > 0.0:
+                    v_1d: torch.Tensor = getattr(self, f"rls_v_{h}").detach().to(device=dev, dtype=work_dtype)
+                    pred_var = F.relu(k_q @ v_1d)
+                    hit_h = hit_h * (1.0 / (1.0 + pred_var / self.rls_var_tau))
+                hits.append(hit_h)
             return torch.stack(recalls, dim=1), torch.stack(hits, dim=1)
 
         for h, rff_h in enumerate(self.rff_bank):
@@ -887,16 +917,31 @@ class CausalContractionPrior(CompetitiveReconstruction):
         v_centered = (target_flat.detach() - self.value_center).to(device=dev)
         p_cap = self.rls_p_cap_mult / self.rls_reg
         max_diag = 0.0
+        var_sum = 0.0
         for h in range(self.num_heads):
             s_buf: torch.Tensor = getattr(self, f"rls_s_{h}")
             p_buf: torch.Tensor = getattr(self, f"rls_p_{h}")
+            v_buf: torch.Tensor = getattr(self, f"rls_v_{h}")
             work_dtype = s_buf.dtype
             k_i = self._rls_features(h, ctx_clean.detach().to(device=dev, dtype=work_dtype), dev, work_dtype)[0]
             q = p_buf @ k_i
-            denom = self.rff_gamma + torch.dot(k_i, q)
+            quad_prev = torch.dot(k_i, q)
+            lev_prev = max(0.0, min(1.0, 1.0 - self.rls_reg * float(quad_prev.item())))
+            denom = self.rff_gamma + quad_prev
             gain = q / denom
             err = v_centered[0].to(dtype=work_dtype) - (s_buf @ k_i)
             s_buf.add_(err.unsqueeze(1) * gain.unsqueeze(0))
+            # Support-gated conditional residual variance tracker:
+            # First-visit novelty (lev_prev < min_leverage) anchors 0.0 variance;
+            # revisits record true residual MSE so stochastic forks drive hit -> 0.
+            obs_var = (
+                err.square().mean()
+                if lev_prev >= self.rls_var_min_leverage
+                else torch.zeros((), device=dev, dtype=work_dtype)
+            )
+            pred_var_prev = torch.dot(v_buf, k_i)
+            v_buf.add_((obs_var - pred_var_prev) * gain)
+            var_sum += float(F.relu(torch.dot(v_buf, k_i)).item())
             p_buf.sub_(gain.unsqueeze(1) * q.unsqueeze(0))
             if self.rff_gamma < 1.0:
                 p_buf.div_(self.rff_gamma)
@@ -909,6 +954,8 @@ class CausalContractionPrior(CompetitiveReconstruction):
             if dmax > max_diag:
                 max_diag = dmax
         self.last_rls_p_max_diag.fill_(max_diag)
+        if self.num_heads > 0:
+            self.last_rls_var_mean.fill_(var_sum / float(self.num_heads))
         self.rff_writes.add_(1)
 
     @torch.no_grad()
@@ -1048,6 +1095,9 @@ class CausalContractionPrior(CompetitiveReconstruction):
             "disable_memory": self.disable_memory,
             "rff_update_mode": self.rff_update_mode,
             "rls_reg": self.rls_reg,
+            "rls_clamp_recall": self.rls_clamp_recall,
+            "rls_var_tau": self.rls_var_tau,
+            "rls_var_min_leverage": self.rls_var_min_leverage,
             "train_copy_drop_prob": self.train_copy_drop_prob,
             "contraction_mode": self.contraction_mode,
             "drift_proj_mode": self.drift_proj_mode,
@@ -1060,4 +1110,5 @@ class CausalContractionPrior(CompetitiveReconstruction):
             "last_dirac_p_drop": float(self.last_dirac_p_drop.item()),
             "last_drift_msd": float(self.last_drift_msd.item()),
             "last_rls_p_max_diag": float(self.last_rls_p_max_diag.item()),
+            "last_rls_var_mean": float(self.last_rls_var_mean.item()),
         }
