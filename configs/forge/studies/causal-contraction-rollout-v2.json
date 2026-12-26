@@ -14,11 +14,39 @@
     "replay_policy": "none",
     "seed": 0
   },
-  "readout": null,
-  "receipt_refs": [],
+  "readout": {
+    "comparison": "seq_rollout_planar_body_closed_loop: v2-rls-memory (off, self=0)=12.35mm/hRel=0.0292/con=0.835/pen=0.018 (1/5) vs v2-rls (clean_d_self_g, self=193)=12.29mm/hRel=0.0290/con=0.917/pen=0.010 (3/5), vs v1=37.96mm (0/5) and best prior family feature-prior-bce=23.23mm/con=0.570 (0/5). Generalization screen (v2-rls): PASS 5/5 on circle_orbit (rmse=0.00139), square_circle_cycle (rmse=0.00142), translating_bar_next (rmse=0.00170), delayed_cue (acc=1.0, rmse=0.0521); FAIL 0/5 on velocity_extrapolation (preq=0.00230, range overshoot), fork_rollout, persistent_fork, dwell_bars4.",
+    "conclusion": "Single-factor Theory 7 hypothesis supported: upgrading Primitive 2 to exact causal Sherman-Morrison RLS over paired unit-energy orthogonal Gaussian RFFs (d_k=1024, omegas=(3.5,4.0), reg=0.01, gamma=0.998) + conservative CopyGate (-1.5,-0.5) + train_copy_drop_prob=0.20 slashed closed-loop rollout error 3x vs v1 (37.96->12.29mm) and 2x vs all 9 existing families (best 23.23mm), making CausalContraction-GAN the first family to clear all 4 hard pass gates on seq_rollout_planar_body_closed_loop (steps 440/460/480). Calibrated clean_d_self_g strictly beat teacher-forced RLS on all 6 terminal steps 380..480 (+0.082 con: 0.835->0.917, -44% pen: 0.018->0.010, 1/5->3/5; step 420 at 0.847, -0.003 from gate). On the 8-task generalization screen, 4/4 deterministic sequential/memory/non-stationary tasks passed 5/5 (circle_orbit, square_circle_cycle, translating_bar_next, delayed_cue), while 3 surgical gaps were isolated for v3: (1) step 400/420 contact margin (d_k=1024->1536, drift_scale=2.0->3.5), (2) unclamped linear RLS recall overshoot failing strict 0<=pred<=1 on velocity_extrapolation despite live_preq=0.00230, and (3) stochastic 50/50 forks averaging branches without conditional residual-variance gating.",
+    "next_action": "Implement v3 surgical polish in contraction_prior.py (d_k=1536, drift_scale=3.5, detached RLS recall clamp to target bounds, and support-gated conditional residual-variance gate rls_v_h) under one global recipe online-causal-contraction-v22-rls-v3, run Stage 1c 4-task screen then full 21/21 CUDA qualification.",
+    "receipt_refs": [
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-memory/seq_rollout_planar_body_closed_loop.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_rollout_planar_body_closed_loop.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_img_circle_orbit.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_img_square_circle_cycle.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_img_translating_bar_next.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_img_delayed_cue.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_img_fork_rollout.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_img_persistent_fork.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_img_dwell_bars4.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_minimal_velocity_extrapolation.json"
+    ],
+    "recorded_at": "2026-12-26T05:43:32Z"
+  },
+  "receipt_refs": [
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-memory/seq_rollout_planar_body_closed_loop.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_rollout_planar_body_closed_loop.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_img_circle_orbit.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_img_square_circle_cycle.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_img_translating_bar_next.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_img_delayed_cue.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_img_fork_rollout.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_img_persistent_fork.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_img_dwell_bars4.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls/seq_minimal_velocity_extrapolation.json"
+  ],
   "schema": "particlestream_study_v1",
   "schema_version": 1,
-  "status": "planned",
+  "status": "supported",
   "target_capabilities": [
     "sustain_multi_step_closed_loop_physical_rollout"
   ],
