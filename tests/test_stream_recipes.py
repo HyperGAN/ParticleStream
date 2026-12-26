@@ -47,11 +47,12 @@ assert "torch" not in sys.modules, "importing particlestream.recipes imported to
 assert "particlegan" not in sys.modules, "importing particlestream.recipes imported particlegan!"
 assert particlestream.DEFAULT_STREAM_RECIPE == DEFAULT_STREAM_RECIPE == "hybrid_causal_contraction"
 assert particlestream.DEFAULT_FORGE_CANDIDATE == DEFAULT_FORGE_CANDIDATE == "online-causal-contraction-v4-hybrid"
-assert particlestream.PURE_ADVERSARIAL_FORGE_CANDIDATE == PURE_ADVERSARIAL_FORGE_CANDIDATE == "online-causal-contraction-v22-rls-v4-pure"
+assert particlestream.PURE_ADVERSARIAL_FORGE_CANDIDATE == PURE_ADVERSARIAL_FORGE_CANDIDATE == "online-causal-contraction-v22-rls-v5-pure"
 assert "VectorHybridCausalContractionPrior" in particlestream.__all__
 assert "VectorHybridCausalContractionPrior" in particlestream._LAZY_EXPORTS
 presets = list_stream_recipes()
 assert DEFAULT_STREAM_RECIPE in presets
+assert "causal_contraction_v5_pure" in presets
 assert "causal_contraction_v4_pure" in presets
 assert StreamRecipe() == get_stream_recipe() == get_stream_recipe("hybrid_causal_contraction")
 for p in presets:
@@ -75,7 +76,7 @@ sys.modules[spec.name] = mod
 spec.loader.exec_module(mod)
 assert mod.DEFAULT_STREAM_RECIPE == "hybrid_causal_contraction"
 assert mod.DEFAULT_FORGE_CANDIDATE == "online-causal-contraction-v4-hybrid"
-assert mod.PURE_ADVERSARIAL_FORGE_CANDIDATE == "online-causal-contraction-v22-rls-v4-pure"
+assert mod.PURE_ADVERSARIAL_FORGE_CANDIDATE == "online-causal-contraction-v22-rls-v5-pure"
 fields = mod.get_stream_recipe_fields("gail_core", reconstruction_loss="l1")
 assert fields["prior_manipulator"] == "vector_gail"
 assert fields["reconstruction_loss"] == "l1"
@@ -90,6 +91,7 @@ def test_all_presets_roundtrip_and_build_expected_components():
     assert DEFAULT_STREAM_RECIPE in presets
     assert {
         "hybrid_causal_contraction",
+        "causal_contraction_v5_pure",
         "causal_contraction_v4_pure",
         "stateful_unified_v20",
         "fast_weight_unified_v20",
@@ -146,7 +148,7 @@ def test_default_winner_recipe_and_preserved_legacy_presets():
 
     assert DEFAULT_STREAM_RECIPE == "hybrid_causal_contraction"
     assert DEFAULT_FORGE_CANDIDATE == "online-causal-contraction-v4-hybrid"
-    assert PURE_ADVERSARIAL_FORGE_CANDIDATE == "online-causal-contraction-v22-rls-v4-pure"
+    assert PURE_ADVERSARIAL_FORGE_CANDIDATE == "online-causal-contraction-v22-rls-v5-pure"
     assert get_stream_recipe() == StreamRecipe() == get_stream_recipe("hybrid_causal_contraction")
 
     default = get_stream_recipe()
@@ -194,6 +196,13 @@ def test_default_winner_recipe_and_preserved_legacy_presets():
     assert pure.copy_gate_init_bias == (-1.5, -0.5)
     assert pure.train_copy_drop_prob == 0.2
     assert pure.contraction_warmup_steps == 40
+
+    pure5 = get_stream_recipe("causal_contraction_v5_pure")
+    assert pure5 == pure.replace(
+        name="causal_contraction_v5_pure",
+        copy_gate_init_bias=(-0.5, 0.5),
+        train_copy_drop_prob=0.3,
+    )
 
     # All legacy unified_v20/v21/v22 presets stay 100% preserved.
     for kind in ("stateful", "fast_weight"):

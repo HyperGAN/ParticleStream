@@ -31,7 +31,7 @@ recipe = get_stream_recipe()
 print(recipe.name, recipe.base_recipe, recipe.prior_manipulator)
 # hybrid_causal_contraction bcap_adam vector_hybrid_causal_contraction
 print(DEFAULT_FORGE_CANDIDATE)           # online-causal-contraction-v4-hybrid (19/21 PASS)
-print(PURE_ADVERSARIAL_FORGE_CANDIDATE)  # online-causal-contraction-v22-rls-v4-pure (15/21 PASS)
+print(PURE_ADVERSARIAL_FORGE_CANDIDATE)  # online-causal-contraction-v22-rls-v5-pure (16/21 PASS)
 print(list_stream_recipes())
 memory = recipe.make_memory(obs_dim=32, context_dim=16)
 prior = recipe.make_prior_manipulator(target_dim=32, context_dim=16)
@@ -46,9 +46,9 @@ manipulator loads PyTorch lazily.
   unclamped recall for arbitrary vector tensors; opt into
   `reconstruction_loss="binary_cross_entropy"`, `target_center=0.5`,
   `rls_clamp_recall=True` for `[0, 1]` images).
-- **Pure-adversarial (`causal_contraction_v4_pure`):** Strictly
+- **Pure-adversarial (`causal_contraction_v5_pure`, with `causal_contraction_v4_pure` preserved):** Strictly
   pure-adversarial `unified_v22` + AST-pure `VectorCausalContractionPrior(rff_update_mode="rls")`
-  matching the `15/21 PASS` Forge winner `online-causal-contraction-v22-rls-v4-pure`
+  matching the `16/21 PASS` Forge winner `online-causal-contraction-v22-rls-v5-pure`
   (`0` norms, `0` softmax, `0` auxiliary losses).
 - **Legacy presets:** All previous presets (`stateful_unified_v22`,
   `fast_weight_unified_v22`, `stateful_unified_v21`, `fast_weight_unified_v21`,

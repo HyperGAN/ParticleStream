@@ -101,8 +101,9 @@ ParticleStream uses ParticleGAN 0.20.x. The default stream recipe is
 `19/21 PASS` Forge default winner `online-causal-contraction-v4-hybrid` with
 `reconstruction_loss="mse"` for arbitrary vector tensors). For a strictly
 pure-adversarial `unified_v22` recipe (`0` norms, `0` softmax, `0` auxiliary
-losses), select `causal_contraction_v4_pure` (matching the `15/21 PASS` Forge
-winner `online-causal-contraction-v22-rls-v4-pure`). All legacy presets
+losses), select `causal_contraction_v5_pure` (matching the `16/21 PASS` Forge
+winner `online-causal-contraction-v22-rls-v5-pure`, with `causal_contraction_v4_pure`
+preserved). All legacy presets
 (`stateful_unified_v22/v21/v20`, `fast_weight_unified_*`, `feature_prior`,
 `gail_core`, `gail_hinge`, `causal_contraction`) remain preserved.
 
@@ -119,7 +120,7 @@ python -m pip install -e '.[dev,robotics,hf]' 'particlegan==0.20.0'
 # Initialize a new workspace or sync the declarations in this checkout
 particlestream bootstrap
 
-# Validate 21 tasks, 64 candidates, the current view and the theory graph
+# Validate 21 tasks, 73 candidates, the current view and the theory graph
 particlestream validate
 particlestream theory audit
 particlestream theory matrix
@@ -136,8 +137,8 @@ python scripts/check_repo_bloat.py --summary
 # Run the default 19/21 Forge winner (online-causal-contraction-v4-hybrid) across Tier 1
 particlestream run --device cuda
 
-# Or run the 15/21 pure-adversarial winner explicitly
-particlestream run online-causal-contraction-v22-rls-v4-pure --device cuda
+# Or run the 16/21 pure-adversarial winner explicitly
+particlestream run online-causal-contraction-v22-rls-v5-pure --device cuda
 
 # Run stretch cohorts (core, robotics, rollout all default to online-causal-contraction-v4-hybrid)
 particlestream core --device cuda
@@ -155,7 +156,7 @@ Install `pip install -e '.[robotics]'`, then run
 FetchPickAndPlace and HandReach. Each uses real MuJoCo transitions, 480 updates,
 sequential batches of one, and defaults to the global `online-causal-contraction-v4-hybrid`
 recipe (which passes `FetchReach`, `FetchSlide`, and `FetchPickAndPlace`; pass
-`--candidate online-causal-contraction-v22-rls-v4-pure` for the pure-adversarial
+`--candidate online-causal-contraction-v22-rls-v5-pure` for the `16/21 PASS` pure-adversarial
 option or `--candidate online-feature-prior-bce` for the historical baseline).
 They predict physical motion from state and action on held-out episodes;
 robot-control success is not the measured outcome. All five are Tier 2 stretch
@@ -245,9 +246,9 @@ ParticleStream evaluates recipes across 10 trainer families built on the public 
    - The default Forge CLI candidate (`DEFAULT_FORGE_CANDIDATE`) and generalized Python recipe (`DEFAULT_STREAM_RECIPE = "hybrid_causal_contraction"`, `VectorHybridCausalContractionPrior`).
    - Composes Frontier `GAILConditionalReconstruction` as the un-starved base `p_head` provider with paired unit-energy ORF Sherman-Morrison RLS (`rff_omegas=(3.5, 4.0)`, `rff_d_k=1536`, `rff_gamma=0.998`, `rls_reg=0.01`), quadratic residual-variance gating (`rls_var_tau=0.007`, `rls_var_power=2`), `StickBreakingCopyGate` (`gate_init_bias=(1.5, 3.5)` supervised against causal D-phase `p_head_d`), and calibrated `clean_d_self_g` rollout contraction (`warmup=20`, `period=3`, `phases=(1, 2)`, `drift_scale=3.5`).
    - Clears all `10/10` Tier 1 required tasks, `2/2` Tier 1 stretch (`dense4`, `tokens`), `5/7` Tier 2 stretch (`kernel2x2`, `add`, `FetchReach`, `FetchSlide`, `FetchPickAndPlace`), and `2/2` Tier 3 stretch (`velocity_extrapolation` + `5/5` closed-loop physical rollout `seq_rollout_planar_body_closed_loop`).
-2. **`CausalContraction-GAN` (`online-causal-contraction-v22-rls-v4-pure`, pure-adversarial) — `15/21 PASS` (`10/10` Tier 1 required + `5/11` stretch)**:
-   - Exported as `PURE_ADVERSARIAL_FORGE_CANDIDATE` and generalized via `get_stream_recipe("causal_contraction_v4_pure")` (`VectorCausalContractionPrior(rff_update_mode="rls")`).
-   - Strictly pure-adversarial on `particlegan==0.20.0` `unified_v22` (`penalty_weight=0.0`, `0` norms, `0` softmax, `0` auxiliary CE/KL/MSE/L1/BCE losses, `_fwad_path_is_attn_free=True`), passing all `10/10` Tier 1 required tasks plus `5/11` stretch (including `5/5` closed-loop physical rollout `seq_rollout_planar_body_closed_loop`).
+2. **`CausalContraction-GAN` (`online-causal-contraction-v22-rls-v5-pure`, pure-adversarial) — `16/21 PASS` (`10/10` Tier 1 required + `6/11` stretch)**:
+   - Exported as `PURE_ADVERSARIAL_FORGE_CANDIDATE` and generalized via `get_stream_recipe("causal_contraction_v5_pure")` (`VectorCausalContractionPrior(rff_update_mode="rls")`; `causal_contraction_v4_pure` also preserved).
+   - Strictly pure-adversarial on `particlegan==0.20.0` `unified_v22` (`penalty_weight=0.0`, `0` norms, `0` softmax, `0` auxiliary CE/KL/MSE/L1/BCE losses, `_fwad_path_is_attn_free=True`), passing all `10/10` Tier 1 required tasks plus `6/11` stretch (`dense4`, `tokens`, `FetchReach`, `FetchPickAndPlace`, `FetchSlide` `5/5`, and `5/5` closed-loop physical rollout `seq_rollout_planar_body_closed_loop` at `12.79 mm`, `con=0.908`, `pen=0.000`).
 3. **`FeaturePrior-BCAP` (`online-feature-prior-bce`, historical Tier 1 baseline) — `11/21 PASS` (`10/10` Tier 1 required + `1/11` stretch)**:
    - Combines `bcap_adam` with the causal state reader (`reader="causal_state"`) and `FeatureConditionalReconstruction` (`router="feature_conditional"`, `reconstruction_loss="binary_cross_entropy"`, weight `10.0`).
    - Encodes each arriving frame via a fixed $8\times 64$ orthogonal projection initialized from the protocol `init` RNG stream, maintains bounded empirical feature/context transition counts (`32` features, `64` contexts), uses zero generator probe forwards, and passes all 10 Tier 1 tasks (`100%` circular orbit and Square $\leftrightarrow$ Circle CycleGAN completion).
@@ -262,9 +263,9 @@ See [`reports/forge/technique-inventory.md`](reports/forge/technique-inventory.m
 
 ## Repository Structure
 
-- [`particlestream/recipes.py`](particlestream/recipes.py) & [`particlestream/vector_priors.py`](particlestream/vector_priors.py) — Strictly Torch-free `StreamRecipe` API (`hybrid_causal_contraction` default, `causal_contraction_v4_pure`, and legacy presets) plus domain-agnostic batched `[B, *target_shape]` priors (`VectorHybridCausalContractionPrior`, `VectorCausalContractionPrior`, `VectorGAILConditionalPrior`, `VectorFeatureConditionalPrior`).
+- [`particlestream/recipes.py`](particlestream/recipes.py) & [`particlestream/vector_priors.py`](particlestream/vector_priors.py) — Strictly Torch-free `StreamRecipe` API (`hybrid_causal_contraction` default, `causal_contraction_v5_pure` / `v4_pure`, and legacy presets) plus domain-agnostic batched `[B, *target_shape]` priors (`VectorHybridCausalContractionPrior`, `VectorCausalContractionPrior`, `VectorGAILConditionalPrior`, `VectorFeatureConditionalPrior`).
 - [`particlestream/forge.py`](particlestream/forge.py) — Unified `particlestream` CLI (`validate`, `run`, `core`, `robotics`, `rollout`, `compare`, `compile`, `theory`, `discover`, `loop`, `study`, `publish`) defaulting to `online-causal-contraction-v4-hybrid`, and `StreamWorkspace`.
-- [`particlestream/hybrid_contraction_prior.py`](particlestream/hybrid_contraction_prior.py) & [`particlestream/contraction_prior.py`](particlestream/contraction_prior.py) — Forge `batch_size=1` Unified Frontier (`v4-hybrid`, `19/21`) and pure-adversarial (`v4-pure`, `15/21`) contraction priors over `causal_scan.py`, `rff_memory.py`, `copy_gate.py`, and `rollout_contraction.py`.
+- [`particlestream/hybrid_contraction_prior.py`](particlestream/hybrid_contraction_prior.py) & [`particlestream/contraction_prior.py`](particlestream/contraction_prior.py) — Forge `batch_size=1` Unified Frontier (`v4-hybrid`, `19/21`) and pure-adversarial (`v5-pure`, `16/21`) contraction priors over `causal_scan.py`, `rff_memory.py`, `copy_gate.py`, and `rollout_contraction.py`.
 - [`particlestream/theory_graph.py`](particlestream/theory_graph.py) & [`particlestream/studies.py`](particlestream/studies.py) — Disintermediated `Theory -> Capability <- Task` graph, mechanism-bleed guards, Capability × Family matrix, and frozen study cards.
 - [`particlestream/agent_loops.py`](particlestream/agent_loops.py) & [`docs/agent-loops/README.md`](docs/agent-loops/README.md) — Executable 4-loop discovery engine (`experiment`, `capability`, `theory`, `hill_climb`) and playbooks.
 - [`particlestream/hf_publish.py`](particlestream/hf_publish.py), [`ops/hf_space/`](ops/hf_space/), & [`scripts/check_repo_bloat.py`](scripts/check_repo_bloat.py) — Hugging Face Dataset + Static Space publisher and Git bloat guard.

@@ -17,7 +17,7 @@ from typing import Any
 _DEFAULT_BASE_RECIPE = "unified_v22"
 DEFAULT_STREAM_RECIPE = "hybrid_causal_contraction"
 DEFAULT_FORGE_CANDIDATE = "online-causal-contraction-v4-hybrid"
-PURE_ADVERSARIAL_FORGE_CANDIDATE = "online-causal-contraction-v22-rls-v4-pure"
+PURE_ADVERSARIAL_FORGE_CANDIDATE = "online-causal-contraction-v22-rls-v5-pure"
 
 VALID_MEMORY_KINDS = ("none", "fast_weight", "causal_state")
 VALID_PRIOR_MANIPULATORS = (
@@ -672,6 +672,56 @@ _STREAM_PRESETS: dict[str, dict[str, Any]] = {
         "rff_unbias_clamp": 1.0,
         "copy_gate_init_bias": (-1.5, -0.5),
         "train_copy_drop_prob": 0.2,
+        "thermostat_max_drop": 0.25,
+    },
+    "causal_contraction_v5_pure": {
+        "name": "causal_contraction_v5_pure",
+        "base_recipe": _DEFAULT_BASE_RECIPE,
+        "particlegan_overrides": {
+            "input_noise_anneal_end": 1.0,
+            "input_noise_std": 1e-6,
+            "prior_update": "learned",
+        },
+        "memory_kind": "causal_state",
+        "memory_normalize_key": False,
+        "memory_contrast_threshold": 0.002,
+        "memory_prev_val_weight": 1.0,
+        "memory_association_weight": 0.0,
+        "prior_manipulator": "vector_causal_contraction",
+        "reconstruction_weight": 0.0,
+        "reconstruction_loss": "none",
+        "cancel_linear_gan": False,
+        "contraction_mode": "clean_d_self_g",
+        "contraction_max_p_self": 0.75,
+        "contraction_warmup_steps": 40,
+        "contraction_ramp_steps": 80,
+        "contraction_period": 3,
+        "contraction_phases": (1, 2),
+        "contraction_clean_prefix_len": 1,
+        "contraction_self_g_weight": 1.0,
+        "keep_memory_clean": True,
+        "disable_rff_memory": False,
+        "scan_decay": 0.5,
+        "drift_decay": 0.85,
+        "drift_scale": 3.5,
+        "drift_clip": 4.0,
+        "reset_jump_ratio": 35.0,
+        "rff_update_mode": "rls",
+        "rff_k_wins": (1,),
+        "rff_omegas": (3.5, 4.0),
+        "rff_d_k": 1536,
+        "rff_gamma": 0.998,
+        "rls_reg": 0.01,
+        "rls_p_cap_mult": 10.0,
+        "rls_clamp_recall": False,
+        "rls_var_tau": 0.007,
+        "rls_var_power": 2,
+        "rls_var_min_leverage": 0.5,
+        "rff_hit_deadzone": 0.25,
+        "rff_hit_full": 0.80,
+        "rff_unbias_clamp": 1.0,
+        "copy_gate_init_bias": (-0.5, 0.5),
+        "train_copy_drop_prob": 0.3,
         "thermostat_max_drop": 0.25,
     },
     "stateful_bcap": {

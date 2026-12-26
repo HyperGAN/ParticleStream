@@ -137,7 +137,7 @@ def test_stretch_reporting_preserves_the_project_workspace_contract(tmp_path):
 def test_forge_cli_defaults_to_v4_hybrid_winner():
     parser = _build_parser()
     assert DEFAULT_FORGE_CANDIDATE == "online-causal-contraction-v4-hybrid"
-    assert PURE_ADVERSARIAL_FORGE_CANDIDATE == "online-causal-contraction-v22-rls-v4-pure"
+    assert PURE_ADVERSARIAL_FORGE_CANDIDATE == "online-causal-contraction-v22-rls-v5-pure"
 
     for cmd in ("core", "robotics", "rollout", "run"):
         parsed = parser.parse_args([cmd])

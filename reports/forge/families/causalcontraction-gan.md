@@ -85,6 +85,7 @@ For each chronological arrival step t (batch_size = 1 online or [B, T, D] chunke
 - Stage 1b (`online-causal-contraction-v22-rls-memory` -> `online-causal-contraction-v22-rls`) upgrades Primitive 2's single-pass Delta-Rule write law to exact causal single-arrival Sherman-Morrison RLS over paired unit-energy `[cos(W x), sin(W x)] / sqrt(d_k / 2)` orthogonal Gaussian RFFs (`rff_omegas=(3.5, 4.0)`, `rff_d_k=1024`, `rls_reg=0.01`, `rff_gamma=0.998`, `rls_p_cap_mult=10.0`, `unbias_clamp=1.0`) paired with conservative copy-gate bias `(-1.5, -0.5)`, `train_copy_drop_prob=0.20` (eval identity), and calibrated `clean_d_self_g` (`drift_proj_mode="orthogonal"`, `drift_scale=2.0`, `reset_jump_ratio=35.0`).
 - Stage 1c (`online-causal-contraction-v22-rls-v3`) completes the single global recipe by raising `rff_d_k=1536` and `drift_scale=3.5` to match physical closed-loop drift scale, clamping only the detached linear RLS recall readout inside valid target support (`rls_clamp_recall=True`, zero squashing on `p_head`), and adding support-gated conditional residual-variance gating (`rls_v_h`, `rls_var_tau=0.005`, `rls_var_min_leverage=0.5`) so deterministic states keep full RLS recall while stochastic multimodal forks attenuate hit toward `0` and sample crisp modes through stochastic MoG `p_head`.
 - Stage 2 (`online-causal-contraction-v22-rls-v4-pure`) upgrades `v3` while remaining 100% pure-adversarial (`penalty_weight=0.0`, zero norms, zero softmax, zero auxiliary losses, `_fwad_path_is_attn_free=True`) via quadratic residual-variance gating (`rls_var_tau=0.007`, `rls_var_power=2`, `contraction_warmup_steps=40`) and ctx-hit-gated zero-norm/zero-softmax marginal slot routing (`slot_router_mode="slot_rls"`, 8D QR orthogonal projections, squared-distance clustering, empirical CDF quantiles, and slot-keyed pure-adversarial RFF-RLS + `StickBreakingCopyGate` with `slot_gate_init_bias=0.5`) for `context_dim == 0` unconditional streams and stochastic forks.
+- Stage 3 (`online-causal-contraction-v22-rls-v5-pure`) keeps the exact zero-norm/zero-softmax/zero-auxiliary-loss `CausalContractionPrior` code unchanged and pairs warmer copy-gate initialization (`gate_init_bias=[-0.5, 0.5]`) with higher training-only copy-drop regularization (`train_copy_drop_prob=0.30`, exact identity in `.eval()`), closing the step-420 FetchSlide excursion to `5/5 PASS` while keeping `p_head` un-starved under `clean_d_self_g` (`12.74 mm` 12-step rollout, `pen=0.000`).
 - All four primitives obey the zero-norm, zero-softmax, zero-auxiliary-loss, and `_fwad_path_is_attn_free=True` contract with float64 `fwAD` vs `revAD` JVP parity `< 1e-10` on CPU and CUDA.
 
 <details>
@@ -110,12 +111,183 @@ These links support the explanation. Recorded results below remain bound to thei
 - [configs/forge/ideas/online-causal-contraction-v22-rls.json](../../../configs/forge/ideas/online-causal-contraction-v22-rls.json)
 - [configs/forge/ideas/online-causal-contraction-v22-rls-v3.json](../../../configs/forge/ideas/online-causal-contraction-v22-rls-v3.json)
 - [configs/forge/ideas/online-causal-contraction-v22-rls-v4-pure.json](../../../configs/forge/ideas/online-causal-contraction-v22-rls-v4-pure.json)
+- [configs/forge/ideas/online-causal-contraction-v22-rls-v5-pure.json](../../../configs/forge/ideas/online-causal-contraction-v22-rls-v5-pure.json)
 
 </details>
 
 Each section below describes one exact global recipe. Configuration and parent deltas come from the declarations; results come from Forge's current source-bound receipts. Required and stretch evidence stay separate. A final metric can meet its gate while the sustained verdict fails: every one of the last five checks must pass.
 
 ParticleGAN/Forge 0.20.0 generated this report. Each receipt records the engine used for training. The configuration below controls new runs.
+
+<a id="online-causal-contraction-v22-rls-v5-pure"></a>
+## `online-causal-contraction-v22-rls-v5-pure`
+
+[Exact declaration](../../../configs/forge/ideas/online-causal-contraction-v22-rls-v5-pure.json)
+
+Parent: [`online-causal-contraction-v22-rls-v4-pure`](causalcontraction-gan.md#online-causal-contraction-v22-rls-v4-pure).
+
+Declared changes:
+
+- v5-pure global recipe (online-causal-contraction-v22-rls-v5-pure): zero-code-change copy-gate warmup calibration (gate_init_bias=[-0.5, 0.5] paired with train_copy_drop_prob=0.30, eval identity) closing the +60 um step-420 FetchSlide excursion (4/5 -> 5/5 PASS) while keeping p_head un-starved under clean_d_self_g (improving 12-step rollout RMSE 13.81 -> 12.74 mm and contact consistency 0.8915 -> 0.908 with 0.000 penetration) under 100% pure-adversarial unified_v22
+
+### Configuration delta from parent
+
+| Field | Parent | This recipe |
+| --- | --- | --- |
+| `memory_policy.transport.gate_init_bias` | `[-1.5, -0.5]` | `[-0.5, 0.5]` |
+| `memory_policy.transport.train_copy_drop_prob` | `0.2` | `0.3` |
+
+### Effective declaration
+
+```json
+{
+  "memory_policy": {
+    "age_horizon": 8.0,
+    "association_weight": 0.0,
+    "barycentric_kinematics": false,
+    "change_threshold": 0.04,
+    "context_scale": 3.0,
+    "contrast_threshold": 0.002,
+    "decay": 0.9,
+    "dim": 16,
+    "key_gain": 0.5,
+    "kind": "fast_weight",
+    "normalize_key": false,
+    "prev_val_weight": 1.0,
+    "reader": "causal_state",
+    "rehearsal_batch": 0,
+    "replay_policy": "none",
+    "reservoir_size": 64,
+    "transport": {
+      "context_clip": 8.0,
+      "contraction_clean_prefix_len": 1,
+      "contraction_max_p_self": 0.75,
+      "contraction_mode": "clean_d_self_g",
+      "contraction_period": 3,
+      "contraction_phases": [
+        1,
+        2
+      ],
+      "contraction_prior": true,
+      "contraction_ramp_steps": 80,
+      "contraction_warmup_steps": 40,
+      "ctx_bucket_capacity": 64,
+      "ctx_bucket_tol_sq": 0.0625,
+      "dirac_drop_threshold": 0.001,
+      "dirac_max_drop": 0.25,
+      "dirac_tol": 0.0001,
+      "disable_memory": false,
+      "drift_clip": 4.0,
+      "drift_decay": 0.85,
+      "drift_proj_mode": "orthogonal",
+      "drift_scale": 3.5,
+      "gate_init_bias": [
+        -0.5,
+        0.5
+      ],
+      "hit_deadzone": 0.25,
+      "hit_full": 0.8,
+      "keep_memory_clean": true,
+      "penalty_weight": 0.0,
+      "reconstruction_weight": 0.0,
+      "reset_jump_ratio": 35.0,
+      "rff_d_k": 1536,
+      "rff_gamma": 0.998,
+      "rff_omegas": [
+        3.5,
+        4.0
+      ],
+      "rff_update_mode": "rls",
+      "rls_clamp_recall": true,
+      "rls_p_cap_mult": 10.0,
+      "rls_reg": 0.01,
+      "rls_var_min_leverage": 0.5,
+      "rls_var_power": 2,
+      "rls_var_tau": 0.007,
+      "router": "gail_conditional",
+      "slot_gate_init_bias": 0.5,
+      "slot_rls_d_k": 256,
+      "slot_rls_omega": 1.5,
+      "slot_rls_reg": 0.01,
+      "slot_router_mode": "slot_rls",
+      "slot_scale": 2.1,
+      "slot_tol_sq": 0.0225,
+      "summary_dim": 16,
+      "tangent_decay": 0.99,
+      "tangent_lr": 0.35,
+      "tangent_max_gain": 2.0,
+      "target_dim": 64,
+      "train_copy_drop_prob": 0.3,
+      "unbias_clamp": 1.0,
+      "value_center": 0.5
+    },
+    "write_lr": 0.35
+  },
+  "recipe_overrides": {
+    "input_noise_anneal_end": 1.0,
+    "input_noise_std": 1e-06,
+    "prior_update": "learned"
+  },
+  "recipe_preset": "unified_v22"
+}
+```
+
+Current `cuda`, seed 0: **PASS**, 10/10 required passes (10 measured), 6/11 stretch passes (11 measured); qualified tier 1.
+
+Receipt identity: candidate_fingerprint `945cad2afaf4b339c3f435efd9f8b76ec6c985a32d3fc7d6ccae4bb899c0bee6`; engine_source_sha256 `1139d52f43afce35583a35864c282633e772e3858b2775d00b9c6f755081ac8f`. Each receipt also binds its task and adapter source.
+
+<a id="online-causal-contraction-v22-rls-v5-pure-required"></a>
+### Required evidence
+
+<a id="online-causal-contraction-v22-rls-v5-pure-tier-1-required"></a>
+#### Tier 1 required
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_img_round_robin_bars4`](../technique-inventory.md#seq_img_round_robin_bars4) | **PASS** | 5/5 | `hq=1`; `modes=4`; `finite_template_tv=0` | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_round_robin_bars4.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_img_round_robin_bars4.gif) | 2026-12-26T09:07:14.870+00:00 |
+| [`seq_img_dwell_bars4`](../technique-inventory.md#seq_img_dwell_bars4) | **PASS** | 5/5 | `hq=1`; `modes=4`; `finite_template_tv=0.03125` | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_dwell_bars4.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_img_dwell_bars4.gif) | 2026-12-26T09:06:56.856+00:00 |
+| [`seq_img_translating_bar_next`](../technique-inventory.md#seq_img_translating_bar_next) | **PASS** | 5/5 | `next_frame_rmse=0.001651`; `direction_acc=1` | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_translating_bar_next.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_img_translating_bar_next.gif) | 2026-12-26T09:05:34.771+00:00 |
+| [`seq_img_fork_rollout`](../technique-inventory.md#seq_img_fork_rollout) | **PASS** | 5/5 | `hq=1`; `within_state_modes=2`; `branch_tv=0` | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_fork_rollout.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_img_fork_rollout.gif) | 2026-12-26T09:06:14.528+00:00 |
+| [`seq_img_variable_dwell_bars4`](../technique-inventory.md#seq_img_variable_dwell_bars4) | **PASS** | 5/5 | `hq=1`; `modes=4`; `finite_template_tv=0` | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_variable_dwell_bars4.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_img_variable_dwell_bars4.gif) | 2026-12-26T09:07:37.943+00:00 |
+| [`seq_img_rare_mode_bars4`](../technique-inventory.md#seq_img_rare_mode_bars4) | **PASS** | 5/5 | `hq=1`; `finite_template_tv=0`; `support_modes=4`; `rare_mass=0.0625`; `rare_mass=0.0625` | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_rare_mode_bars4.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_img_rare_mode_bars4.gif) | 2026-12-26T09:07:59.096+00:00 |
+| [`seq_img_delayed_cue`](../technique-inventory.md#seq_img_delayed_cue) | **PASS** | 5/5 | `outcome_accuracy=1`; `prediction_rmse=0.035044` | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_delayed_cue.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_img_delayed_cue.gif) | 2026-12-26T09:06:29.770+00:00 |
+| [`seq_img_persistent_fork`](../technique-inventory.md#seq_img_persistent_fork) | **PASS** | 5/5 | `hq=1`; `within_state_modes=2`; `branch_tv=0.09375`; `trajectory_consistency=1` | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_persistent_fork.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_img_persistent_fork.gif) | 2026-12-26T09:05:25.720+00:00 |
+| [`seq_img_circle_orbit`](../technique-inventory.md#seq_img_circle_orbit) | **PASS** | 5/5 | `orbit_rmse=0.001394`; `xy_rmse=0.000278`; `step_accuracy=1`; `orbit_completion=1`; `waypoint_modes=8` | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_circle_orbit.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_img_circle_orbit.gif) | 2026-12-26T09:04:19.377+00:00 |
+| [`seq_img_square_circle_cycle`](../technique-inventory.md#seq_img_square_circle_cycle) | **PASS** | 5/5 | `cycle_rmse=0.001424`; `s2c_rmse=0.00141`; `c2s_rmse=0.001438`; `xy_rmse=0.000321`; `step_accuracy=1`; `cycle_completion=1`; `waypoint_modes=8` | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_square_circle_cycle.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_img_square_circle_cycle.gif) | 2026-12-26T09:04:42.902+00:00 |
+
+<a id="online-causal-contraction-v22-rls-v5-pure-stretch"></a>
+### Stretch evidence
+
+<a id="online-causal-contraction-v22-rls-v5-pure-tier-1-stretch"></a>
+#### Tier 1 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_dense4`](../technique-inventory.md#seq_minimal_dense4) | **PASS** | 5/5 | `valid_fraction=1`; `modes=4`; `mass_tv=0` | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_minimal_dense4.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_minimal_dense4.gif) | 2026-12-26T09:08:10.957+00:00 |
+| [`seq_minimal_tokens4`](../technique-inventory.md#seq_minimal_tokens4) | **PASS** | 5/5 | `valid_fraction=1`; `modes=4`; `mass_tv=0` | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_minimal_tokens4.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_minimal_tokens4.gif) | 2026-12-26T09:07:49.044+00:00 |
+
+<a id="online-causal-contraction-v22-rls-v5-pure-tier-2-stretch"></a>
+#### Tier 2 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_kernel2x2`](../technique-inventory.md#seq_minimal_kernel2x2) | **FAIL** | 0/5 | `seen_response_rmse=0.028346`; `seen_max_abs_error=0.14244`; `heldout_response_rmse=0.041002`; `heldout_max_abs_error=0.083448`; failed terminal bounds: heldout_max_abs_error <= 0.05; heldout_response_rmse <= 0.03; seen_max_abs_error <= 0.05; seen_response_rmse <= 0.03 | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_minimal_kernel2x2.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_minimal_kernel2x2.gif) | 2026-12-26T09:08:37.885+00:00 |
+| [`seq_minimal_addition2bit`](../technique-inventory.md#seq_minimal_addition2bit) | **FAIL** | 0/5 | `seen_exact_accuracy=0.79167`; `seen_min_bit_confidence=0.05752`; `heldout_exact_accuracy=0`; `heldout_min_bit_confidence=0.18143`; failed terminal bounds: heldout_exact_accuracy == 1.0; heldout_min_bit_confidence >= 0.9; seen_exact_accuracy == 1.0; seen_min_bit_confidence >= 0.9 | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_minimal_addition2bit.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_minimal_addition2bit.gif) | 2026-12-26T09:08:12.681+00:00 |
+| [`seq_robotics_fetch_reach`](../technique-inventory.md#seq_robotics_fetch_reach) | **PASS** | 5/5 | `position_delta_rmse_m=0.0014341`; `relative_mse=0.0073183`; `moving_direction_accuracy=0.97917`; `finite_fraction=1` | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_fetch_reach.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_robotics_fetch_reach.gif) | 2026-12-26T09:00:49.983+00:00 |
+| [`seq_robotics_fetch_push`](../technique-inventory.md#seq_robotics_fetch_push) | **FAIL** | 0/5 | `position_delta_rmse_m=0.010705`; `relative_mse=0.76354`; `moving_direction_accuracy=0.82558`; `finite_fraction=1`; failed terminal bounds: position_delta_rmse_m <= 0.005; relative_mse <= 0.8 | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_fetch_push.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_robotics_fetch_push.gif) | 2026-12-26T09:01:55.646+00:00 |
+| [`seq_robotics_fetch_slide`](../technique-inventory.md#seq_robotics_fetch_slide) | **PASS** | 5/5 | `position_delta_rmse_m=0.0044228`; `relative_mse=0.11906`; `moving_direction_accuracy=0.93137`; `finite_fraction=1` | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_fetch_slide.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_robotics_fetch_slide.gif) | 2026-12-26T08:59:41.386+00:00 |
+| [`seq_robotics_fetch_pick_and_place`](../technique-inventory.md#seq_robotics_fetch_pick_and_place) | **PASS** | 5/5 | `position_delta_rmse_m=0.0012335`; `relative_mse=0.0096943`; `moving_direction_accuracy=0.98246`; `finite_fraction=1` | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_fetch_pick_and_place.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_robotics_fetch_pick_and_place.gif) | 2026-12-26T09:01:59.305+00:00 |
+| [`seq_robotics_hand_reach`](../technique-inventory.md#seq_robotics_hand_reach) | **FAIL** | 0/5 | `position_delta_rmse_m=0.0085263`; `relative_mse=1.0753`; `moving_direction_accuracy=0.62266`; `finite_fraction=1`; failed terminal bounds: moving_direction_accuracy >= 0.75; position_delta_rmse_m <= 0.005; relative_mse <= 0.8 | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_hand_reach.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_robotics_hand_reach.gif) | 2026-12-26T09:03:02.322+00:00 |
+
+<a id="online-causal-contraction-v22-rls-v5-pure-tier-3-stretch"></a>
+#### Tier 3 stretch
+
+| Task and gates | Verdict | Terminal checks | Final gate readings / failure | Evidence | Completed UTC |
+| --- | --- | --- | --- | --- | --- |
+| [`seq_minimal_velocity_extrapolation`](../technique-inventory.md#seq_minimal_velocity_extrapolation) | **FAIL** | 0/5 | `interpolation_centroid_rmse=0.055967`; `interpolation_speed_error=0.07065`; `interpolation_raw_rmse=0.041777`; `interpolation_point_validity=0.22917`; `interpolation_direction_accuracy=0.66667`; `extrapolation_centroid_rmse=0.17455`; `extrapolation_speed_error=0.16118`; `extrapolation_raw_rmse=0.057281`; `extrapolation_point_validity=0`; `extrapolation_direction_accuracy=0.66667`; failed terminal bounds: extrapolation_centroid_rmse <= 0.01; extrapolation_direction_accuracy == 1.0; extrapolation_point_validity == 1.0; extrapolation_speed_error <= 0.01; interpolation_centroid_rmse <= 0.01; interpolation_direction_accuracy == 1.0; interpolation_point_validity == 1.0; interpolation_speed_error <= 0.01 | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_minimal_velocity_extrapolation.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_minimal_velocity_extrapolation.gif) | 2026-12-26T09:09:06.613+00:00 |
+| [`seq_rollout_planar_body_closed_loop`](../technique-inventory.md#seq_rollout_planar_body_closed_loop) | **PASS** | 5/5 | `rollout_position_rmse_m=0.012792`; `horizon_relative_mse=0.031378`; `contact_consistency=0.90804`; `finite_fraction=1` | [receipt](../receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_rollout_planar_body_closed_loop.json) · [goal.gif](../gifs/online-causal-contraction-v22-rls-v5-pure_seq_rollout_planar_body_closed_loop.gif) | 2026-12-26T09:00:46.129+00:00 |
+
+Reproduce this exact global recipe on every task: `particlestream compare --all-tasks --candidate online-causal-contraction-v22-rls-v5-pure --device cuda`.
 
 <a id="online-causal-contraction-v22-rls-v4-pure"></a>
 ## `online-causal-contraction-v22-rls-v4-pure`

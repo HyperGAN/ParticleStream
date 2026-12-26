@@ -16,7 +16,7 @@ short-horizon memory tasks. The current declared view is
 - `particlestream.recipes` and `particlestream.vector_priors` provide the
   Torch-free Python Recipe API (`DEFAULT_STREAM_RECIPE = "hybrid_causal_contraction"`
   backed by `VectorHybridCausalContractionPrior`, pure-adversarial
-  `"causal_contraction_v4_pure"` backed by AST-pure
+  `"causal_contraction_v5_pure"` (and preserved `"causal_contraction_v4_pure"`) backed by AST-pure
   `VectorCausalContractionPrior(rff_update_mode="rls")`, and preserved legacy
   presets `stateful_unified_v22/v21/v20`, `fast_weight_unified_*`,
   `feature_prior`, `gail_core`, `gail_hinge`, and `causal_contraction`).
@@ -39,8 +39,8 @@ bidirectional Square $\leftrightarrow$ Circle CycleGAN orbit translation
 24 observations; all bounds must pass at the final five checks. Seed is always 0.
 
 Compare all ten trainer families—including the `19/21 PASS` Unified Frontier
-default `GAIL-BCAP` (`online-causal-contraction-v4-hybrid`), the `15/21 PASS`
-pure-adversarial `CausalContraction-GAN` (`online-causal-contraction-v22-rls-v4-pure`),
+default `GAIL-BCAP` (`online-causal-contraction-v4-hybrid`), the `16/21 PASS`
+pure-adversarial `CausalContraction-GAN` (`online-causal-contraction-v22-rls-v5-pure`),
 `SubspacePrior-BCAP`, `ResidualPrior-BCAP`, `FeaturePrior-BCAP`, `BCAP`, `BISPF`,
 `FastWeight-BCAP`, `Global-Stream-BCAP`, and `KA2`. Every candidate
 uses one global recipe over the suite. Changes are declared in candidate files;

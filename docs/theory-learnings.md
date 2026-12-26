@@ -283,6 +283,18 @@ On `HandReach-v3` (`r_eff(Encoded-83D X) = 39.76`, `r_eff(15D Y) = 7.35`, `r_eff
 
 Thus pushing past `19/21` to `20/21–21/21` requires a future view-12 interface expansion outside the 16 frozen harness files (target-aligned or `d_c >= 48` causal state channels for high-DoF articulated kinematics, and an isotropic inertial velocity channel or in-support pushing split for non-prehensile table-edge release).
 
+---
+
+## 11. Pure-Adversarial `v5-pure` Copy-Gate Warmup Study (`16/21 PASS`, Zero Code Changes)
+
+Pre-registered study `causal-contraction-robotics-v5` (`configs/forge/studies/causal-contraction-robotics-v5.json`, `21/21` new CUDA receipts on `particlegan==0.20.0`, `batch_size = 1`, `seed = 0`, `replay_policy = "none"`, `21/21` `all_finite = True`, `unintended_rng_deviations = 0`, `0/16` frozen files touched, zero edits to `contraction_prior.py`) tested why `v4-pure` missed `seq_robotics_fetch_slide` by `+60 µm` at step 420 (`5.06 mm`, `4/5`) even though its standalone ORF-RLS heads already passed `5/5` at `4.25–4.39 mm`:
+
+- **Mechanistic trade-off isolated:** Raising `gate_init_bias` from `[-1.5, -0.5]` to `[-0.5, 0.5]` at fixed `train_copy_drop_prob = 0.20` immediately cleared `fetch_slide` `5/5` (`4.30–4.68 mm`) but slightly under-supervised `p_head` under `clean_d_self_g` at step 400 (`rollout` `4/5`). Pairing warmer eval copy-gate bias (`gate_init_bias = [-0.5, 0.5]`) with proportionally higher training-only copy-drop (`train_copy_drop_prob = 0.30`, exact identity in `.eval()`) resolved both simultaneously.
+- **Full 21/21 qualification (`online-causal-contraction-v22-rls-v5-pure`, `CausalContraction-GAN`):**
+  - **New pure-adversarial repository record: `16/21 PASS`** (`10/10` Tier 1 required + `6/11` stretch: `dense4`, `tokens4`, `3/5` real Fetch robotics including `fetch_reach = 1.43 mm / 97.9%`, `fetch_pick_and_place = 1.23 mm / 98.2%`, **`fetch_slide = 4.42 mm / rMSE=0.1191 / 93.1%` `5/5 PASS`**, and **`seq_rollout_planar_body_closed_loop = 12.79 mm / 1s=1.61 mm / hRel=0.0314 / con=0.9080 / pen=0.000` `5/5 PASS`**).
+  - **Zero regressions across all 21 tasks**, while cutting `translating_bar_next` RMSE `-94%` (`0.0282 -> 0.0017`), `delayed_cue` `-42%` (`0.0605 -> 0.0350`), `persistent_fork` `-29%` (`0.0581 -> 0.0415`), `rollout` `-1.02 mm` (`13.81 -> 12.79 mm`, `con +0.0165`), and turning `CausalContraction-GAN` from `partial` to `PASS` on `predict_coupled_grasp_and_impulsive_contact_motion`.
+
+
 
 
 

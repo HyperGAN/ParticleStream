@@ -48,9 +48,9 @@ python ops/colab_forge.py plan --mode refresh --scope all --workers 2 --gpu L4 -
 # 3. Oracle PASS / destructive FAIL controls across all tasks
 python ops/colab_forge.py plan --mode controls --gpu cpu --format table
 
-# 4. Hill-climb loop: sweep specific candidates across 2 workers (e.g. 19/21 default hybrid + 15/21 pure-adversarial)
+# 4. Hill-climb loop: sweep specific candidates across 2 workers (e.g. 19/21 default hybrid + 16/21 pure-adversarial)
 python ops/colab_forge.py plan --mode candidates \
-  --candidates online-causal-contraction-v4-hybrid,online-causal-contraction-v22-rls-v4-pure \
+  --candidates online-causal-contraction-v4-hybrid,online-causal-contraction-v22-rls-v5-pure \
   --workers 2 --gpu L4 --format table
 
 # 5. Experiment-discovery loop: validate new task(s) across frontier families

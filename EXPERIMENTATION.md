@@ -45,7 +45,7 @@ validate each scorer. These tests do not measure learned robot-control success.
 Install `.[robotics]`, then run `particlestream bootstrap`,
 `particlestream robotics --controls-only`, and `particlestream robotics --device cuda`
 (which defaults to the `19/21 PASS` winner `online-causal-contraction-v4-hybrid`;
-pass `--candidate online-causal-contraction-v22-rls-v4-pure` for the `15/21 PASS`
+pass `--candidate online-causal-contraction-v22-rls-v5-pure` for the `16/21 PASS`
 pure-adversarial option or `--candidate online-feature-prior-bce` to reproduce the
 initial view-10 baseline readout).
 The [robotics protocol and readout](reports/forge/robotics-readout.md) explains
@@ -132,8 +132,8 @@ python -m particlestream.forge --root . validate
 # Run the default 19/21 winner (online-causal-contraction-v4-hybrid) across Tier 1 and update the leaderboard + goal.gif artifacts
 python -m particlestream.forge --root . run --view single_stream_stability --through-tier 1 --device cpu
 
-# Or specify an explicit candidate (e.g., 15/21 pure-adversarial winner or legacy baseline)
-python -m particlestream.forge --root . run online-causal-contraction-v22-rls-v4-pure --view single_stream_stability --through-tier 1 --device cpu
+# Or specify an explicit candidate (e.g., 16/21 pure-adversarial winner or legacy baseline)
+python -m particlestream.forge --root . run online-causal-contraction-v22-rls-v5-pure --view single_stream_stability --through-tier 1 --device cpu
 
 # Tail live execution events
 tail -F runs/forge/events.jsonl
@@ -276,7 +276,7 @@ default `19/21 PASS` winner `online-causal-contraction-v4-hybrid`):
 
 ```sh
 particlestream run --device cuda
-particlestream run online-causal-contraction-v22-rls-v4-pure --device cuda
+particlestream run online-causal-contraction-v22-rls-v5-pure --device cuda
 ```
 
 The default comparison selects all declared `online-*` recipes. Historical

@@ -14,11 +14,33 @@
     "replay_policy": "none",
     "seed": 0
   },
-  "readout": null,
-  "receipt_refs": [],
+  "readout": {
+    "comparison": "Full 21/21 global-recipe CUDA qualification (particlegan==0.20.0, batch_size=1, seed=0, replay_policy=none, 21/21 all_finite=True & unintended_rng_deviations=0, 0/16 frozen files touched, zero code changes to contraction_prior.py): online-causal-contraction-v22-rls-v5-pure = 16/21 PASS (10/10 Tier 1 required PASS + 6/11 stretch: dense4, tokens4, fetch_reach 1.43mm/97.9%, fetch_pick_and_place 1.23mm/98.2%, fetch_slide 5/5 PASS at 4.42mm/rMSE=0.1191/dir=93.1%, and seq_rollout_planar_body_closed_loop 5/5 PASS at 12.79mm/1s=1.61mm/hRel=0.0314/con=0.9080/pen=0.000) vs v4-pure control 15/21 PASS (fetch_slide 4/5 FAIL at 4.48mm with st420=5.06mm; rollout 13.81mm/con=0.8915). Across deterministic/sequential tasks, v5-pure simultaneously cut translating_bar_next RMSE by 94% (0.0282 -> 0.0017), delayed_cue RMSE by 42% (0.0605 -> 0.0350), persistent_fork RMSE by 29% (0.0581 -> 0.0415), fork_rollout RMSE (0.0363 -> 0.0331), fetch_reach RMSE (1.56 -> 1.43mm), rollout RMSE by 1.02mm (13.81 -> 12.79mm, con +0.0165 to 0.9080), and kernel2x2 RMSE (0.0514 -> 0.0410) with zero regressions on all 21 tasks.",
+    "conclusion": "Decisively supported: pairing warmer copy-gate bias (gate_init_bias=[-0.5, 0.5]) with proportionally higher training-only copy-drop (train_copy_drop_prob=0.30, exact identity in eval()) resolved the FetchSlide step-420 excursion while keeping p_head un-starved under clean_d_self_g, setting a new 100% pure-adversarial record of 16/21 PASS (zero norms, zero softmax, zero auxiliary CE/KL/MSE/L1/BCE losses, _fwad_path_is_attn_free=True, zero code changes to contraction_prior.py) and turning CausalContraction-GAN from partial to PASS on predict_coupled_grasp_and_impulsive_contact_motion.",
+    "next_action": "Promote online-causal-contraction-v22-rls-v5-pure as PURE_ADVERSARIAL_FORGE_CANDIDATE (and add causal_contraction_v5_pure preset while keeping online-causal-contraction-v4-hybrid at 19/21 PASS as DEFAULT_FORGE_CANDIDATE), compile linked reports, publish evidence to Hugging Face, and target pure-adversarial compositional/equivariant lifting (kernel2x2, addition2bit, velocity_extrapolation) in future work.",
+    "receipt_refs": [
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_fetch_slide.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_rollout_planar_body_closed_loop.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_translating_bar_next.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_delayed_cue.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_persistent_fork.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_fetch_reach.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_fetch_pick_and_place.json"
+    ],
+    "recorded_at": "2026-12-26T09:12:00Z"
+  },
+  "receipt_refs": [
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_fetch_slide.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_rollout_planar_body_closed_loop.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_translating_bar_next.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_delayed_cue.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_persistent_fork.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_fetch_reach.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_fetch_pick_and_place.json"
+  ],
   "schema": "particlestream_study_v1",
   "schema_version": 1,
-  "status": "planned",
+  "status": "supported",
   "target_capabilities": [
     "predict_coupled_grasp_and_impulsive_contact_motion",
     "sustain_multi_step_closed_loop_physical_rollout"
