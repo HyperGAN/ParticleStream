@@ -10,7 +10,9 @@ import importlib
 from importlib.metadata import PackageNotFoundError, version as _version
 
 from .recipes import (
+    DEFAULT_FORGE_CANDIDATE,
     DEFAULT_STREAM_RECIPE,
+    PURE_ADVERSARIAL_FORGE_CANDIDATE,
     StreamRecipe,
     get_stream_recipe,
     get_stream_recipe_fields,
@@ -43,6 +45,7 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "VectorFeatureConditionalPrior": (".vector_priors", "VectorFeatureConditionalPrior"),
     "VectorGAILConditionalPrior": (".vector_priors", "VectorGAILConditionalPrior"),
     "VectorCausalContractionPrior": (".vector_priors", "VectorCausalContractionPrior"),
+    "VectorHybridCausalContractionPrior": (".vector_priors", "VectorHybridCausalContractionPrior"),
     # Pure-adversarial causal memory primitives (zero-norm, zero-softmax, fwAD-exact)
     "CausalDecayResetMemoryScan": (".causal_scan", "CausalDecayResetMemoryScan"),
     "causal_decay_reset_scan": (".causal_scan", "causal_decay_reset_scan"),
@@ -101,7 +104,9 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
 }
 
 __all__ = [
+    "DEFAULT_FORGE_CANDIDATE",
     "DEFAULT_STREAM_RECIPE",
+    "PURE_ADVERSARIAL_FORGE_CANDIDATE",
     "StreamRecipe",
     "get_stream_recipe",
     "get_stream_recipe_fields",

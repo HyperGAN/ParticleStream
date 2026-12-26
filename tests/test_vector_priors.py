@@ -8,7 +8,14 @@ from torch import nn
 from particlegan import GANTrainer, MoGParticlePrior, ParticlePrior, get_recipe
 from particlegan.priors import ManipulatedPrior
 
-from particlestream import VectorFeatureConditionalPrior, VectorGAILConditionalPrior, get_stream_recipe
+from particlestream import (
+    VectorFeatureConditionalPrior,
+    VectorGAILConditionalPrior,
+    VectorHybridCausalContractionPrior,
+    get_stream_recipe,
+)
+
+DEVICES = ["cpu"] + (["cuda"] if torch.cuda.is_available() else [])
 
 
 def test_deterministic_semi_orthogonal_projection_both_z_dim_regimes_and_zero_rng():
@@ -477,3 +484,222 @@ def test_live_particlegan_gantrainer_integration_unjev_dimensions():
         samples = trainer.sample(2)
     assert samples.shape == (2, target_dim)
     assert torch.isfinite(samples).all()
+
+
+def test_vector_hybrid_prior_unbounded_recall_variance_gate_and_image_clamp():
+    torch.manual_seed(0)
+    z_dim, ctx_dim, target_dim = 16, 8, 12
+    manip = VectorHybridCausalContractionPrior(
+        target_dim=target_dim,
+        context_dim=ctx_dim,
+        rff_d_k=64,
+        rff_omegas=(3.5, 4.0),
+        rls_var_tau=0.007,
+        rls_var_power=2,
+        rls_clamp_recall=False,
+        reconstruction_loss="mse",
+    )
+    assert manip._fwad_path_is_attn_free is True
+    assert manip.reconstruction_loss == "mse"
+    assert manip.rls_clamp_recall is False
+    prior = ManipulatedPrior(MoGParticlePrior(64, z_dim, sigma=0.025), [manip])
+
+    # Unbounded vector target far outside [0, 1] recalls accurately without clamping.
+    ctx_det = torch.tensor([[0.7, -0.4, 0.5, 0.2, -0.8, 0.3, 0.6, -0.1]])
+    tgt_det = torch.linspace(-25.0, 30.0, target_dim).unsqueeze(0)
+    feat_det = manip.encode(tgt_det)
+    manip.commit_observations(ctx_det, feat_det, targets=tgt_det)
+    rec, hit, h_gate = manip.recall_for_context(ctx_det)
+    assert (hit > 0.90).all()
+    assert (h_gate > 0.90).all()
+    assert torch.allclose(rec[:, 0], tgt_det, atol=0.5)
+    assert torch.allclose(rec[:, 1], tgt_det, atol=0.5)
+
+    # Stochastic bimodal fork at a second context triggers quadratic variance gating -> hit -> 0.
+    ctx_fork = torch.tensor([[-0.9, 0.8, -0.6, 0.5, 0.7, -0.4, -0.3, 0.9]])
+    tgt_left = torch.full((1, target_dim), 4.0)
+    tgt_right = torch.full((1, target_dim), -4.0)
+    for k in range(8):
+        t_cur = tgt_left if k % 2 == 0 else tgt_right
+        manip.commit_observations(ctx_fork, manip.encode(t_cur), targets=t_cur)
+    _, hit_fork, h_gate_fork = manip.recall_for_context(ctx_fork)
+    assert (hit_fork < 0.05).all(), f"Expected quadratic variance gate to suppress bimodal fork hit, got {hit_fork}"
+    assert float(h_gate_fork.max().item()) == 0.0
+    # On zero h_gate, postprocess_generated returns bit-exact p_head.
+    probe = torch.randn(4, target_dim)
+    with manip.eval_context(ctx_fork):
+        assert torch.equal(prior.postprocess_generated(probe), probe)
+
+    # Image-like [0, 1] opt-in: binary_cross_entropy + target_center=0.5 + rls_clamp_recall=True.
+    manip_img = VectorHybridCausalContractionPrior(
+        target_dim=target_dim,
+        context_dim=ctx_dim,
+        rff_d_k=64,
+        reconstruction_loss="binary_cross_entropy",
+        target_center=0.5,
+        rls_clamp_recall=True,
+    )
+    _ = ManipulatedPrior(MoGParticlePrior(32, z_dim, sigma=0.025), [manip_img])
+    tgt_img = torch.rand(2, target_dim)
+    ctx_img = torch.randn(2, ctx_dim)
+    manip_img.commit_observations(ctx_img, manip_img.encode(tgt_img), targets=tgt_img)
+    rec_img, _, _ = manip_img.recall_for_context(ctx_img)
+    assert bool(((rec_img >= 0.0) & (rec_img <= 1.0)).all())
+
+    # context_dim=0 and disable_memory=True yield bit-exact pass-through.
+    manip_c0 = VectorHybridCausalContractionPrior(target_dim=target_dim, context_dim=0, rff_d_k=32)
+    prior_c0 = ManipulatedPrior(ParticlePrior(16, z_dim), [manip_c0])
+    assert torch.equal(prior_c0.postprocess_generated(probe), probe)
+
+    manip_off = VectorHybridCausalContractionPrior(
+        target_dim=target_dim, context_dim=ctx_dim, rff_d_k=32, disable_memory=True
+    )
+    prior_off = ManipulatedPrior(ParticlePrior(16, z_dim), [manip_off])
+    manip_off.commit_observations(ctx_det, manip_off.encode(tgt_det), targets=tgt_det)
+    with manip_off.eval_context(ctx_det):
+        assert torch.equal(prior_off.postprocess_generated(probe), probe)
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("batch_size", [1, 4])
+def test_vector_hybrid_prior_gantrainer_smoke_cpu_and_cuda_batched_and_b1(device, batch_size):
+    torch.manual_seed(0)
+    target_dim, z_dim, ctx_dim = 12, 8, 6
+    stream = get_stream_recipe(
+        "hybrid_causal_contraction",
+        rff_d_k=64,
+        contraction_warmup_steps=1,
+        contraction_ramp_steps=1,
+        contraction_period=2,
+        contraction_phases=(1,),
+        contraction_max_p_self=1.0,
+    )
+    recipe = get_recipe(
+        stream.base_recipe,
+        batch_size=batch_size,
+        total_steps=6,
+        z_dim=z_dim,
+        num_particles=32,
+        prior_kind="mog",
+        **dict(stream.particlegan_overrides),
+    )
+    manip = stream.make_prior_manipulator(target_dim=None, context_dim=ctx_dim)  # lazy target_dim=None!
+    assert isinstance(manip, VectorHybridCausalContractionPrior)
+    prior = ManipulatedPrior(recipe.make_prior().to(device), [manip])
+
+    gen = nn.Sequential(nn.Linear(z_dim, 32), nn.SiLU(), nn.Linear(32, target_dim)).to(device)
+    disc = nn.Sequential(nn.Linear(target_dim, 32), nn.SiLU(), nn.Linear(32, 1)).to(device)
+    trainer = GANTrainer(recipe, gen, disc, prior=prior, seed=0)
+    assert trainer._prior_penalty is True
+    assert trainer._postprocesses is True
+
+    opt_g_ids = {id(p) for grp in trainer.opt_g.param_groups for p in grp["params"]}
+    assert manip.copy_gate is not None
+    for p in manip.copy_gate.parameters():
+        assert id(p) in opt_g_ids
+
+    gate_w_before = manip.copy_gate.copy_gate.weight.detach().clone()
+
+    base_ctx = torch.randn(batch_size, ctx_dim, device=device)
+    base_real = torch.randn(batch_size, target_dim, device=device) * 5.0  # unbounded targets!
+
+    for step in range(recipe.total_steps):
+        c_t = base_ctx if step % 2 == 0 else -base_ctx
+        x_t = base_real if step % 2 == 0 else -base_real
+        reset = torch.zeros(batch_size, dtype=torch.bool, device=device)
+        if step == 4:
+            reset[0] = True
+        with manip.training_target(x_t, c_t, episode_reset=reset):
+            with manip.phase("critic"):
+                assert torch.allclose(manip.active_context(), c_t.clamp(-manip.context_clip, manip.context_clip))
+            manip.set_phase(None)
+            stats = trainer.step(x_t)
+        assert stats["prior_manipulation"] is not None
+        assert torch.isfinite(stats["loss_g"]) and torch.isfinite(stats["loss_d"])
+        assert manip.diagnostics()["observation_state_retained"] is False
+
+    assert int(manip.assignment_updates.item()) == recipe.total_steps * batch_size
+    assert int(manip.rff_writes.item()) == recipe.total_steps * batch_size
+    assert int(manip.self_feed_steps.item()) >= 1
+    assert not torch.equal(gate_w_before, manip.copy_gate.copy_gate.weight)
+
+    # Read-only eval at B=1 and B=8 leaves RLS buffers bit-identical.
+    manip.eval()
+    rls_s_snap = [s.clone() for s in manip._rls_s]
+    rls_p_snap = [getattr(manip, f"rls_p_{h}").clone() for h in range(manip.num_heads)]
+    with manip.eval_context(base_ctx[:1]):
+        s1 = trainer.sample(1)
+        s8 = trainer.sample(8)
+    assert s1.shape == (1, target_dim) and torch.isfinite(s1).all()
+    assert s8.shape == (8, target_dim) and torch.isfinite(s8).all()
+    for a, b in zip(rls_s_snap, manip._rls_s):
+        assert torch.equal(a, b)
+    for h, snap in enumerate(rls_p_snap):
+        assert torch.equal(snap, getattr(manip, f"rls_p_{h}"))
+
+
+def test_vector_hybrid_prior_state_dict_and_federated_merge_stats_state():
+    torch.manual_seed(17)
+    z_dim, ctx_dim, target_dim = 8, 6, 10
+
+    def make_hybrid(target_dim_arg=target_dim):
+        base = MoGParticlePrior(32, z_dim, sigma=0.025)
+        m = VectorHybridCausalContractionPrior(
+            target_dim=target_dim_arg,
+            context_dim=ctx_dim,
+            rff_d_k=64,
+            rff_gamma=1.0,
+            rls_var_tau=0.007,
+            rls_var_power=2,
+        )
+        p = ManipulatedPrior(base, [m])
+        return p, m
+
+    p1, m1 = make_hybrid(target_dim_arg=None)  # lazy sizing
+    ctx_a = torch.tensor([[1.0, 0.0, -0.5, 0.3, 0.8, -0.2]])
+    tgt_a = torch.linspace(-5.0, 5.0, target_dim).unsqueeze(0)
+    with m1.training_target(tgt_a, ctx_a):
+        p1.sample(1)
+        p1.postprocess_generated(torch.zeros(1, target_dim))
+        z_g, idx_g = p1.sample(1)
+        p1.postprocess_generated(tgt_a.clone())
+        p1.regularize(p1.base.z[idx_g], sampled_codes=z_g, indices=idx_g, generated=tgt_a.clone(), logits=torch.zeros(1, 1))
+
+    # Strict state_dict roundtrip including lazy _rls_s & drift tensors.
+    sd = p1.state_dict()
+    p2, m2 = make_hybrid(target_dim_arg=None)
+    p2.load_state_dict(sd, strict=True)
+    assert m2._resolved_target_dim == target_dim
+    assert int(m2.rff_writes.item()) == 1
+    for a, b in zip(m1._rls_s, m2._rls_s):
+        assert torch.equal(a, b)
+    assert torch.equal(m2.rls_p_0, m1.rls_p_0)
+
+    # Config mismatch rejected via extra_state provenance.
+    m_bad = VectorHybridCausalContractionPrior(target_dim=None, context_dim=ctx_dim, rff_d_k=32)
+    p_bad = ManipulatedPrior(MoGParticlePrior(32, z_dim, sigma=0.025), [m_bad])
+    with pytest.raises(ValueError, match="configuration mismatch"):
+        p_bad.load_state_dict(sd, strict=True)
+
+    # Federated export / merge across disjoint contexts ("local", "merge", "master").
+    _, m_peer = make_hybrid(target_dim_arg=target_dim)
+    ctx_b = torch.tensor([[-0.9, 0.8, 0.7, -0.6, -0.4, 0.5]])
+    tgt_b = torch.linspace(10.0, -2.0, target_dim).unsqueeze(0)
+    m_peer.commit_observations(ctx_b, m_peer.encode(tgt_b), targets=tgt_b)
+    peer_stats = m_peer.export_stats_state()
+
+    s0_before = m2._rls_s[0].clone()
+    m2.merge_stats_state(peer_stats, mode="local")
+    assert torch.equal(m2._rls_s[0], s0_before)
+
+    m2.merge_stats_state(peer_stats, mode="merge")
+    assert int(m2.rff_writes.item()) == 2
+    rec_a, hit_a, _ = m2.recall_for_context(ctx_a)
+    rec_b, hit_b, _ = m2.recall_for_context(ctx_b)
+    assert (hit_a > 0.85).all() and (hit_b > 0.85).all()
+    assert torch.allclose(rec_a[:, 0], tgt_a, atol=0.5)
+    assert torch.allclose(rec_b[:, 0], tgt_b, atol=0.5)
+
+    m2.merge_stats_state(peer_stats, mode="master")
+    assert int(m2.rff_writes.item()) == 1
+    assert torch.allclose(m2._rls_s[0], m_peer._rls_s[0], atol=1e-6)

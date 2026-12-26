@@ -5,6 +5,13 @@ All notable changes to ParticleStream are documented in this file.
 ## [Unreleased](https://github.com/HyperGAN/ParticleStream/compare/v0.4.0...develop)
 
 ### Added
+- **Generalized batched Unified Frontier hybrid prior (`particlestream/vector_priors.py`):**
+  - Added `VectorHybridCausalContractionPrior(VectorGAILConditionalPrior)` composing generalized batched `[B, *target_shape]` `VectorGAILConditionalPrior` with v4 paired unit-energy ORF Sherman-Morrison RLS (`rff_omegas=(3.5, 4.0)`, `rff_d_k=1536`, `rff_gamma=0.998`, `rls_reg=0.01`, quadratic variance gate `rls_var_tau=0.007, rls_var_power=2`), `StickBreakingCopyGate` (`gate_init_bias=(1.5, 3.5)`, normalized relative-MSE supervision against causal D-phase `p_head_d`), and calibrated `clean_d_self_g` (`warmup=20, period=3, phases=(1, 2), drift_scale=3.5`), defaulting to `reconstruction_loss="mse"` and unclamped recall for arbitrary unbounded vector tensors (with optional `[0, 1]` recall clamp & `binary_cross_entropy`), full `state_dict` / `export_stats_state` / `merge_stats_state` support, and `_fwad_path_is_attn_free = True`.
+  - Extended AST-pure `VectorCausalContractionPrior` (`0` norms, `0` softmax, `0` auxiliary losses, `_fwad_path_is_attn_free = True`) with zero-norm opt-in `rff_update_mode="rls"` and quadratic variance gating (`rls_var_power=2`) for `v4-pure` parity without altering existing Delta-Rule defaults.
+- **New Torch-free stream recipe presets & Forge candidate constants (`particlestream/recipes.py`, `particlestream/__init__.py`):**
+  - Exported strictly Torch-free constants `DEFAULT_FORGE_CANDIDATE = "online-causal-contraction-v4-hybrid"` (`19/21 PASS`) and `PURE_ADVERSARIAL_FORGE_CANDIDATE = "online-causal-contraction-v22-rls-v4-pure"` (`15/21 PASS`).
+  - Added `"vector_hybrid_causal_contraction"` to `VALID_PRIOR_MANIPULATORS`; registered `"hybrid_causal_contraction"` and `"causal_contraction_v4_pure"` while keeping all legacy presets (`stateful_unified_v22/v21/v20`, `fast_weight_unified_*`, `stateful_bcap`, `stateful_bcap_adam`, `feature_prior`, `gail_core`, `gail_hinge`, `causal_contraction`) 100% preserved.
+  - Lazily exported `VectorHybridCausalContractionPrior` in `particlestream/__init__.py` (`_LAZY_EXPORTS` + `__all__`) while keeping top-level imports strictly Torch-free.
 - **Vectorized causal decay-reset linear recurrence & Hebbian memory scans (`particlestream/causal_scan.py`):**
   - Added exact $O(\log_2 T)$ Hillis-Steele associative scan `causal_decay_reset_scan` (no `log`/`exp` or `cumprod` division; exact boundary decays `0.0` and `1.0` in revAD and fp64 fwAD) plus sequential reference `causal_decay_reset_scan_sequential`.
   - Added fused `[B, T, T]` `bmm` Hebbian stream-memory scan `scan_hebbian_stream_memory`, packed state helpers, and zero-norm `CausalDecayResetMemoryScan` (`_fwad_path_is_attn_free = True`) with exact episode-reset isolation and multi-chunk carry.
@@ -17,6 +24,11 @@ All notable changes to ParticleStream are documented in this file.
   - Added `build_causal_self_fed_context`, `RolloutContractionSchedule`, `CausalSelfFeedContraction`, and the pure-adversarial `clean_d_self_g` dual-critic loss contract (`compute_clean_d_self_g_critic_loss`, `compute_clean_d_self_g_generator_loss`, `compute_clean_d_self_g_losses`) with exact `0.0` future and cross-episode leakage.
 - **Lazy top-level exports & verification (`particlestream/__init__.py`, `tests/test_causal_primitives_integration.py`, `scripts/bench_causal_primitives.py`):**
   - Re-exported all 31 new primitive symbols lazily in `particlestream/__init__.py` while keeping recipe inspection strictly Torch-free and preserving all Forge task digests and historical CUDA receipts unchanged.
+
+### Changed
+- **Default winner switch across Python Recipe API and Forge CLI (`particlestream/recipes.py`, `particlestream/forge.py`):**
+  - Switched `DEFAULT_STREAM_RECIPE` to `"hybrid_causal_contraction"` (`StreamRecipe() == get_stream_recipe() == get_stream_recipe("hybrid_causal_contraction")`), matching the `19/21 PASS` Unified Frontier winner (`online-causal-contraction-v4-hybrid`) with `reconstruction_loss="mse"` for arbitrary vector tensors.
+  - Switched Forge CLI `--candidate` defaults on `core`, `robotics`, `rollout` and optional positional `candidate` on `run` to `DEFAULT_FORGE_CANDIDATE` (`online-causal-contraction-v4-hybrid`), with zero changes to the 16 frozen benchmark/harness files and zero receipt invalidations.
 
 ## [0.4.0](https://github.com/HyperGAN/ParticleStream/releases/tag/v0.4.0) - 2026-12-23
 

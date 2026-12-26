@@ -12,7 +12,8 @@ from particlegan_forge.tiers import engine_source_digest
 import pytest
 
 import particlestream
-from particlestream.forge import main
+from particlestream import DEFAULT_FORGE_CANDIDATE, PURE_ADVERSARIAL_FORGE_CANDIDATE
+from particlestream.forge import _build_parser, main
 from particlestream.tier1 import PRIMARY_VIEW, TIER1_TASKS, bootstrap_workspace
 from tests._artifact_check import assert_manifest_entry_verified
 
@@ -131,3 +132,19 @@ def test_stretch_reporting_preserves_the_project_workspace_contract(tmp_path):
     assert "## Stretch experiments" in content
     assert "Tier 1 stretch" in content and "Total stretch" in content
     assert all(a.importance == "required" for a in workspace.load_views()[PRIMARY_VIEW.id].assignments)
+
+
+def test_forge_cli_defaults_to_v4_hybrid_winner():
+    parser = _build_parser()
+    assert DEFAULT_FORGE_CANDIDATE == "online-causal-contraction-v4-hybrid"
+    assert PURE_ADVERSARIAL_FORGE_CANDIDATE == "online-causal-contraction-v22-rls-v4-pure"
+
+    for cmd in ("core", "robotics", "rollout", "run"):
+        parsed = parser.parse_args([cmd])
+        assert parsed.candidate == DEFAULT_FORGE_CANDIDATE, f"{cmd} defaulted to {parsed.candidate!r}"
+
+    # Explicit overrides remain supported on every subcommand.
+    assert parser.parse_args(["run", PURE_ADVERSARIAL_FORGE_CANDIDATE]).candidate == PURE_ADVERSARIAL_FORGE_CANDIDATE
+    assert parser.parse_args(["core", "--candidate", "online-feature-prior-bce"]).candidate == "online-feature-prior-bce"
+    assert parser.parse_args(["robotics", "--candidate", PURE_ADVERSARIAL_FORGE_CANDIDATE]).candidate == PURE_ADVERSARIAL_FORGE_CANDIDATE
+    assert parser.parse_args(["rollout", "--candidate", PURE_ADVERSARIAL_FORGE_CANDIDATE]).candidate == PURE_ADVERSARIAL_FORGE_CANDIDATE
