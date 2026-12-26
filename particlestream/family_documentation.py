@@ -161,6 +161,7 @@ FAMILY_DOCUMENTATION = {
             "All four primitives obey the zero-norm, zero-softmax, zero-auxiliary-loss, and `_fwad_path_is_attn_free=True` contract with float64 `fwAD` vs `revAD` JVP parity `< 1e-10` on CPU and CUDA.",
         ],
         "sources": [
+            "particlestream/contraction_prior.py",
             "particlestream/causal_scan.py",
             "particlestream/rff_memory.py",
             "particlestream/copy_gate.py",
@@ -171,6 +172,9 @@ FAMILY_DOCUMENTATION = {
             "particlestream/memory.py",
             "particlestream/transport.py",
             "particlestream/tier1.py",
+            "configs/forge/ideas/online-causal-contraction-v22-base.json",
+            "configs/forge/ideas/online-causal-contraction-v22-memory.json",
+            "configs/forge/ideas/online-causal-contraction-v22.json",
         ],
         "references": [
             {

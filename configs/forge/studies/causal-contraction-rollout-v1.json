@@ -1,0 +1,32 @@
+{
+  "candidate": "online-causal-contraction-v22",
+  "competing_explanation": "Within 480 single-arrival updates on the frozen 6,385-param 8x8 conv generator and 16D context bottleneck, single-step pure-adversarial updates without direct state-delta supervision or explicit physical contact invariants may remain capacity/sample-limited on 8D continuous velocity integration even with clean_d_self_g drift contraction.",
+  "control": "online-gail-bcap-kinematic-equivariant",
+  "created_at": "2026-12-26T05:06:21Z",
+  "falsifier": "Arm 3 (clean_d_self_g) fails to improve rollout_position_rmse_m, amplification ratio, or contact_consistency over Arm 2 (teacher-forced contraction_mode=off) OR produces non-finite/INVALID outputs OR regresses closed-loop rollout below the pure unified_v22 Arm 1 baseline.",
+  "hypothesis": "Teacher-forced training under batch_size=1 causes 4.9x-10.8x closed-loop amplification across 12-step physical contact rollouts (Theory 7; 0/9 existing families pass), even though the frozen CausalStateMemory 16D channel already supports <= 8.5 mm / >= 0.90 contact consistency. Composing ParticleGAN unified_v22 (pure-adversarial, zero auxiliary losses, zero norms, zero softmax) with multi-scale RFF Delta-Rule memory, bounded stick-breaking copy gating + Dirac thermostat, and clean_d_self_g causal self-feeding rollout contraction will reduce closed-loop rollout amplification and improve 12-step physical rollout error and contact consistency without poisoning the conditional critic.",
+  "id": "causal-contraction-rollout-v1",
+  "loop_type": "hill_climb",
+  "notes": "3-arm controlled study under CausalContraction-GAN family using PR #49 primitives (causal_scan.py, rff_memory.py, copy_gate.py, rollout_contraction.py) on ParticleGAN 0.20.0 unified_v22 with 0 norms, 0 softmax, 0 CE/KL/MSE/L1/BCE losses, _fwad_path_is_attn_free=True, and 0/16 frozen harness files edited.",
+  "prediction": "Under batch_size=1, seed=0, replay_policy=none, Arm 3 (online-causal-contraction-v22, contraction_mode=clean_d_self_g) strictly improves 12-step rollout_position_rmse_m, rollout_amplification_ratio, and contact_consistency on seq_rollout_planar_body_closed_loop over both Arm 1 (online-causal-contraction-v22-base, pure unified_v22) and Arm 2 (online-causal-contraction-v22-memory, contraction_mode=off), and moves toward or clears the hard pass gates (<= 15.0 mm, horizon_relative_mse <= 0.15, contact_consistency >= 0.85, finite_fraction == 1.0 across all 5 terminal checks).",
+  "protocol": {
+    "batch_size": 1,
+    "replay_policy": "none",
+    "seed": 0
+  },
+  "readout": null,
+  "receipt_refs": [],
+  "schema": "particlestream_study_v1",
+  "schema_version": 1,
+  "status": "planned",
+  "target_capabilities": [
+    "sustain_multi_step_closed_loop_physical_rollout"
+  ],
+  "target_tasks": [
+    "seq_rollout_planar_body_closed_loop"
+  ],
+  "target_theories": [
+    "closed-loop-physical-rollout-stability"
+  ],
+  "title": "Pure-Adversarial Causal Memory and Clean-D/Self-G Rollout Contraction on Closed-Loop Planar Contact"
+}
