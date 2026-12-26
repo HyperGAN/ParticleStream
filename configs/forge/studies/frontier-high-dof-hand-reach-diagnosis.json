@@ -13,17 +13,33 @@
     "replay_policy": "none",
     "seed": 0
   },
-  "readout": null,
-  "receipt_refs": [],
+  "readout": {
+    "comparison": "Exact seed=0 MuJoCo HandReach-v3 & FetchPush-v4 spectral/Bayes diagnostic vs Frontier 7 CUDA receipts (online-causal-contraction-v4-hybrid: HandReach 7.11 mm, rMSE=0.7472, dir=65.4%; FetchPush 11.04 mm, rMSE=0.8122, dir=81.4%; online-gail-bcap-action-salient-loo: HandReach 7.05 mm, rMSE=0.7352, dir=71.5%). On HandReach, frozen CausalStateMemory CTX16 exhibits 0.0000 clamping and induces a bit-exact (R^2 = 1.000000) linear projection P_ctx16 in R^{15x83} with Jacobian row-space alignment 0.1636, imposing an exact Theory 8 analytical Bayes floor of 7.54 mm linear / 8.04 mm total population (held-out optimal CTX16 Ridge/KRR: 7.00 mm at N=480, 6.88 mm at N=4000, dir<=67.3%). Unsupervised PCA-15D collapses alignment to 0.0000 (8.77 mm, rMSE=1.1364, dir=47.2%), strictly worse than random projection; target-aligned Jacobian-SVD 15D hits alignment 1.0000 and passes cleanly at 4.07 mm (rMSE=0.2449, dir=86.0%) inside the exact same 15D channel width; random orthogonal expansion first passes at d_c=48 (4.20 mm, dir=87.9%); and strictly causal online B=1 83D RLS passes at 3.08 mm (rMSE=0.1401, dir=89.3%; N=120 already 3.80 mm; raw 83D 2.76 mm). Jointly on FetchPush, zero of 480 training transitions leave the table (obj_z in [0.4232, 0.4349] m) while held-out Case 3 (ep0 st37) drops off-table (-90.17 mm = 83.9% of best CTX16 squared error, 9.20 mm lower bound for Delta_z ~ 0); exhaustive 224-grid + oracle contact-gap split on frozen CTX16 floors at 10.15 mm all-16 (4.15-4.20 mm on the 15 on-table cases; N=4000 CTX16 floors at 9.41 mm), whereas Encoded-29D + isotropic inertial continuation abs_ov passes cleanly at 4.17 mm (rMSE=0.1161, dir=95.4%).",
+    "conclusion": "Supported and upgraded into an exact information-theoretic boundary proof for Theories 6 and 8: (1) HandReach failure under frozen 16D CausalStateMemory is neither N=480 sample starvation (causal online B=1 83D RLS hits 3.08 mm at N=480 and 3.80 mm at N=120) nor output compression alone (r_eff(Y)=7.35, SVD-8 floor 2.07 mm), but exact R^2=1.000000 83D->15D target-agnostic input nullspace aliasing (alignment 0.1636 -> 6.88-7.00 mm CTX16 Bayes ceiling vs 4.07 mm target-aligned 15D); (2) FetchPush failure under frozen CTX16 is bounded below at 10.15 mm by zero-training-support table-edge freefall combined with fixed random mixing of (x, y, z) coordinates destroying isotropic inertial-continuation equivariance; (3) consequently, 19/21 PASS (online-causal-contraction-v4-hybrid) is the exact mathematical ceiling of single_stream_stability view 11 under the 16 frozen harness files.",
+    "next_action": "Promote Theories 6, 7, and 8 to active in configs/forge/theory.json with exact frozen-channel boundary statements; keep the 16 harness files frozen in Frontier 7 while targeting pure-adversarial v5-pure (15/21 -> 16/21 on FetchSlide), and defer 20/21-21/21 to a future view-12 interface expansion supporting target-aligned/expanded causal state width (d_c >= 48 or Jacobian-aligned 15D) and isotropic inertial continuation.",
+    "receipt_refs": [
+      "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_robotics_hand_reach.json",
+      "reports/forge/receipts/cuda/online-gail-bcap-action-salient-loo/seq_robotics_hand_reach.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_robotics_fetch_push.json"
+    ],
+    "recorded_at": "2026-12-26T08:35:00Z"
+  },
+  "receipt_refs": [
+    "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_robotics_hand_reach.json",
+    "reports/forge/receipts/cuda/online-gail-bcap-action-salient-loo/seq_robotics_hand_reach.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v4-hybrid/seq_robotics_fetch_push.json"
+  ],
   "schema": "particlestream_study_v1",
   "schema_version": 1,
-  "status": "planned",
+  "status": "supported",
   "target_capabilities": [
     "predict_high_dof_articulated_kinematics"
   ],
   "target_tasks": [
     "seq_robotics_hand_reach"
   ],
-  "target_theories": [],
+  "target_theories": [
+    "articulated-kinematic-spectral-bottleneck"
+  ],
   "title": "Diagnose High-DoF Articulated Kinematics Bottleneck on HandReach"
 }

@@ -142,7 +142,7 @@
     {
       "id": "hybrid-contact-regime-switching",
       "title": "Hybrid Contact-Discontinuity Regime Switching",
-      "status": "provisional",
+      "status": "active",
       "doc_anchor": "6-hybrid-contact-discontinuity-regime-switching",
       "statement": "Non-prehensile manipulation separates into smooth post-impulse ballistic glide (where object motion tracks pre-step velocity nearly linearly with zero action coupling) versus sustained intermittent pushing across coupled unilateral boundaries (actuator-object stick-slip contact, environmental support release, and actuator workspace stops). Globally smooth, non-equivariant predictors fail sustained pushing through two distinct mechanisms: blurring discontinuous active-contact Jacobians across zero gap and collapsing or exploding along zero-excitation axes during unobserved unilateral support release.",
       "falsifier": "A globally smooth, non-inertial single-regime strictly online predictor without contact-boundary partitioning or isotropic inertial-continuation equivariance achieves <= 5 mm joint actuator-and-object RMSE, relative_mse <= 0.80, and >= 75% moving-direction accuracy across five terminal checks on sustained intermittent non-prehensile pushing within 480 chronological transitions; or, restricted strictly to in-support on-table transitions, explicit contact-gap partitioning fails to improve active-contact object RMSE or direction accuracy over an equal-capacity smooth single-regime predictor.",
@@ -158,13 +158,14 @@
     {
       "id": "closed-loop-physical-rollout-stability",
       "title": "Closed-Loop Physical Rollout Stability Beyond One-Step Accuracy",
-      "status": "proposed",
+      "status": "active",
       "doc_anchor": "7-closed-loop-physical-rollout-stability-beyond-one-step-accuracy",
-      "statement": "Accurate one-step physical displacement prediction is necessary but not sufficient for multi-step closed-loop world modeling; small systematic directional biases and contact-boundary errors compound exponentially once predicted states replace simulator observations.",
-      "falsifier": "Models achieving <= 5 mm one-step displacement error automatically maintain bounded multi-step closed-loop physical rollout error across contact transitions without additional trajectory-stability constraints.",
+      "statement": "Accurate one-step physical displacement prediction is necessary but not sufficient for multi-step closed-loop world modeling; small systematic directional biases and contact-boundary errors compound exponentially once predicted states replace simulator observations unless the transition operator explicitly contracts self-fed causal state perturbations while keeping the reference transition manifold anchored on clean observations.",
+      "falsifier": "Models achieving <= 5 mm one-step displacement error automatically maintain bounded multi-step closed-loop physical rollout error across contact transitions without additional trajectory-stability constraints; or introducing causal self-fed state contraction alongside clean-transition anchoring fails to improve multi-step rollout error and contact consistency over an equal-capacity one-step predictor.",
       "predictions": [
         "Closed-loop physical rollout error grows superlinearly with horizon length around contact onset even when one-step held-out RMSE is below 5 mm.",
-        "Dedicated multi-step closed-loop physical rollout probes will discriminate world models that tie on one-step transition accuracy."
+        "Dedicated multi-step closed-loop physical rollout probes discriminate world models that tie on one-step transition accuracy and invert one-step rankings when contraction is absent.",
+        "Training the generator to contract causally drifted self-fed contexts toward the clean transition manifold while keeping reference supervision anchored on unperturbed observations substantially improves multi-step contact consistency and eliminates interpenetration even when one-step teacher-forced error is unchanged."
       ],
       "capabilities": [
         "sustain_multi_step_closed_loop_physical_rollout"
@@ -173,7 +174,7 @@
     {
       "id": "articulated-kinematic-spectral-bottleneck",
       "title": "High-DoF Articulated Kinematic Spectral Bottlenecks",
-      "status": "provisional",
+      "status": "active",
       "doc_anchor": "8-high-dof-articulated-kinematic-spectral-bottlenecks",
       "statement": "Predicting coordinated multi-effector displacements of a high-DoF articulated kinematic chain under strict batch_size=1 updates is limited primarily by a coupled two-sided spectral rank bottleneck rather than finite-sample count starvation alone: target-agnostic causal input compression below the input effective spectral rank aliases the articulated Jacobian row space into its nullspace (with unsupervised input-variance compression often worse than random projection), while greedy sub-rank target bases inflate truncation error above the Eckart-Young floor across broad multi-digit displacement spectra.",
       "falsifier": "Either a strictly causal online learner restricted to a fixed, target-agnostic input compression of width d_c << r_eff(u) achieves <= 5 mm RMSE, relative_mse <= 0.80, and >= 75% moving-direction accuracy on high-DoF articulated kinematics (d_in >= 80, d_y >= 15) without target-aligned input adaptation or expanded channel rank; or a learner supplied with a full-rank (d_c >= r_eff(u)) or target-aligned (d_c >= rank(J)) causal state and full variance-aligned latent rank still fails to beat 5 mm within 480 chronological arrivals due to sample-count starvation alone.",
