@@ -916,3 +916,45 @@ def test_zero_norm_compounding_regression_4_sample_low_data_surrogate(device: st
     assert safe_l2 < 0.25 * naive_l2
     for prev_s, next_s in zip(round_scores, round_scores[1:]):
         assert next_s > prev_s, f"Expected monotonic surrogate progress, got {round_scores}"
+
+
+def test_step_norm_gated_update_rejects_z_probe_without_generator_or_probe_fn():
+    torch.manual_seed(7)
+    gen = _ZeroNormGenerator(z_dim=4, hidden_dim=16, out_dim=8)
+    opt = make_surrogate_generator_optimizer(gen.parameters())
+    z = torch.randn((4, 4))
+    anchor = torch.zeros(8)
+    loss = gen(z).square().mean()
+    snap = [p.detach().clone() for p in gen.parameters()]
+
+    with pytest.raises(ValueError, match="z_probe requires"):
+        step_norm_gated_update(
+            gen.parameters(),
+            opt,
+            loss=loss,
+            z_probe=z,
+            theta_anchor=anchor,
+        )
+    # Parameters must remain completely untouched when validation raises.
+    for p, s in zip(gen.parameters(), snap):
+        assert torch.equal(p.detach(), s)
+
+    # Providing generator=gen or probe_fn=... with gen.parameters() evaluates the probe gate cleanly.
+    stats_gen = step_norm_gated_update(
+        gen.parameters(),
+        opt,
+        loss=gen(z).square().mean(),
+        generator=gen,
+        z_probe=z,
+        theta_anchor=anchor,
+    )
+    assert stats_gen.applied and stats_gen.probe_linf_after is not None
+
+    stats_fn = step_norm_gated_update(
+        gen.parameters(),
+        opt,
+        loss=gen(z).square().mean(),
+        probe_fn=lambda: gen(z),
+        theta_anchor=anchor,
+    )
+    assert stats_fn.applied and stats_fn.probe_linf_after is not None

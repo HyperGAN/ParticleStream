@@ -91,7 +91,7 @@ $$
 Reference defaults: $w_{\text{tr}} = 6.0$, $w_{\text{box}} = 4.0$, $w_{\text{div}} = 0.10$, $r_{\infty} = 0.16$, $r_{\text{global}} = 0.85$.
 
 **Optimizer hygiene & step-norm gate**:
-Use `Adam(lr=1.75e-4, betas=(0.5, 0.99))` (via `make_surrogate_generator_optimizer`) with `clip_grad_norm_(params, 1.0)`. `TrustRegionGeneratorStep` snapshots pre-step parameters and an optional probe `theta_0 = G(z_probe)` under `@torch.no_grad()`, rolls back non-finite losses/gradients, steps the optimizer, and smoothly interpolates parameters back toward the pre-step snapshot if post-step probe displacement or parameter step norm exceeds `step_gate_mult * (r_inf, r_l2)`.
+Use `Adam(lr=1.75e-4, betas=(0.5, 0.99))` (via `make_surrogate_generator_optimizer`) with `clip_grad_norm_(params, 1.0)`. `TrustRegionGeneratorStep` snapshots pre-step parameters and an optional probe `theta_0 = G(z_probe)` under `@torch.no_grad()`, rolls back non-finite losses/gradients, steps the optimizer, optionally caps post-step parameter step norm at `max_param_step_norm` (via `project_parameter_trust_region`), and smoothly interpolates parameters back toward the pre-step snapshot via bisection if post-step probe displacement exceeds `step_gate_mult * (r_inf, r_l2)`.
 
 **Eval-boundary hard projection** (`project_trust_region_eval`, `@torch.no_grad()`):
 Applies mask-zeroing -> elementwise $L_\infty$ clamp -> rowwise $L_2$ ball projection -> global box clamp `[-max_global_linf, +max_global_linf]` -> frozen-dim re-zeroing strictly outside `G.forward()`.
@@ -212,7 +212,7 @@ Given $M$ evaluation proposals per round, leading fine shells anchor on `best_an
 | `>= 5` | `2` | `(0.18, 0.42, *linspace(0.85, 1.25, M - 2))` |
 
 **Fine-zoom asymmetry**:
-Let $r_{\infty,\text{eff}} = \min(r_{\infty,\text{cap}}, r_{\infty,\text{base}} \cdot s_{\text{stag}} \cdot s_{\text{epistemic}})$. Fine shells use $r_{\infty,\text{zoom}} = \min(r_{\infty,\text{eff}}, r_{\infty,\text{base}})$: they damp during oscillation or high-elite endgame, and **never expand above nominal $r_{\infty,\text{base}}$**.
+Let $r_{\infty,\text{eff}} = \min(r_{\infty,\text{cap}}, r_{\infty,\text{base}} \cdot s_{\text{stag}})$ and $r_{\infty,\text{zoom}} = \min(r_{\infty,\text{eff}}, r_{\infty,\text{base}})$ (with matching $r_{L_2,\text{eff}}$ and $r_{L_2,\text{zoom}}$): fine shells damp during oscillation or high-elite endgame and **never expand above nominal $r_{\infty,\text{base}}$**. Per-shell reference bounds then multiply by each shell's replay-density / epistemic shrinkage scale $s_{\text{epistemic},m}$: $r_{\infty,\text{ref},m} = (r_{\infty,\text{zoom}}\text{ if fine else }r_{\infty,\text{eff}}) \cdot s_{\text{epistemic},m}$, and shell bounds scale by the shell multiplier $\mu_m$: $r_{\infty,\text{shell},m} = r_{\infty,\text{ref},m} \cdot \mu_m$.
 
 **Stratified proposal pool** (`M * per_shell`, default `per_shell=8`):
 Raw generator proposals are projected into each shell's reference ball, scaled by the shell multiplier, perturbed with annealed per-slot noise ($\sigma_t = \max(0.015,\ \sigma_0 / (1 + 0.03\,t))$ with slot scales `[0.0..0.90]` on shell 0 preserving 1 exact zero-noise surgical candidate, `[0.25..1.00]` on other fine shells, `[0.45..1.15]` on mid outer shells, and `[0.90..1.30]` on the outermost shell), re-projected to `(cand_linf, cand_l2, max_global_linf)`, and masked to exact `0.0` on frozen dims. Each shell selects its own candidate independently via penalized `argmax`:

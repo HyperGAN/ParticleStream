@@ -949,6 +949,11 @@ def step_norm_gated_update(
 
     param_list, inferred_gen = _extract_params(params)
     gen_module = generator if generator is not None else inferred_gen
+    if z_probe is not None and gen_module is None and probe_fn is None:
+        raise ValueError(
+            "z_probe requires passing an nn.Module as `params`, setting `generator`, "
+            "or providing `probe_fn` so the probe output trust gate can be evaluated."
+        )
     if not param_list:
         return TrustRegionStepStats(
             applied=False,

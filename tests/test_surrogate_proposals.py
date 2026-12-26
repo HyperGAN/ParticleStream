@@ -474,6 +474,36 @@ def test_scheduler_state_dict_full_checkpoint_roundtrip():
     assert torch.equal(s1, s2)
     assert torch.equal(i1, i2)
 
+    # High-D (931D: 559 tunable / 372 frozen) load_state_dict must sync default shrinker ref_radius
+    # so compute_shell_schedule(..., replay_thetas=...) matches bit-for-bit even when restored from
+    # a default-mask instance, while leaving user-supplied custom shrinkers untouched.
+    dim_hi = 931
+    mask_559 = torch.zeros(dim_hi, dtype=torch.bool)
+    mask_559[:559] = True
+    ctrl_hi = DualAnchorShellScheduler(dim=dim_hi, tunable_mask=mask_559)
+    replay_hi = torch.randn((12, dim_hi), generator=torch.Generator().manual_seed(88)) * 0.25
+    ctrl_hi.observe_batch(replay_hi[:2], scores=[0.70, 0.40], signals=[0.50, 0.45], utilities=[0.50, 0.85])
+
+    restored_hi = DualAnchorShellScheduler(dim=dim_hi)
+    assert restored_hi.shrinker.ref_radius != pytest.approx(ctrl_hi.shrinker.ref_radius)
+    restored_hi.load_state_dict(ctrl_hi.state_dict())
+    assert restored_hi.shrinker.ref_radius == pytest.approx(ctrl_hi.shrinker.ref_radius, rel=0.0, abs=1e-12)
+    assert torch.equal(restored_hi.shrinker.tunable_mask, ctrl_hi.shrinker.tunable_mask)
+
+    sched_orig = ctrl_hi.compute_shell_schedule(4, replay_thetas=replay_hi)
+    sched_rest = restored_hi.compute_shell_schedule(4, replay_thetas=replay_hi)
+    assert torch.equal(sched_orig.epistemic_scales, sched_rest.epistemic_scales)
+    assert torch.equal(sched_orig.shell_linf_bounds, sched_rest.shell_linf_bounds)
+    assert torch.equal(sched_orig.shell_l2_bounds, sched_rest.shell_l2_bounds)
+
+    # User-supplied custom shrinker must remain untouched by load_state_dict.
+    custom_shrinker = ReplayDensityTrustShrinker(ref_radius=3.25)
+    restored_custom = DualAnchorShellScheduler(dim=dim_hi, shrinker=custom_shrinker)
+    restored_custom.load_state_dict(ctrl_hi.state_dict())
+    assert restored_custom.shrinker is custom_shrinker
+    assert restored_custom.shrinker.ref_radius == pytest.approx(3.25)
+    assert restored_custom.shrinker.tunable_mask is None
+
 
 def test_replay_density_trust_shrinker_behavior_and_scheduler_integration():
     dim = 16

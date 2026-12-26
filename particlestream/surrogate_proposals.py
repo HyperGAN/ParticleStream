@@ -743,6 +743,7 @@ class DualAnchorShellScheduler:
         self.device = resolved_device
         self.dtype = dtype
         self.tunable_mask = _prepare_bool_mask(tunable_mask, self.dim, device=self.device)
+        self._owns_default_shrinker = shrinker is None
         self.shrinker = (
             shrinker
             if shrinker is not None
@@ -1378,8 +1379,9 @@ class DualAnchorShellScheduler:
             self.tunable_mask = _prepare_bool_mask(
                 state["tunable_mask"], self.dim, device=self.device
             )
-            if self.shrinker.tunable_mask is not None:
+            if self._owns_default_shrinker:
                 self.shrinker.tunable_mask = self.tunable_mask.clone()
+                self.shrinker.ref_radius = self.base_step_l2
 
         best_theta = state.get("best_theta")
         if best_theta is None:
