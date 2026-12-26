@@ -4,6 +4,20 @@ All notable changes to ParticleStream are documented in this file.
 
 ## [Unreleased](https://github.com/HyperGAN/ParticleStream/compare/v0.4.0...develop)
 
+### Added
+- **Vectorized causal decay-reset linear recurrence & Hebbian memory scans (`particlestream/causal_scan.py`):**
+  - Added exact $O(\log_2 T)$ Hillis-Steele associative scan `causal_decay_reset_scan` (no `log`/`exp` or `cumprod` division; exact boundary decays `0.0` and `1.0` in revAD and fp64 fwAD) plus sequential reference `causal_decay_reset_scan_sequential`.
+  - Added fused `[B, T, T]` `bmm` Hebbian stream-memory scan `scan_hebbian_stream_memory`, packed state helpers, and zero-norm `CausalDecayResetMemoryScan` (`_fwad_path_is_attn_free = True`) with exact episode-reset isolation and multi-chunk carry.
+- **Zero-norm multi-scale phrase-keyed RFF Delta-Rule associative memory (`particlestream/rff_memory.py`):**
+  - Added frozen-RFF `MultiScaleRFFDeltaMemory` (`_fwad_path_is_attn_free = True`) with causal window unfolding, 4-op `T == 1` fast path, segment-aware WY-parallel `torch.linalg.solve_triangular` for `T >= 2`, exact chunk-boundary `(S_mat, tail, tail_len)` carry, and smooth 1-Lipschitz `fwAD`-exact critic match features `rff_match_features`.
+- **Bounded stick-breaking convex-complement copy gate & Dirac thermostat (`particlestream/copy_gate.py`):**
+  - Added `compute_rff_hit_gate`, `compute_rff_gate_and_est`, `apply_stick_breaking_copy`, and `StickBreakingCopyGate` (`_fwad_path_is_attn_free = True`, descending-priority stick-breaking with closed-loop gain `<= 1.0`, deadzone suppression, and `detach_gate=True` conditional-only supervision).
+  - Added zero-norm/zero-softmax self-regulating Dirac thermostat (`compute_dirac_copy_drop_prob`, `mask_rff_hit_dirac`, `SelfRegulatingDiracThermostat`) to prevent copy-gate collapse on constant/repeating streams while remaining strictly inactive on diverse streams and in eval mode.
+- **Strictly causal self-feeding rollout contraction (`particlestream/rollout_contraction.py`):**
+  - Added `build_causal_self_fed_context`, `RolloutContractionSchedule`, `CausalSelfFeedContraction`, and the pure-adversarial `clean_d_self_g` dual-critic loss contract (`compute_clean_d_self_g_critic_loss`, `compute_clean_d_self_g_generator_loss`, `compute_clean_d_self_g_losses`) with exact `0.0` future and cross-episode leakage.
+- **Lazy top-level exports & verification (`particlestream/__init__.py`, `tests/test_causal_primitives_integration.py`, `scripts/bench_causal_primitives.py`):**
+  - Re-exported all 31 new primitive symbols lazily in `particlestream/__init__.py` while keeping recipe inspection strictly Torch-free and preserving all Forge task digests and historical CUDA receipts unchanged.
+
 ## [0.4.0](https://github.com/HyperGAN/ParticleStream/releases/tag/v0.4.0) - 2026-12-23
 
 - Support ParticleGAN `>=0.20.0,<0.21`. Colab workers install the tested lower bound, `0.20.0`.
