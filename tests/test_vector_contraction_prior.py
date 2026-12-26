@@ -834,3 +834,295 @@ def test_causal_contraction_gan_family_reporting_and_documentation_render(tmp_pa
     assert "copy_gate.py" in text and "rollout_contraction.py" in text
     fence_lines = [line for line in text.splitlines() if line == "$$"]
     assert len(fence_lines) >= 8 and len(fence_lines) % 2 == 0
+
+
+def test_rls_mode_pure_adversarial_runtime_and_quadratic_variance_gate():
+    manip = VectorCausalContractionPrior(
+        target_dim=10,
+        context_dim=8,
+        rff_update_mode="rls",
+        rff_omegas=(3.5, 4.0),
+        rff_d_k=64,
+        rff_gamma=0.998,
+        rls_reg=0.01,
+        rls_var_tau=0.007,
+        rls_var_power=2,
+        gate_init_bias=(-1.5, -0.5),
+        train_copy_drop_prob=0.2,
+    )
+    prior = ManipulatedPrior(MoGParticlePrior(32, 6, sigma=0.025), [manip])
+    assert manip.penalty_weight == 0.0
+    assert prior.has_regularizer is False
+    assert manip._fwad_path_is_attn_free is True
+    assert _critic_needs_fwad_attn_mode(manip) is False
+    for sub in manip.modules():
+        assert not isinstance(sub, FORBIDDEN_MODULE_TYPES), f"Forbidden submodule {type(sub).__name__}"
+
+    # Immediate deterministic recall with zero off-by-one lag.
+    ctx_det = torch.tensor([[0.6, -0.4, 0.3, 0.8, -0.2, 0.5, -0.7, 0.1]])
+    val_det = torch.linspace(-3.0, 4.0, 10).unsqueeze(0)
+    manip.commit_observations(ctx_det, val_det)
+    _, rec_det, hit_det = manip.query_online_memory(ctx_det)
+    assert (hit_det > 0.90).all()
+    assert torch.allclose(rec_det[:, 0], val_det, atol=0.15)
+    assert torch.allclose(rec_det[:, 1], val_det, atol=0.15)
+
+    # Stochastic bimodal revisits trigger quadratic variance gate -> hit -> 0.
+    ctx_fork = torch.tensor([[-0.9, 0.8, -0.6, 0.5, 0.7, -0.4, -0.3, 0.9]])
+    for step in range(8):
+        v_cur = torch.full((1, 10), 2.5 if step % 2 == 0 else -2.5)
+        manip.commit_observations(ctx_fork, v_cur)
+    _, _, hit_fork = manip.query_online_memory(ctx_fork)
+    assert (hit_fork < 0.05).all(), f"Expected quadratic variance gate to drop bimodal fork hit, got {hit_fork}"
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("k_wins", [(1,), (2, 3)])
+def test_rls_mode_exact_zero_leakage_multichunk_carry_and_online_parity(device, k_wins):
+    torch.manual_seed(321)
+    B, T, C, D = 3, 12, 6, 5
+    manip = VectorCausalContractionPrior(
+        target_dim=D,
+        context_dim=C,
+        rff_update_mode="rls",
+        rff_k_wins=k_wins,
+        rff_omegas=(3.5, 4.0),
+        rff_d_k=32,
+        rff_gamma=0.99,
+        rls_reg=0.01,
+        rls_var_tau=0.007,
+        rls_var_power=2,
+        scan_decay=0.6,
+    ).to(device=device, dtype=torch.float64)
+
+    gen = torch.Generator(device="cpu").manual_seed(13)
+    ctx_seq = torch.randn(B, T, C, generator=gen, dtype=torch.float64).to(device)
+    target_seq = torch.randn(B, T, D, generator=gen, dtype=torch.float64).to(device)
+    episode_reset = torch.zeros(B, T, dtype=torch.bool, device=device)
+    episode_reset[0, 5] = True
+    episode_reset[1, 3] = True
+    episode_reset[1, 9] = True
+    active_mask = torch.ones(B, T, dtype=torch.bool, device=device)
+    active_mask[2, 4] = False
+
+    scan_full, rec_full, hit_full, state_full = manip.recall_chunk(
+        ctx_seq, target_seq, active_mask=active_mask, episode_reset=episode_reset
+    )
+
+    # 1. Exact 0.0 future leakage
+    t_cut = 6
+    ctx_pert = ctx_seq.clone()
+    tgt_pert = target_seq.clone()
+    ctx_pert[:, t_cut + 1 :] += 19.0
+    tgt_pert[:, t_cut:] -= 11.0
+    scan_p, rec_p, hit_p, _ = manip.recall_chunk(
+        ctx_pert, tgt_pert, active_mask=active_mask, episode_reset=episode_reset
+    )
+    assert float((scan_p[:, : t_cut + 1] - scan_full[:, : t_cut + 1]).abs().max().item()) == 0.0
+    assert float((rec_p[:, : t_cut + 1] - rec_full[:, : t_cut + 1]).abs().max().item()) == 0.0
+    assert float((hit_p[:, : t_cut + 1] - hit_full[:, : t_cut + 1]).abs().max().item()) == 0.0
+
+    # 2. Exact 0.0 cross-episode leakage
+    ctx_ep = ctx_seq.clone()
+    tgt_ep = target_seq.clone()
+    ctx_ep[0, :5] += 13.0
+    tgt_ep[0, :5] -= 7.0
+    scan_ep, rec_ep, hit_ep, _ = manip.recall_chunk(
+        ctx_ep, tgt_ep, active_mask=active_mask, episode_reset=episode_reset
+    )
+    assert float((scan_ep[0, 5:] - scan_full[0, 5:]).abs().max().item()) == 0.0
+    assert float((rec_ep[0, 5:] - rec_full[0, 5:]).abs().max().item()) == 0.0
+    assert float((hit_ep[0, 5:] - hit_full[0, 5:]).abs().max().item()) == 0.0
+
+    # 3. Exact multi-chunk state carry
+    for split in (1, 5, 8):
+        s1, r1, h1, st1 = manip.recall_chunk(
+            ctx_seq[:, :split],
+            target_seq[:, :split],
+            active_mask=active_mask[:, :split],
+            episode_reset=episode_reset[:, :split],
+            init_state=None,
+        )
+        s2, r2, h2, st2 = manip.recall_chunk(
+            ctx_seq[:, split:],
+            target_seq[:, split:],
+            active_mask=active_mask[:, split:],
+            episode_reset=episode_reset[:, split:],
+            init_state=st1,
+        )
+        assert torch.allclose(torch.cat((s1, s2), dim=1), scan_full, atol=1e-12, rtol=1e-12)
+        assert torch.allclose(torch.cat((r1, r2), dim=1), rec_full, atol=1e-11, rtol=1e-11)
+        assert torch.allclose(torch.cat((h1, h2), dim=1), hit_full, atol=1e-11, rtol=1e-11)
+        assert torch.allclose(st2, state_full, atol=1e-11, rtol=1e-11)
+
+    # 4. Exact online step-by-step parity with chunked recall_chunk
+    manip_online = VectorCausalContractionPrior(
+        target_dim=D,
+        context_dim=C,
+        rff_update_mode="rls",
+        rff_k_wins=k_wins,
+        rff_omegas=(3.5, 4.0),
+        rff_d_k=32,
+        rff_gamma=0.99,
+        rls_reg=0.01,
+        rls_var_tau=0.007,
+        rls_var_power=2,
+        scan_decay=0.6,
+    ).to(device=device, dtype=torch.float64)
+    scan_ref, rec_ref, hit_ref, _ = manip_online.recall_chunk(ctx_seq, target_seq, episode_reset=episode_reset)
+    for t in range(T):
+        er_t = episode_reset[:, t]
+        s_t, r_t, h_t = manip_online.query_online_memory(ctx_seq[:, t], episode_reset=er_t)
+        assert torch.allclose(s_t, scan_ref[:, t], atol=1e-12, rtol=1e-12)
+        assert torch.allclose(r_t, rec_ref[:, t], atol=1e-11, rtol=1e-11)
+        assert torch.allclose(h_t, hit_ref[:, t], atol=1e-11, rtol=1e-11)
+        manip_online.commit_observations(ctx_seq[:, t], target_seq[:, t], episode_reset=er_t)
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("differentiable_rff", [False, True])
+def test_rls_mode_fp64_fwad_exact_jvp_parity_under_1e_10(device, differentiable_rff):
+    torch.manual_seed(43)
+    B, T, C, D = 2, 5, 4, 4
+    manip = VectorCausalContractionPrior(
+        target_dim=D,
+        context_dim=C,
+        rff_update_mode="rls",
+        rff_k_wins=(1,),
+        rff_omegas=(3.5, 4.0),
+        rff_d_k=16,
+        rff_gamma=0.98,
+        rls_reg=0.01,
+        rls_var_tau=0.007,
+        rls_var_power=2,
+        differentiable_rff=differentiable_rff,
+        thermostat_max_drop=0.0,
+        contraction_mode="clean_d_self_g",
+        contraction_warmup_steps=0,
+        contraction_ramp_steps=0,
+        contraction_period=1,
+        contraction_phases=(0,),
+    ).to(device=device, dtype=torch.float64)
+    manip.eval()
+
+    d_cond = _ConditionalCritic(dim=D, ctx_dim=C, num_heads=manip.num_heads, hidden=16).to(
+        device=device, dtype=torch.float64
+    )
+    d_man = _ManifoldCritic(dim=D, hidden=16).to(device=device, dtype=torch.float64)
+    loss_fn = GANLoss("relativistic")
+
+    ctx = torch.randn(B, T, C, device=device, dtype=torch.float64)
+    target = torch.randn(B, T, D, device=device, dtype=torch.float64)
+    p_head_clean = torch.randn(B, T, D, device=device, dtype=torch.float64)
+    p_head_self = torch.randn(B, T, D, device=device, dtype=torch.float64)
+
+    v_ctx = torch.randn_like(ctx)
+    v_tgt = torch.randn_like(target)
+    v_pc = torch.randn_like(p_head_clean)
+    v_ps = torch.randn_like(p_head_self)
+
+    def pipeline(ctx_in: torch.Tensor, tgt_in: torch.Tensor, pc_in: torch.Tensor, ps_in: torch.Tensor) -> torch.Tensor:
+        scan_c, rec_c, hit_c, _ = manip.recall_chunk(ctx_in, tgt_in)
+        fake_clean = manip.apply_copy_gate(pc_in, ctx_in, rec_c, hit_c, scan_ctx=scan_c)
+        fake_self = manip.apply_copy_gate(ps_in, ctx_in, rec_c, hit_c, scan_ctx=scan_c)
+        dr_cond = d_cond(tgt_in, ctx_in, rec_c, hit_c, manip)
+        df_cond_clean = d_cond(fake_clean, ctx_in, rec_c, hit_c, manip)
+        df_cond_self = d_cond(fake_self, ctx_in, rec_c, hit_c, manip)
+        dr_man = d_man(tgt_in)
+        df_man_self = d_man(fake_self)
+        bundle = manip.clean_d_self_g_losses(
+            d_cond_real_clean=dr_cond,
+            d_cond_fake_clean=df_cond_clean,
+            d_cond_fake_self=df_cond_self,
+            cond_d_loss_fn=loss_fn.d_loss,
+            cond_g_loss_fn=loss_fn.g_loss,
+            d_man_real=dr_man,
+            d_man_fake_self=df_man_self,
+            man_d_loss_fn=loss_fn.d_loss,
+            man_g_loss_fn=loss_fn.g_loss,
+        )
+        return bundle.critic.total_loss + bundle.generator.total_loss
+
+    c_rev = ctx.clone().requires_grad_(True)
+    t_rev = target.clone().requires_grad_(True)
+    pc_rev = p_head_clean.clone().requires_grad_(True)
+    ps_rev = p_head_self.clone().requires_grad_(True)
+    y_rev = pipeline(c_rev, t_rev, pc_rev, ps_rev)
+    grads = torch.autograd.grad(y_rev, (c_rev, t_rev, pc_rev, ps_rev), allow_unused=True)
+    jvp_rev = sum((g * v).sum() for g, v in zip(grads, (v_ctx, v_tgt, v_pc, v_ps)) if g is not None)
+
+    with fwAD.dual_level():
+        c_dual = fwAD.make_dual(ctx, v_ctx)
+        t_dual = fwAD.make_dual(target, v_tgt)
+        pc_dual = fwAD.make_dual(p_head_clean, v_pc)
+        ps_dual = fwAD.make_dual(p_head_self, v_ps)
+        y_dual = pipeline(c_dual, t_dual, pc_dual, ps_dual)
+        y_primal, jvp_fwd = fwAD.unpack_dual(y_dual)
+
+    assert torch.allclose(y_primal, y_rev, atol=1e-12, rtol=1e-12)
+    assert jvp_fwd is not None and torch.isfinite(jvp_fwd)
+    err = float((jvp_fwd - jvp_rev).abs().item())
+    assert err < 1e-10, f"fp64 RLS fwAD vs revAD JVP mismatch {err:.3e} on {device} (differentiable_rff={differentiable_rff})"
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_v4_pure_preset_batch_size_1_unified_v22_trainer_and_state_roundtrip(device):
+    torch.manual_seed(0)
+    stream = get_stream_recipe(
+        "causal_contraction_v4_pure",
+        rff_d_k=32,
+        contraction_warmup_steps=1,
+        contraction_ramp_steps=1,
+        contraction_period=2,
+        contraction_phases=(1,),
+        contraction_max_p_self=1.0,
+    )
+    recipe = get_recipe(
+        stream.base_recipe,
+        batch_size=1,
+        total_steps=6,
+        z_dim=8,
+        num_particles=32,
+        prior_kind="mog",
+        **dict(stream.particlegan_overrides),
+    )
+    manip = stream.make_prior_manipulator(target_dim=8, context_dim=6)
+    assert isinstance(manip, VectorCausalContractionPrior)
+    assert manip.rff_update_mode == "rls"
+    assert manip.rls_var_power == 2
+    prior = ManipulatedPrior(recipe.make_prior().to(device), [manip])
+
+    gen = nn.Sequential(nn.Linear(8, 24), nn.GELU(), nn.Linear(24, 8)).to(device)
+    disc = nn.Sequential(nn.Linear(8, 24), nn.GELU(), nn.Linear(24, 1)).to(device)
+    disc._fwad_path_is_attn_free = True
+    trainer = GANTrainer(recipe, gen, disc, prior=prior, seed=0)
+    assert trainer._prior_penalty is False
+
+    gate_w_init = manip.copy_gate.copy_gate.weight.detach().clone()
+    ctxs = [
+        torch.tensor([[0.8, -0.5, 0.3, 0.6, -0.2, 0.4]], device=device),
+        torch.tensor([[-0.7, 0.6, -0.4, 0.2, 0.9, -0.3]], device=device),
+    ]
+    reals = [
+        torch.tensor([[0.5, -0.3, 0.8, -0.4, 0.2, 0.7, -0.6, 0.1]], device=device),
+        torch.tensor([[-0.4, 0.9, -0.2, 0.6, -0.8, 0.1, 0.5, -0.7]], device=device),
+    ]
+    for step in range(recipe.total_steps):
+        with manip.training_target(reals[step % 2], ctxs[step % 2]):
+            stats = trainer.step(reals[step % 2])
+        assert "prior_manipulation" not in stats
+        assert torch.isfinite(stats["loss_g"]) and torch.isfinite(stats["loss_d"])
+    assert not torch.equal(gate_w_init, manip.copy_gate.copy_gate.weight)
+
+    # Strict state_dict + federated export/merge roundtrip under RLS mode.
+    sd = manip.state_dict()
+    manip2 = stream.make_prior_manipulator(target_dim=8, context_dim=6)
+    _ = ManipulatedPrior(recipe.make_prior().to(device), [manip2])
+    manip2.load_state_dict(sd, strict=True)
+    assert torch.equal(manip2._online_rff_states[0], manip._online_rff_states[0])
+
+    peer_stats = manip.export_stats_state()
+    assert peer_stats["rff_update_mode"] == "rls"
+    manip2.merge_stats_state(peer_stats, mode="merge")
+    assert int(manip2.online_updates.item()) == 2 * recipe.total_steps
+    assert torch.isfinite(manip2._online_rff_states[0]).all()

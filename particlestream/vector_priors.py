@@ -20,6 +20,7 @@ No 8x8 image, wavepacket, or 2D-conv Sobolev assumptions appear anywhere here.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+import contextlib
 from contextlib import contextmanager
 import math
 from typing import Any, Literal, overload
@@ -37,6 +38,7 @@ from .copy_gate import (
     DiracThermostatStats,
     SelfRegulatingDiracThermostat,
     StickBreakingCopyGate,
+    compute_rff_gate_and_est,
 )
 from .rff_memory import MultiScaleRFFDeltaMemory, rff_match_features
 from .rollout_contraction import (
@@ -48,6 +50,7 @@ from .rollout_contraction import (
     compute_clean_d_self_g_critic_loss,
     compute_clean_d_self_g_generator_loss,
     compute_clean_d_self_g_losses,
+    should_run_self_feed,
 )
 
 
@@ -1464,6 +1467,46 @@ def _validate_int_tuple(name: str, values: Sequence[int]) -> tuple[int, ...]:
     return tuple(out)
 
 
+def _validate_gate_init_bias(
+    value: float | Sequence[float] | None,
+) -> float | tuple[float, ...] | None:
+    if value is None:
+        return None
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return _check_float("gate_init_bias", value)
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
+        return tuple(_check_float(f"gate_init_bias[{i}]", v) for i, v in enumerate(value))
+    raise ValueError(f"invalid gate_init_bias: {value!r}")
+
+
+def _make_orthogonal_rff_weights(
+    num_freqs: int,
+    in_dim: int,
+    omega: float,
+    seed: int,
+) -> torch.Tensor:
+    """Construct seeded orthogonal Gaussian RFF frequencies [num_freqs, in_dim] without norms."""
+    with torch.no_grad(), torch.random.fork_rng(devices=[]):
+        gen = torch.Generator(device="cpu")
+        gen.manual_seed(seed)
+        blocks: list[torch.Tensor] = []
+        n_blocks = (num_freqs + in_dim - 1) // in_dim
+        scale = omega / math.sqrt(float(in_dim))
+        for _ in range(n_blocks):
+            raw = torch.randn((in_dim, in_dim), generator=gen, dtype=torch.float64)
+            q_mat, r_mat = torch.linalg.qr(raw, mode="reduced")
+            signs = torch.where(torch.diagonal(r_mat) >= 0.0, 1.0, -1.0)
+            q_orth = q_mat * signs.unsqueeze(0)
+            radii = (
+                torch.randn((in_dim, in_dim), generator=gen, dtype=torch.float64)
+                .square()
+                .sum(dim=-1, keepdim=True)
+                .sqrt()
+            )
+            blocks.append((q_orth * radii * scale).to(dtype=torch.float32))
+        return torch.cat(blocks, dim=0)[:num_freqs].contiguous()
+
+
 class VectorCausalContractionPrior(PriorManipulator):
     """Pure-adversarial generalized batched ``[B, T, D]`` and ``B=1`` causal contraction prior.
 
@@ -1510,15 +1553,26 @@ class VectorCausalContractionPrior(PriorManipulator):
         "scan_decay",
         "drift_decay",
         "drift_scale",
+        "drift_clip",
+        "rff_update_mode",
         "rff_k_wins",
         "rff_omegas",
         "rff_d_k",
         "rff_gamma",
+        "rls_reg",
+        "rls_p_cap_mult",
+        "rls_clamp_recall",
+        "rls_var_tau",
+        "rls_var_power",
+        "rls_var_min_leverage",
+        "value_center",
         "differentiable_rff",
         "hit_deadzone",
         "hit_full",
         "unbias_clamp",
         "gate_hidden_dim",
+        "gate_init_bias",
+        "train_copy_drop_prob",
         "thermostat_max_drop",
         "thermostat_tol",
         "thermostat_drop_threshold",
@@ -1544,16 +1598,26 @@ class VectorCausalContractionPrior(PriorManipulator):
         scan_decay: float = 0.5,
         drift_decay: float = 0.85,
         drift_scale: float = 0.25,
+        drift_clip: float = 4.0,
+        rff_update_mode: str = "delta",
         rff_k_wins: Sequence[int] = (1,),
         rff_omegas: Sequence[float] = (1.5, 3.5),
         rff_d_k: int = 512,
         rff_gamma: float = 0.999,
+        rls_reg: float = 0.01,
+        rls_p_cap_mult: float = 10.0,
+        rls_clamp_recall: bool = False,
+        rls_var_tau: float = 0.0,
+        rls_var_power: int = 2,
+        rls_var_min_leverage: float = 0.5,
+        value_center: float = 0.0,
         differentiable_rff: bool = False,
         hit_deadzone: float = 0.25,
         hit_full: float = 0.80,
         unbias_clamp: float = 0.85,
         gate_hidden_dim: int | None = None,
         gate_init_bias: float | Sequence[float] | None = None,
+        train_copy_drop_prob: float = 0.0,
         thermostat_max_drop: float = 0.25,
         thermostat_tol: float = 1e-4,
         thermostat_drop_threshold: float = 1e-3,
@@ -1580,10 +1644,31 @@ class VectorCausalContractionPrior(PriorManipulator):
         self.scan_decay = _check_float("scan_decay", scan_decay, min_value=0.0, max_value=1.0)
         self.drift_decay = _check_float("drift_decay", drift_decay, min_value=0.0, max_value=1.0)
         self.drift_scale = _check_float("drift_scale", drift_scale, min_value=0.0)
+        self.drift_clip = _check_float("drift_clip", drift_clip, min_value=0.0, min_strict=True)
+        if rff_update_mode not in ("delta", "rls"):
+            raise ValueError(f"rff_update_mode must be 'delta' or 'rls', got {rff_update_mode!r}")
+        self.rff_update_mode = rff_update_mode
         self.rff_k_wins = _validate_positive_ascending_ints("rff_k_wins", rff_k_wins)
         self.rff_omegas = _validate_positive_floats("rff_omegas", rff_omegas)
         self.rff_d_k = _check_int("rff_d_k", rff_d_k, minimum=1)
+        if self.rff_update_mode == "rls" and (self.rff_d_k < 2 or self.rff_d_k % 2 != 0):
+            raise ValueError(
+                f"rff_d_k must be an even integer >= 2 for rff_update_mode='rls', got {self.rff_d_k!r}"
+            )
         self.rff_gamma = _check_float("rff_gamma", rff_gamma, min_value=0.0, max_value=1.0)
+        if self.rff_update_mode == "rls" and self.rff_gamma <= 0.0:
+            raise ValueError(f"rff_gamma must be > 0.0 for rff_update_mode='rls', got {self.rff_gamma!r}")
+        self.rls_reg = _check_float("rls_reg", rls_reg, min_value=0.0, min_strict=True)
+        self.rls_p_cap_mult = _check_float("rls_p_cap_mult", rls_p_cap_mult, min_value=1.0)
+        if not isinstance(rls_clamp_recall, bool):
+            raise ValueError(f"rls_clamp_recall must be a bool, got {rls_clamp_recall!r}")
+        self.rls_clamp_recall = rls_clamp_recall
+        self.rls_var_tau = _check_float("rls_var_tau", rls_var_tau, min_value=0.0)
+        self.rls_var_power = _check_int("rls_var_power", rls_var_power, minimum=1)
+        self.rls_var_min_leverage = _check_float(
+            "rls_var_min_leverage", rls_var_min_leverage, min_value=0.0, max_value=1.0
+        )
+        self.value_center = _check_float("value_center", value_center)
         if not isinstance(differentiable_rff, bool):
             raise ValueError(f"differentiable_rff must be a bool, got {differentiable_rff!r}")
         self.differentiable_rff = differentiable_rff
@@ -1592,6 +1677,10 @@ class VectorCausalContractionPrior(PriorManipulator):
         self.unbias_clamp = _check_float("unbias_clamp", unbias_clamp, min_value=0.0, min_strict=True)
         self.gate_hidden_dim = (
             None if gate_hidden_dim is None else _check_int("gate_hidden_dim", gate_hidden_dim, minimum=1)
+        )
+        self.gate_init_bias = _validate_gate_init_bias(gate_init_bias)
+        self.train_copy_drop_prob = _check_float(
+            "train_copy_drop_prob", train_copy_drop_prob, min_value=0.0, max_value=1.0
         )
         self.thermostat_max_drop = _check_float("thermostat_max_drop", thermostat_max_drop, min_value=0.0, max_value=1.0)
         self.thermostat_tol = _check_float("thermostat_tol", thermostat_tol, min_value=0.0)
@@ -1626,6 +1715,11 @@ class VectorCausalContractionPrior(PriorManipulator):
         self.num_heads = self.num_banks * self.heads_per_bank
         self.k_max = self.rff_k_wins[-1]
         self.gate_ctx_dim = (2 * self.context_dim + 2 * self.num_heads) if self.context_dim > 0 else 0
+        self._rls_num_freqs = self.rff_d_k // 2
+        self._rls_scale = 1.0 / math.sqrt(float(max(1, self._rls_num_freqs)))
+        self._head_k_wins: tuple[int, ...] = tuple(
+            k_h for _ in self.rff_omegas for k_h in self.rff_k_wins
+        )
 
         # Primitive 3: zero-norm stick-breaking copy gate & Dirac thermostat.
         # Copy-gate parameter shapes depend solely on (context_dim, num_heads),
@@ -1638,8 +1732,22 @@ class VectorCausalContractionPrior(PriorManipulator):
                 hit_full=self.hit_full,
                 unbias_clamp=self.unbias_clamp,
                 gate_hidden_dim=self.gate_hidden_dim,
-                init_bias=gate_init_bias,
+                init_bias=self.gate_init_bias,
             )
+            if self.rff_update_mode == "rls":
+                h_idx = 0
+                for b_idx, omega in enumerate(self.rff_omegas):
+                    for w_idx, k_h in enumerate(self.rff_k_wins):
+                        self.register_buffer(
+                            f"rls_w_{h_idx}",
+                            _make_orthogonal_rff_weights(
+                                self._rls_num_freqs,
+                                k_h * self.context_dim,
+                                omega,
+                                self.encoder_seed + 1009 * (b_idx + 1) + 97 * w_idx,
+                            ),
+                        )
+                        h_idx += 1
         else:
             self.copy_gate = None
         self.thermostat = SelfRegulatingDiracThermostat(
@@ -1733,21 +1841,22 @@ class VectorCausalContractionPrior(PriorManipulator):
         self._resolved_target_dim = flat_target_dim
         if self.context_dim == 0:
             return
-        self.rff_bank = nn.ModuleList(
-            [
-                MultiScaleRFFDeltaMemory(
-                    dim=self.context_dim,
-                    value_dim=flat_target_dim,
-                    k_wins=self.rff_k_wins,
-                    d_k=self.rff_d_k,
-                    omega=omega,
-                    gamma=self.rff_gamma,
-                    seed=self.encoder_seed + 1009 * (idx + 1),
-                    differentiable=self.differentiable_rff,
-                ).to(device=device, dtype=dtype)
-                for idx, omega in enumerate(self.rff_omegas)
-            ]
-        )
+        if self.rff_update_mode == "delta":
+            self.rff_bank = nn.ModuleList(
+                [
+                    MultiScaleRFFDeltaMemory(
+                        dim=self.context_dim,
+                        value_dim=flat_target_dim,
+                        k_wins=self.rff_k_wins,
+                        d_k=self.rff_d_k,
+                        omega=omega,
+                        gamma=self.rff_gamma,
+                        seed=self.encoder_seed + 1009 * (idx + 1),
+                        differentiable=self.differentiable_rff,
+                    ).to(device=device, dtype=dtype)
+                    for idx, omega in enumerate(self.rff_omegas)
+                ]
+            )
         self._error_proj = self._build_orthogonal_proj(
             "error_proj", self.context_dim, flat_target_dim, device=device, dtype=dtype
         )
@@ -1867,7 +1976,8 @@ class VectorCausalContractionPrior(PriorManipulator):
                 missing_keys.append(k)
 
         loaded_rff: list[torch.Tensor] = []
-        for idx in range(self.num_banks):
+        state_count = self.num_heads if self.rff_update_mode == "rls" else self.num_banks
+        for idx in range(state_count):
             k = prefix + f"_online_rff_state_{idx}"
             if k in state_dict:
                 handled.append(k)
@@ -1890,6 +2000,166 @@ class VectorCausalContractionPrior(PriorManipulator):
                 unexpected_keys.remove(k)
 
     # ------------------------------------------------------------------
+    # Zero-norm paired ORF Sherman-Morrison RLS helpers (rff_update_mode="rls")
+    # ------------------------------------------------------------------
+
+    def _rls_head_state_dim(self, target_dim: int) -> int:
+        d_k = self.rff_d_k
+        return target_dim * d_k + d_k * d_k + d_k + self.k_max * self.context_dim + 1
+
+    def _init_rls_head_state(
+        self,
+        batch_size: int,
+        target_dim: int,
+        *,
+        device: torch.device,
+        dtype: torch.dtype,
+    ) -> torch.Tensor:
+        d_k = self.rff_d_k
+        s_mat = torch.zeros((batch_size, target_dim, d_k), device=device, dtype=dtype)
+        p_eye = torch.eye(d_k, device=device, dtype=dtype) * (1.0 / self.rls_reg)
+        p_mat = p_eye.unsqueeze(0).expand(batch_size, d_k, d_k).clone()
+        v_vec = torch.zeros((batch_size, d_k), device=device, dtype=dtype)
+        tail = torch.zeros((batch_size, self.k_max, self.context_dim), device=device, dtype=dtype)
+        tail_len = torch.zeros((batch_size, 1), device=device, dtype=dtype)
+        return self._pack_rls_head_state(s_mat, p_mat, v_vec, tail, tail_len)
+
+    def _pack_rls_head_state(
+        self,
+        s_mat: torch.Tensor,
+        p_mat: torch.Tensor,
+        v_vec: torch.Tensor,
+        tail: torch.Tensor,
+        tail_len: torch.Tensor,
+    ) -> torch.Tensor:
+        batch = s_mat.shape[0]
+        dtype = s_mat.dtype
+        dev = s_mat.device
+        return torch.cat(
+            (
+                s_mat.reshape(batch, -1),
+                p_mat.to(device=dev, dtype=dtype).reshape(batch, -1),
+                v_vec.to(device=dev, dtype=dtype).reshape(batch, -1),
+                tail.to(device=dev, dtype=dtype).reshape(batch, -1),
+                tail_len.detach().to(device=dev, dtype=dtype).reshape(batch, 1),
+            ),
+            dim=-1,
+        )
+
+    def _unpack_rls_head_state(
+        self,
+        state: torch.Tensor,
+        target_dim: int,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        batch = state.shape[0]
+        d_k = self.rff_d_k
+        s_n = target_dim * d_k
+        p_n = d_k * d_k
+        v_n = d_k
+        t_n = self.k_max * self.context_dim
+        off = 0
+        s_mat = state[:, off : off + s_n].reshape(batch, target_dim, d_k)
+        off += s_n
+        p_mat = state[:, off : off + p_n].reshape(batch, d_k, d_k)
+        off += p_n
+        v_vec = state[:, off : off + v_n].reshape(batch, d_k)
+        off += v_n
+        tail = state[:, off : off + t_n].reshape(batch, self.k_max, self.context_dim)
+        tail_len = state[:, -1:].detach().round().to(dtype=torch.long).clamp(0, self.k_max)
+        return s_mat, p_mat, v_vec, tail, tail_len
+
+    def _rls_features(
+        self,
+        head_idx: int,
+        u: torch.Tensor,
+        device: torch.device,
+        dtype: torch.dtype,
+    ) -> torch.Tensor:
+        w_h: torch.Tensor = getattr(self, f"rls_w_{head_idx}")
+        if w_h.device != device or w_h.dtype != dtype:
+            w_h = w_h.to(device=device, dtype=dtype)
+        proj = F.linear(u, w_h)
+        return torch.cat((torch.cos(proj), torch.sin(proj)), dim=-1) * self._rls_scale
+
+    def _rls_read_head(
+        self,
+        head_idx: int,
+        s_mat: torch.Tensor,
+        p_mat: torch.Tensor,
+        v_vec: torch.Tensor,
+        u_q: torch.Tensor,
+        q_valid: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        dev = s_mat.device
+        wd = s_mat.dtype
+        k_q = self._rls_features(head_idx, u_q, dev, wd)
+        rec_h = torch.bmm(s_mat, k_q.unsqueeze(-1)).squeeze(-1)
+        if self.rls_clamp_recall:
+            lo = 1e-6 - self.value_center
+            hi = (1.0 - 1e-6) - self.value_center
+            rec_h = rec_h.clamp(lo, hi)
+        p_k = torch.bmm(p_mat, k_q.unsqueeze(-1)).squeeze(-1)
+        quad = (p_k * k_q).sum(dim=-1)
+        hit_h = (1.0 - self.rls_reg * quad).clamp(0.0, 1.0)
+        if self.rls_var_tau > 0.0:
+            pred_var = F.relu((v_vec * k_q).sum(dim=-1))
+            ratio = pred_var / self.rls_var_tau
+            if self.rls_var_power == 1:
+                denom = 1.0 + ratio
+            elif self.rls_var_power == 2:
+                denom = 1.0 + ratio * ratio
+            else:
+                denom = 1.0 + ratio.pow(self.rls_var_power)
+            hit_h = hit_h * (1.0 / denom)
+        rec_h = torch.where(q_valid.unsqueeze(-1), rec_h, rec_h.new_zeros(()))
+        hit_h = torch.where(q_valid, hit_h, hit_h.new_zeros(()))
+        return rec_h, hit_h
+
+    def _rls_write_head(
+        self,
+        head_idx: int,
+        s_mat: torch.Tensor,
+        p_mat: torch.Tensor,
+        v_vec: torch.Tensor,
+        u_w: torch.Tensor,
+        v_target: torch.Tensor,
+        write_mask: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        dev = s_mat.device
+        wd = s_mat.dtype
+        k_w = self._rls_features(head_idx, u_w, dev, wd)
+        q = torch.bmm(p_mat, k_w.unsqueeze(-1)).squeeze(-1)
+        quad_prev = (k_w * q).sum(dim=-1)
+        lev_prev = (1.0 - self.rls_reg * quad_prev).clamp(0.0, 1.0)
+        gain = q / (self.rff_gamma + quad_prev).unsqueeze(-1)
+        pred_prev = torch.bmm(s_mat, k_w.unsqueeze(-1)).squeeze(-1)
+        err = v_target - pred_prev
+        s_upd = s_mat + err.unsqueeze(-1) * gain.unsqueeze(1)
+        err_msd = err.square().mean(dim=-1)
+        obs_var = torch.where(
+            lev_prev >= self.rls_var_min_leverage,
+            err_msd,
+            err_msd.new_zeros(()),
+        )
+        pred_var_prev = (v_vec * k_w).sum(dim=-1)
+        v_upd = v_vec + (obs_var - pred_var_prev).unsqueeze(-1) * gain
+        p_upd = p_mat - gain.unsqueeze(-1) * q.unsqueeze(1)
+        if self.rff_gamma < 1.0:
+            p_upd = p_upd / self.rff_gamma
+            diag_max = torch.diagonal(p_upd, dim1=-2, dim2=-1).amax(dim=-1)
+            p_cap = self.rls_p_cap_mult / self.rls_reg
+            cap_scale = torch.where(
+                diag_max > p_cap,
+                p_cap / diag_max.clamp_min(p_cap),
+                diag_max.new_ones(()),
+            )
+            p_upd = p_upd * cap_scale[:, None, None]
+        s_next = torch.where(write_mask[:, None, None], s_upd, s_mat)
+        p_next = torch.where(write_mask[:, None, None], p_upd, p_mat)
+        v_next = torch.where(write_mask[:, None], v_upd, v_vec)
+        return s_next, p_next, v_next
+
+    # ------------------------------------------------------------------
     # Chunked [B, T, D] functional API (Primitives 1-4)
     # ------------------------------------------------------------------
 
@@ -1904,7 +2174,10 @@ class VectorCausalContractionPrior(PriorManipulator):
             raise ValueError("target_dim must be configured or supplied to compute chunk_state_dim")
         dev, dtype = self._ref_device_dtype()
         self._ensure_memory_bank(eff_tdim, device=dev, dtype=dtype)
-        rff_total = sum(int(mem.state_dim) for mem in self.rff_bank)
+        if self.rff_update_mode == "rls":
+            rff_total = self.num_heads * self._rls_head_state_dim(eff_tdim)
+        else:
+            rff_total = sum(int(mem.state_dim) for mem in self.rff_bank)
         # Layout: [scan_state (C), prev_target_carry (D), rff_state_0, ..., rff_state_{M-1}]
         return self.context_dim + eff_tdim + rff_total
 
@@ -1916,12 +2189,28 @@ class VectorCausalContractionPrior(PriorManipulator):
         device: torch.device | str | None = None,
         dtype: torch.dtype | None = None,
     ) -> torch.Tensor:
-        """Return a zero-initialized packed chunk state ``[B, chunk_state_dim]``."""
+        """Return an initialized packed chunk state ``[B, chunk_state_dim]``."""
         batch = _check_int("batch_size", batch_size, minimum=1)
         ref_dev, ref_dtype = self._ref_device_dtype()
         eff_dev = ref_dev if device is None else torch.device(device)
         eff_dtype = ref_dtype if dtype is None else dtype
-        width = self.chunk_state_dim(target_dim=target_dim)
+        if self.context_dim == 0:
+            return torch.zeros((batch, 0), device=eff_dev, dtype=eff_dtype)
+        eff_tdim = target_dim if target_dim is not None else (
+            self._resolved_target_dim if self._resolved_target_dim is not None else self.target_dim
+        )
+        if eff_tdim is None:
+            raise ValueError("target_dim must be configured or supplied to compute init_chunk_state")
+        self._ensure_memory_bank(eff_tdim, device=eff_dev, dtype=eff_dtype)
+        if self.rff_update_mode == "rls":
+            scan0 = torch.zeros((batch, self.context_dim), device=eff_dev, dtype=eff_dtype)
+            prev_t0 = torch.zeros((batch, eff_tdim), device=eff_dev, dtype=eff_dtype)
+            rff0 = [
+                self._init_rls_head_state(batch, eff_tdim, device=eff_dev, dtype=eff_dtype)
+                for _ in range(self.num_heads)
+            ]
+            return self._pack_chunk_state(scan0, prev_t0, rff0)
+        width = self.chunk_state_dim(target_dim=eff_tdim)
         return torch.zeros((batch, width), device=eff_dev, dtype=eff_dtype)
 
     def _unpack_chunk_state(
@@ -1936,7 +2225,13 @@ class VectorCausalContractionPrior(PriorManipulator):
         if state is None:
             scan0 = torch.zeros((batch_size, self.context_dim), device=device, dtype=dtype)
             prev_t0 = torch.zeros((batch_size, target_dim), device=device, dtype=dtype)
-            rff0 = [mem.init_state(batch_size, device=device, dtype=dtype) for mem in self.rff_bank]
+            if self.rff_update_mode == "rls":
+                rff0 = [
+                    self._init_rls_head_state(batch_size, target_dim, device=device, dtype=dtype)
+                    for _ in range(self.num_heads)
+                ]
+            else:
+                rff0 = [mem.init_state(batch_size, device=device, dtype=dtype) for mem in self.rff_bank]
             return scan0, prev_t0, rff0
         expected_w = self.chunk_state_dim(target_dim=target_dim)
         if not isinstance(state, torch.Tensor) or state.ndim != 2 or tuple(state.shape) != (batch_size, expected_w):
@@ -1951,10 +2246,16 @@ class VectorCausalContractionPrior(PriorManipulator):
         prev_t0 = st[:, offset : offset + target_dim]
         offset += target_dim
         rff0: list[torch.Tensor] = []
-        for mem in self.rff_bank:
-            w = int(mem.state_dim)
-            rff0.append(st[:, offset : offset + w])
-            offset += w
+        if self.rff_update_mode == "rls":
+            w = self._rls_head_state_dim(target_dim)
+            for _ in range(self.num_heads):
+                rff0.append(st[:, offset : offset + w])
+                offset += w
+        else:
+            for mem in self.rff_bank:
+                w = int(mem.state_dim)
+                rff0.append(st[:, offset : offset + w])
+                offset += w
         return scan0, prev_t0, rff0
 
     def _pack_chunk_state(
@@ -2109,18 +2410,69 @@ class VectorCausalContractionPrior(PriorManipulator):
         hit_parts: list[torch.Tensor] = []
         next_rff_states: list[torch.Tensor] = []
         ctx_for_rff = ctx_clamped.to(dtype=work_dtype)
-        for mem, st0 in zip(self.rff_bank, rff0_list):
-            rec_m, hit_m, st_next = mem(
-                ctx_for_rff,
-                v_seq=v_prev,
-                active_mask=act_b,
-                episode_reset=er_b,
-                init_state=st0,
-                disable_memory=False,
-            )
-            recall_parts.append(rec_m.to(dtype=out_dtype))
-            hit_parts.append(hit_m.to(dtype=ctx_seq.dtype))
-            next_rff_states.append(st_next)
+        if self.rff_update_mode == "rls":
+            grad_ctx = contextlib.nullcontext() if self.differentiable_rff else torch.no_grad()
+            with grad_ctx:
+                ctx_rls = ctx_for_rff if self.differentiable_rff else ctx_for_rff.detach()
+                v_seq_rls = (
+                    (v_prev if self.differentiable_rff else v_prev.detach())
+                    if v_prev is not None
+                    else ctx_rls
+                ) - self.value_center
+                p_eye = torch.eye(self.rff_d_k, device=dev, dtype=work_dtype) * (1.0 / self.rls_reg)
+                p_reset = p_eye.unsqueeze(0).expand(batch, self.rff_d_k, self.rff_d_k)
+                zero_l = torch.zeros((), device=dev, dtype=torch.long)
+
+                for h, (k_h, st0) in enumerate(zip(self._head_k_wins, rff0_list)):
+                    st_h = st0 if self.differentiable_rff else st0.detach()
+                    s_mat, p_mat, v_vec, tail, tail_len = self._unpack_rls_head_state(st_h, d_val)
+                    tlen = tail_len.squeeze(-1)
+                    step_recs: list[torch.Tensor] = []
+                    step_hits: list[torch.Tensor] = []
+                    for t_idx in range(seq_len):
+                        rst_t = eff_reset[:, t_idx]
+                        act_t = act_b[:, t_idx]
+                        if bool(rst_t.any()):
+                            s_mat = torch.where(rst_t[:, None, None], s_mat.new_zeros(()), s_mat)
+                            p_mat = torch.where(rst_t[:, None, None], p_reset, p_mat)
+                            v_vec = torch.where(rst_t[:, None], v_vec.new_zeros(()), v_vec)
+                            tail = torch.where(rst_t[:, None, None], tail.new_zeros(()), tail)
+                            tlen = torch.where(rst_t, zero_l, tlen)
+                        w_valid = act_t & (tlen >= k_h)
+                        u_w = tail[:, self.k_max - k_h :, :].reshape(batch, k_h * self.context_dim)
+                        s_mat, p_mat, v_vec = self._rls_write_head(
+                            h, s_mat, p_mat, v_vec, u_w, v_seq_rls[:, t_idx], w_valid
+                        )
+                        ctx_t = ctx_rls[:, t_idx]
+                        if self.k_max > 1:
+                            shifted = torch.cat((tail[:, 1:, :], ctx_t.unsqueeze(1)), dim=1)
+                        else:
+                            shifted = ctx_t.unsqueeze(1)
+                        tail = torch.where(act_t[:, None, None], shifted, tail.new_zeros(()))
+                        tlen = torch.where(act_t, (tlen + 1).clamp_max(self.k_max), zero_l)
+                        q_valid = act_t & (tlen >= k_h)
+                        u_q = tail[:, self.k_max - k_h :, :].reshape(batch, k_h * self.context_dim)
+                        rec_t, hit_t = self._rls_read_head(h, s_mat, p_mat, v_vec, u_q, q_valid)
+                        step_recs.append(rec_t)
+                        step_hits.append(hit_t)
+                    recall_parts.append(torch.stack(step_recs, dim=1).unsqueeze(2).to(dtype=out_dtype))
+                    hit_parts.append(torch.stack(step_hits, dim=1).unsqueeze(2).to(dtype=ctx_seq.dtype))
+                    next_rff_states.append(
+                        self._pack_rls_head_state(s_mat, p_mat, v_vec, tail, tlen.unsqueeze(-1))
+                    )
+        else:
+            for mem, st0 in zip(self.rff_bank, rff0_list):
+                rec_m, hit_m, st_next = mem(
+                    ctx_for_rff,
+                    v_seq=v_prev,
+                    active_mask=act_b,
+                    episode_reset=er_b,
+                    init_state=st0,
+                    disable_memory=False,
+                )
+                recall_parts.append(rec_m.to(dtype=out_dtype))
+                hit_parts.append(hit_m.to(dtype=ctx_seq.dtype))
+                next_rff_states.append(st_next)
 
         rff_recall = torch.cat(recall_parts, dim=-2)
         rff_hit = torch.cat(hit_parts, dim=-1)
@@ -2215,34 +2567,52 @@ class VectorCausalContractionPrior(PriorManipulator):
 
         ctx_c = ctx.clamp(-self.context_clip, self.context_clip).to(device=p_head.device, dtype=p_head.dtype)
         scan_c = ctx_c if scan_ctx is None else scan_ctx.to(device=p_head.device, dtype=p_head.dtype)
-        match_feat = self.match_features(p_head.detach(), rff_recall, rff_hit).to(
+        p_in = p_head - self.value_center if self.value_center != 0.0 else p_head
+        match_feat = self.match_features(p_in.detach(), rff_recall, rff_hit).to(
             device=p_head.device, dtype=p_head.dtype
         )
         gate_ctx = torch.cat((ctx_c, scan_c, match_feat), dim=-1)
 
         p_drop = 0.0
         rff_hit_for_gate = rff_hit
-        if self.training and self.thermostat_max_drop > 0.0 and target_x is not None:
+        if self.training:
             t_gen = self._thermostat_gen if thermostat_generator is None else thermostat_generator
-            stats: DiracThermostatStats = self.thermostat.compute_drop_prob(
-                target_x, rff_hit, generator=t_gen
-            )
-            p_drop = stats.p_drop
-            rff_hit_for_gate = self.thermostat.mask_hit(
-                rff_hit, stats, training=self.training, generator=t_gen
-            )
+            if self.thermostat_max_drop > 0.0 and target_x is not None:
+                stats: DiracThermostatStats = self.thermostat.compute_drop_prob(
+                    target_x, rff_hit, generator=t_gen
+                )
+                p_drop = stats.p_drop
+            p_drop = max(p_drop, self.train_copy_drop_prob)
+            if p_drop > 0.0:
+                rff_hit_for_gate = self.thermostat.mask_hit(
+                    rff_hit, p_drop, training=self.training, generator=t_gen
+                )
         with torch.no_grad():
             self.last_thermostat_p_drop.fill_(p_drop)
 
-        return self.copy_gate(
-            p_head,
+        out = self.copy_gate(
+            p_in,
             gate_ctx,
             rff_recall,
             rff_hit_for_gate,
             disable_memory=False,
             detach_gate=detach_gate,
-            return_details=return_details,
+            return_details=True,
         )
+        if self.value_center != 0.0:
+            any_hit = (out.h_gate > 0.0).any(dim=-1, keepdim=True)
+            p_out = torch.where(any_hit, out.p_out + self.value_center, p_head)
+            if not return_details:
+                return p_out
+            return CopyGateOutput(
+                p_out=p_out,
+                h_gate=out.h_gate,
+                r_est=out.r_est + self.value_center,
+                gate_logits=out.gate_logits,
+                head_weights=out.head_weights,
+                base_weight=out.base_weight,
+            )
+        return out if return_details else out.p_out
 
     def build_self_fed_context(
         self,
@@ -2377,13 +2747,22 @@ class VectorCausalContractionPrior(PriorManipulator):
     def _ensure_online_slots(self, batch_size: int, *, device: torch.device, dtype: torch.dtype) -> None:
         if self.context_dim == 0 or self._resolved_target_dim is None:
             return
-        if self._online_slot_count == batch_size and len(self._online_rff_states) == self.num_banks:
+        expected_len = self.num_heads if self.rff_update_mode == "rls" else self.num_banks
+        if self._online_slot_count == batch_size and len(self._online_rff_states) == expected_len:
             return
         work_dtype = torch.float64 if dtype == torch.float64 else torch.float32
         self._online_slot_count = batch_size
-        self._online_rff_states = [
-            mem.init_state(batch_size, device=device, dtype=work_dtype) for mem in self.rff_bank
-        ]
+        if self.rff_update_mode == "rls":
+            self._online_rff_states = [
+                self._init_rls_head_state(
+                    batch_size, self._resolved_target_dim, device=device, dtype=work_dtype
+                )
+                for _ in range(self.num_heads)
+            ]
+        else:
+            self._online_rff_states = [
+                mem.init_state(batch_size, device=device, dtype=work_dtype) for mem in self.rff_bank
+            ]
         self._online_scan_state = torch.zeros((batch_size, self.context_dim), device=device, dtype=work_dtype)
         self._online_drift_state = torch.zeros((batch_size, self.context_dim), device=device, dtype=work_dtype)
         self._online_prev_ctx = torch.zeros((batch_size, self.context_dim), device=device, dtype=work_dtype)
@@ -2397,9 +2776,18 @@ class VectorCausalContractionPrior(PriorManipulator):
         if episode_reset is None:
             dev = self._online_scan_state.device
             dtype = self._online_scan_state.dtype
-            self._online_rff_states = [
-                mem.init_state(self._online_slot_count, device=dev, dtype=dtype) for mem in self.rff_bank
-            ]
+            if self.rff_update_mode == "rls":
+                assert self._resolved_target_dim is not None
+                self._online_rff_states = [
+                    self._init_rls_head_state(
+                        self._online_slot_count, self._resolved_target_dim, device=dev, dtype=dtype
+                    )
+                    for _ in range(self.num_heads)
+                ]
+            else:
+                self._online_rff_states = [
+                    mem.init_state(self._online_slot_count, device=dev, dtype=dtype) for mem in self.rff_bank
+                ]
             self._online_scan_state.zero_()
             self._online_drift_state.zero_()
             self._online_prev_ctx.zero_()
@@ -2424,9 +2812,21 @@ class VectorCausalContractionPrior(PriorManipulator):
         self._online_drift_state = torch.where(m2, torch.zeros_like(self._online_drift_state), self._online_drift_state)
         self._online_prev_ctx = torch.where(m2, torch.zeros_like(self._online_prev_ctx), self._online_prev_ctx)
         self._online_has_prev = torch.where(mask, torch.zeros_like(self._online_has_prev), self._online_has_prev)
-        self._online_rff_states = [
-            torch.where(m2, torch.zeros_like(st), st) for st in self._online_rff_states
-        ]
+        if self.rff_update_mode == "rls":
+            assert self._resolved_target_dim is not None
+            fresh = self._init_rls_head_state(
+                self._online_slot_count,
+                self._resolved_target_dim,
+                device=self._online_scan_state.device,
+                dtype=self._online_scan_state.dtype,
+            )
+            self._online_rff_states = [
+                torch.where(m2, fresh, st) for st in self._online_rff_states
+            ]
+        else:
+            self._online_rff_states = [
+                torch.where(m2, torch.zeros_like(st), st) for st in self._online_rff_states
+            ]
 
     def _normalize_step_context(self, context: torch.Tensor | None, batch_size: int) -> torch.Tensor:
         dev, dtype = self._ref_device_dtype()
@@ -2722,6 +3122,31 @@ class VectorCausalContractionPrior(PriorManipulator):
         hit_parts: list[torch.Tensor] = []
         zero_l = torch.zeros((), device=dev, dtype=torch.long)
 
+        if self.rff_update_mode == "rls":
+            p_eye = torch.eye(self.rff_d_k, device=dev, dtype=work_dtype) * (1.0 / self.rls_reg)
+            p_reset = p_eye.unsqueeze(0).expand(batch, self.rff_d_k, self.rff_d_k)
+            for h, (k_h, st_view) in enumerate(zip(self._head_k_wins, rff_views)):
+                s_mat, p_mat, v_vec, tail, tail_len = self._unpack_rls_head_state(
+                    st_view.to(device=dev, dtype=work_dtype), self._resolved_target_dim
+                )
+                tlen = tail_len.squeeze(-1)
+                if bool(er_b.any()):
+                    s_mat = torch.where(er_b[:, None, None], s_mat.new_zeros(()), s_mat)
+                    p_mat = torch.where(er_b[:, None, None], p_reset, p_mat)
+                    v_vec = torch.where(er_b[:, None], v_vec.new_zeros(()), v_vec)
+                    tail = torch.where(er_b[:, None, None], tail.new_zeros(()), tail)
+                    tlen = torch.where(er_b, zero_l, tlen)
+                if self.k_max > 1:
+                    q_tail = torch.cat((tail[:, 1:, :], ctx_c.unsqueeze(1)), dim=1)
+                else:
+                    q_tail = ctx_c.unsqueeze(1)
+                q_len = (tlen + 1).clamp_max(self.k_max)
+                u_q = q_tail[:, self.k_max - k_h :, :].reshape(batch, k_h * self.context_dim)
+                rec_h, hit_h = self._rls_read_head(h, s_mat, p_mat, v_vec, u_q, q_len >= k_h)
+                recall_parts.append(rec_h.unsqueeze(1).to(dtype=out_dtype))
+                hit_parts.append(hit_h.unsqueeze(1).to(dtype=out_dtype))
+            return scan_ctx, torch.cat(recall_parts, dim=1), torch.cat(hit_parts, dim=1)
+
         for mem, st_view in zip(self.rff_bank, rff_views):
             s_mat, tail, tail_len = mem.unpack_state(st_view.to(device=dev, dtype=work_dtype))
             tlen = tail_len.squeeze(-1)
@@ -2822,26 +3247,29 @@ class VectorCausalContractionPrior(PriorManipulator):
         rff_hit = rff_hit.to(device=generated.device, dtype=generated.dtype)
         scan_ctx = scan_ctx.to(device=generated.device, dtype=generated.dtype)
 
-        # Scoping contract: Dirac thermostat applies ONLY on Generator G training steps,
-        # NEVER on Critic D fakes or during eval() serving.
-        apply_thermo = self.training and self._is_generator_phase() and self.thermostat_max_drop > 0.0
+        # Scoping contract: Dirac thermostat & train_copy_drop_prob apply ONLY on
+        # Generator G training steps, NEVER on Critic D fakes or during eval() serving.
         rff_hit_for_gate = rff_hit
         p_drop = 0.0
-        if apply_thermo:
-            t_x, h_x = self._thermostat_targets_and_hits(rff_hit)
-            if t_x is not None:
-                stats = self.thermostat.compute_drop_prob(t_x, h_x, generator=self._thermostat_gen)
-                p_drop = stats.p_drop
+        if self.training and self._is_generator_phase():
+            if self.thermostat_max_drop > 0.0:
+                t_x, h_x = self._thermostat_targets_and_hits(rff_hit)
+                if t_x is not None:
+                    stats = self.thermostat.compute_drop_prob(t_x, h_x, generator=self._thermostat_gen)
+                    p_drop = stats.p_drop
+            p_drop = max(p_drop, self.train_copy_drop_prob)
+            if p_drop > 0.0:
                 rff_hit_for_gate = self.thermostat.mask_hit(
-                    rff_hit, stats, training=True, generator=self._thermostat_gen
+                    rff_hit, p_drop, training=True, generator=self._thermostat_gen
                 )
 
-        match_feat = self.match_features(flat_gen.detach(), rff_recall, rff_hit).to(
+        flat_in = flat_gen - self.value_center if self.value_center != 0.0 else flat_gen
+        match_feat = self.match_features(flat_in.detach(), rff_recall, rff_hit).to(
             device=generated.device, dtype=generated.dtype
         )
         gate_ctx = torch.cat((ctx_gate, scan_ctx, match_feat), dim=-1)
         out = self.copy_gate(
-            flat_gen,
+            flat_in,
             gate_ctx,
             rff_recall,
             rff_hit_for_gate,
@@ -2853,6 +3281,10 @@ class VectorCausalContractionPrior(PriorManipulator):
             self.last_mean_hit.fill_(float(rff_hit.detach().mean().item()))
             self.last_copy_weight.fill_(float(out.head_weights.detach().sum(dim=-1).mean().item()))
             self.last_thermostat_p_drop.fill_(p_drop)
+        if self.value_center != 0.0:
+            any_hit = (out.h_gate > 0.0).any(dim=-1, keepdim=True)
+            p_out = torch.where(any_hit, out.p_out + self.value_center, flat_gen)
+            return p_out.reshape(orig_shape)
         return out.p_out.reshape(orig_shape)
 
     @torch.no_grad()
@@ -2908,29 +3340,49 @@ class VectorCausalContractionPrior(PriorManipulator):
                 init_state=self._online_drift_state,
                 ema=False,
             )
-            self._online_drift_state.copy_(next_drift)
+            self._online_drift_state.copy_(next_drift.clamp(-self.drift_clip, self.drift_clip))
 
-        # 2. Update Primitive 2 multi-scale RFF Delta-Rule bank via T=1 fast path with exact
-        #    (ctx_clean -> target) alignment (zero off-by-one lag!).
+        # 2. Update Primitive 2 multi-scale RFF memory via T=1 fast path or Sherman-Morrison
+        #    RLS with exact (ctx_clean -> target) alignment (zero off-by-one lag!).
         new_states: list[torch.Tensor] = []
         hit_parts: list[torch.Tensor] = []
-        for mem, st in zip(self.rff_bank, self._online_rff_states):
-            s_mat, tail, tail_len = mem.unpack_state(st)
-            if self.k_max > 1:
-                write_tail = torch.cat((tail[:, 1:, :], ctx_w.unsqueeze(1)), dim=1)
-            else:
-                write_tail = ctx_w.unsqueeze(1)
-            write_tlen = (tail_len + 1).clamp_max(self.k_max)
-            write_init = mem.pack_state(s_mat, write_tail, write_tlen)
-            _, hit_m, upd_state = mem(
-                ctx_w.unsqueeze(1),
-                v_seq=tgt_w.unsqueeze(1),
-                init_state=write_init,
-                disable_memory=False,
-            )
-            s_new, _, _ = mem.unpack_state(upd_state)
-            new_states.append(mem.pack_state(s_new, write_tail, write_tlen))
-            hit_parts.append(hit_m[:, 0, :])
+        if self.rff_update_mode == "rls":
+            v_tgt_w = tgt_w - self.value_center
+            for h, (k_h, st) in enumerate(zip(self._head_k_wins, self._online_rff_states)):
+                s_mat, p_mat, v_vec, tail, tail_len = self._unpack_rls_head_state(st, flat_dim)
+                if self.k_max > 1:
+                    write_tail = torch.cat((tail[:, 1:, :], ctx_w.unsqueeze(1)), dim=1)
+                else:
+                    write_tail = ctx_w.unsqueeze(1)
+                write_tlen = (tail_len.squeeze(-1) + 1).clamp_max(self.k_max)
+                u_w = write_tail[:, self.k_max - k_h :, :].reshape(batch, k_h * self.context_dim)
+                w_valid = write_tlen >= k_h
+                s_new, p_new, v_new = self._rls_write_head(
+                    h, s_mat, p_mat, v_vec, u_w, v_tgt_w, w_valid
+                )
+                _, hit_h = self._rls_read_head(h, s_new, p_new, v_new, u_w, w_valid)
+                new_states.append(
+                    self._pack_rls_head_state(s_new, p_new, v_new, write_tail, write_tlen.unsqueeze(-1))
+                )
+                hit_parts.append(hit_h.unsqueeze(-1))
+        else:
+            for mem, st in zip(self.rff_bank, self._online_rff_states):
+                s_mat, tail, tail_len = mem.unpack_state(st)
+                if self.k_max > 1:
+                    write_tail = torch.cat((tail[:, 1:, :], ctx_w.unsqueeze(1)), dim=1)
+                else:
+                    write_tail = ctx_w.unsqueeze(1)
+                write_tlen = (tail_len + 1).clamp_max(self.k_max)
+                write_init = mem.pack_state(s_mat, write_tail, write_tlen)
+                _, hit_m, upd_state = mem(
+                    ctx_w.unsqueeze(1),
+                    v_seq=tgt_w.unsqueeze(1),
+                    init_state=write_init,
+                    disable_memory=False,
+                )
+                s_new, _, _ = mem.unpack_state(upd_state)
+                new_states.append(mem.pack_state(s_new, write_tail, write_tlen))
+                hit_parts.append(hit_m[:, 0, :])
         self._online_rff_states = new_states
 
         # 3. Update 2-step detached target-summary ring for B=1 Dirac thermostat (zero raw replay).
@@ -2957,6 +3409,7 @@ class VectorCausalContractionPrior(PriorManipulator):
             "format": "vector_causal_contraction_stats_v1",
             "target_dim": self._resolved_target_dim,
             "context_dim": self.context_dim,
+            "rff_update_mode": self.rff_update_mode,
             "rff_k_wins": self.rff_k_wins,
             "rff_omegas": self.rff_omegas,
             "rff_d_k": self.rff_d_k,
@@ -2994,8 +3447,9 @@ class VectorCausalContractionPrior(PriorManipulator):
         dev, dtype = self._ref_device_dtype()
         self._ensure_memory_bank(int(peer_tdim), device=dev, dtype=dtype)
         peer_slots = int(peer_stats.get("online_slot_count", 0))
-        if len(peer_rff) != self.num_banks:
-            raise ValueError(f"peer bank count {len(peer_rff)} != local {self.num_banks}")
+        expected_banks = self.num_heads if self.rff_update_mode == "rls" else self.num_banks
+        if len(peer_rff) != expected_banks:
+            raise ValueError(f"peer bank count {len(peer_rff)} != local {expected_banks}")
 
         if mode == "master" or self._online_slot_count == 0 or int(self.online_updates.item()) == 0:
             self._online_slot_count = peer_slots
@@ -3020,11 +3474,28 @@ class VectorCausalContractionPrior(PriorManipulator):
         w_loc = loc_u / (loc_u + peer_u)
         w_peer = peer_u / (loc_u + peer_u)
         merged_states: list[torch.Tensor] = []
-        for mem, loc_st, peer_st in zip(self.rff_bank, self._online_rff_states, peer_rff):
-            s_l, tail_l, tlen_l = mem.unpack_state(loc_st)
-            s_p, _, _ = mem.unpack_state(peer_st.to(device=loc_st.device, dtype=loc_st.dtype))
-            s_m = w_loc * s_l + w_peer * s_p
-            merged_states.append(mem.pack_state(s_m, tail_l, tlen_l))
+        if self.rff_update_mode == "rls":
+            assert self._resolved_target_dim is not None
+            for loc_st, peer_st in zip(self._online_rff_states, peer_rff):
+                s_l, p_l, v_l, tail_l, tlen_l = self._unpack_rls_head_state(loc_st, self._resolved_target_dim)
+                s_p, p_p, v_p, _, _ = self._unpack_rls_head_state(
+                    peer_st.to(device=loc_st.device, dtype=loc_st.dtype), self._resolved_target_dim
+                )
+                merged_states.append(
+                    self._pack_rls_head_state(
+                        w_loc * s_l + w_peer * s_p,
+                        w_loc * p_l + w_peer * p_p,
+                        w_loc * v_l + w_peer * v_p,
+                        tail_l,
+                        tlen_l,
+                    )
+                )
+        else:
+            for mem, loc_st, peer_st in zip(self.rff_bank, self._online_rff_states, peer_rff):
+                s_l, tail_l, tlen_l = mem.unpack_state(loc_st)
+                s_p, _, _ = mem.unpack_state(peer_st.to(device=loc_st.device, dtype=loc_st.dtype))
+                s_m = w_loc * s_l + w_peer * s_p
+                merged_states.append(mem.pack_state(s_m, tail_l, tlen_l))
         self._online_rff_states = merged_states
         self.online_updates.add_(peer_updates)
         self.self_feed_steps.add_(int(peer_stats.get("self_feed_steps", 0)))
@@ -3039,6 +3510,9 @@ class VectorCausalContractionPrior(PriorManipulator):
             "last_copy_weight": float(self.last_copy_weight.item()),
             "last_thermostat_p_drop": float(self.last_thermostat_p_drop.item()),
             "disable_memory": self.disable_memory,
+            "rff_update_mode": self.rff_update_mode,
+            "rls_var_tau": self.rls_var_tau,
+            "rls_var_power": self.rls_var_power,
             "contraction_mode": self.contraction_mode,
             "pure_adversarial": True,
             "fwad_path_is_attn_free": bool(self._fwad_path_is_attn_free),
@@ -3050,10 +3524,1004 @@ class VectorCausalContractionPrior(PriorManipulator):
         }
 
 
+class VectorHybridCausalContractionPrior(VectorGAILConditionalPrior):
+    """Domain-agnostic batched Unified Frontier hybrid prior (v4-hybrid generalization).
+
+    Composes :class:`VectorGAILConditionalPrior` as the un-starved base ``p_head``
+    provider on arbitrary ``[B, *target_shape]`` vector tensors with:
+
+      1. Paired unit-energy Orthogonal Random Fourier Feature (ORF) Sherman-Morrison
+         RLS (``rff_omegas=(3.5, 4.0)``, ``rff_d_k=1536``, ``rff_gamma=0.998``,
+         ``rls_reg=0.01``) with quadratic conditional residual-variance gating
+         (``rls_var_tau=0.007``, ``rls_var_power=2``) so stochastic multimodal forks
+         attenuate RLS hit toward ``0`` and fall back bit-exact to base ``p_head``.
+      2. :class:`StickBreakingCopyGate` (``gate_init_bias=(1.5, 3.5)``,
+         ``hit_deadzone=0.25``, ``hit_full=0.75``, ``unbias_clamp=1.0``) supervised
+         via scale-invariant normalized relative-MSE against causal D-phase ``p_head_d``.
+      3. Calibrated ``clean_d_self_g`` causal rollout contraction
+         (``contraction_warmup_steps=20``, ``contraction_ramp_steps=80``,
+         ``contraction_period=3``, ``contraction_phases=(1, 2)``, ``drift_scale=3.5``)
+         exposing ``active_context()`` so critic ``D`` stays strictly on ``ctx_clean``
+         while generator ``G`` contracts causally drifted ``ctx_self``.
+
+    Defaults to ``reconstruction_loss="mse"`` and unclamped recall
+    (``rls_clamp_recall=False``) so arbitrary unbounded vector tensors work
+    out-of-the-box; image-like ``[0, 1]`` targets may opt into
+    ``reconstruction_loss="binary_cross_entropy"``, ``target_center=0.5``, and
+    ``rls_clamp_recall=True``.
+    """
+
+    _fwad_path_is_attn_free: bool = True
+    additive_transform: bool = True
+    config_fields = VectorGAILConditionalPrior.config_fields + (
+        "disable_memory",
+        "rff_omegas",
+        "rff_d_k",
+        "rff_gamma",
+        "rls_reg",
+        "rls_p_cap_mult",
+        "rls_clamp_recall",
+        "rls_var_tau",
+        "rls_var_power",
+        "rls_var_min_leverage",
+        "hit_deadzone",
+        "hit_full",
+        "unbias_clamp",
+        "gate_hidden_dim",
+        "gate_init_bias",
+        "gate_loss_weight",
+        "gate_tie_penalty",
+        "drift_decay",
+        "drift_scale",
+        "drift_clip",
+        "reset_jump_ratio",
+        "contraction_mode",
+        "contraction_warmup_steps",
+        "contraction_ramp_steps",
+        "contraction_max_p_self",
+        "contraction_period",
+        "contraction_phases",
+        "contraction_clean_prefix_len",
+        "keep_memory_clean",
+    )
+
+    def __init__(
+        self,
+        *,
+        disable_memory: bool = False,
+        rff_omegas: Sequence[float] = (3.5, 4.0),
+        rff_d_k: int = 1536,
+        rff_gamma: float = 0.998,
+        rls_reg: float = 0.01,
+        rls_p_cap_mult: float = 10.0,
+        rls_clamp_recall: bool = False,
+        rls_var_tau: float = 0.007,
+        rls_var_power: int = 2,
+        rls_var_min_leverage: float = 0.5,
+        hit_deadzone: float = 0.25,
+        hit_full: float = 0.75,
+        unbias_clamp: float = 1.0,
+        gate_hidden_dim: int | None = None,
+        gate_init_bias: float | Sequence[float] | None = (1.5, 3.5),
+        gate_loss_weight: float = 1.0,
+        gate_tie_penalty: float = 0.0,
+        drift_decay: float = 0.85,
+        drift_scale: float = 3.5,
+        drift_clip: float = 4.0,
+        reset_jump_ratio: float = 35.0,
+        contraction_mode: str = "clean_d_self_g",
+        contraction_warmup_steps: int = 20,
+        contraction_ramp_steps: int = 80,
+        contraction_max_p_self: float = 0.75,
+        contraction_period: int = 3,
+        contraction_phases: Sequence[int] = (1, 2),
+        contraction_clean_prefix_len: int = 1,
+        keep_memory_clean: bool = True,
+        **gail_kwargs: Any,
+    ) -> None:
+        if not isinstance(disable_memory, bool):
+            raise ValueError(f"disable_memory must be a bool, got {disable_memory!r}")
+        if not isinstance(rls_clamp_recall, bool):
+            raise ValueError(f"rls_clamp_recall must be a bool, got {rls_clamp_recall!r}")
+        if not isinstance(keep_memory_clean, bool):
+            raise ValueError(f"keep_memory_clean must be a bool, got {keep_memory_clean!r}")
+        if contraction_mode == "clean_d_self_g" and not keep_memory_clean:
+            raise ValueError("clean_d_self_g contraction requires keep_memory_clean=True")
+
+        omegas = _validate_positive_floats("rff_omegas", rff_omegas)
+        for idx in range(1, len(omegas)):
+            if omegas[idx] < omegas[idx - 1]:
+                raise ValueError(f"rff_omegas must be in ascending order (coarse -> fine), got {rff_omegas!r}")
+        d_k = _check_int("rff_d_k", rff_d_k, minimum=2)
+        if d_k % 2 != 0:
+            raise ValueError(f"rff_d_k must be an even integer >= 2, got {d_k!r}")
+        gamma = _check_float("rff_gamma", rff_gamma, min_value=0.0, min_strict=True, max_value=1.0)
+        r_reg = _check_float("rls_reg", rls_reg, min_value=0.0, min_strict=True)
+        r_cap_mult = _check_float("rls_p_cap_mult", rls_p_cap_mult, min_value=1.0)
+        r_var_tau = _check_float("rls_var_tau", rls_var_tau, min_value=0.0)
+        r_var_pow = _check_int("rls_var_power", rls_var_power, minimum=1)
+        r_var_min_lev = _check_float(
+            "rls_var_min_leverage", rls_var_min_leverage, min_value=0.0, max_value=1.0
+        )
+        dz = _check_float("hit_deadzone", hit_deadzone, min_value=0.0, max_value=1.0)
+        hf = _check_float("hit_full", hit_full, min_value=dz, max_value=1.0)
+        uc = _check_float("unbias_clamp", unbias_clamp, min_value=0.0, min_strict=True)
+        g_hidden = None if gate_hidden_dim is None else _check_int("gate_hidden_dim", gate_hidden_dim, minimum=1)
+        g_bias = _validate_gate_init_bias(gate_init_bias)
+        g_loss_w = _check_float("gate_loss_weight", gate_loss_weight, min_value=0.0)
+        g_tie_p = _check_float("gate_tie_penalty", gate_tie_penalty, min_value=0.0)
+        dr_decay = _check_float("drift_decay", drift_decay, min_value=0.0, max_value=1.0)
+        dr_scale = _check_float("drift_scale", drift_scale, min_value=0.0)
+        dr_clip = _check_float("drift_clip", drift_clip, min_value=0.0, min_strict=True)
+        r_jump = _check_float("reset_jump_ratio", reset_jump_ratio, min_value=0.0, min_strict=True)
+        phases_tuple = _validate_int_tuple("contraction_phases", contraction_phases)
+        schedule = RolloutContractionSchedule(
+            mode=contraction_mode,
+            max_p_self=contraction_max_p_self,
+            warmup_steps=contraction_warmup_steps,
+            ramp_steps=contraction_ramp_steps,
+            period=contraction_period,
+            phases=phases_tuple,
+            clean_prefix_len=contraction_clean_prefix_len,
+            self_g_weight=1.0,
+            keep_memory_clean=keep_memory_clean,
+        )
+
+        super().__init__(**gail_kwargs)
+
+        self.disable_memory = disable_memory
+        self.rff_omegas = omegas
+        self.num_heads = len(omegas)
+        self.rff_d_k = d_k
+        self._rls_num_freqs = d_k // 2
+        self._rls_scale = 1.0 / math.sqrt(float(max(1, self._rls_num_freqs)))
+        self.rff_gamma = gamma
+        self.rls_reg = r_reg
+        self.rls_p_cap_mult = r_cap_mult
+        self.rls_clamp_recall = rls_clamp_recall
+        self.rls_var_tau = r_var_tau
+        self.rls_var_power = r_var_pow
+        self.rls_var_min_leverage = r_var_min_lev
+        self.hit_deadzone = dz
+        self.hit_full = hf
+        self.unbias_clamp = uc
+        self.gate_hidden_dim = g_hidden
+        self.gate_init_bias = g_bias
+        self.gate_loss_weight = g_loss_w
+        self.gate_tie_penalty = g_tie_p
+        self.drift_decay = dr_decay
+        self.drift_scale = dr_scale
+        self.drift_clip = dr_clip
+        self.reset_jump_ratio = r_jump
+        self.contraction_schedule = schedule
+        self.contraction_mode = schedule.mode
+        self.contraction_warmup_steps = schedule.warmup_steps
+        self.contraction_ramp_steps = schedule.ramp_steps
+        self.contraction_max_p_self = schedule.max_p_self
+        self.contraction_period = schedule.period
+        self.contraction_phases = schedule.phases
+        self.contraction_clean_prefix_len = schedule.clean_prefix_len
+        self.keep_memory_clean = schedule.keep_memory_clean
+        self.contraction = CausalSelfFeedContraction(schedule)
+
+        if self.context_dim > 0:
+            for h, w in enumerate(self.rff_omegas):
+                self.register_buffer(
+                    f"rls_w_{h}",
+                    _make_orthogonal_rff_weights(
+                        self._rls_num_freqs,
+                        self.context_dim,
+                        w,
+                        self.encoder_seed + 1009 * (h + 1),
+                    ),
+                )
+                self.register_buffer(
+                    f"rls_p_{h}",
+                    torch.eye(self.rff_d_k, dtype=torch.float32) * (1.0 / self.rls_reg),
+                )
+                self.register_buffer(
+                    f"rls_v_{h}",
+                    torch.zeros(self.rff_d_k, dtype=torch.float32),
+                )
+            with torch.random.fork_rng(devices=[]):
+                torch.manual_seed(self.encoder_seed + 7919)
+                self.copy_gate: StickBreakingCopyGate | None = StickBreakingCopyGate(
+                    d_ctx=self.context_dim + 2 * self.num_heads,
+                    num_heads=self.num_heads,
+                    hit_deadzone=self.hit_deadzone,
+                    hit_full=self.hit_full,
+                    unbias_clamp=self.unbias_clamp,
+                    gate_hidden_dim=self.gate_hidden_dim,
+                    init_bias=self.gate_init_bias,
+                )
+        else:
+            self.copy_gate = None
+
+        # Fixed-shape scalar diagnostic buffers (safe with GANTrainer EMA copies).
+        self.register_buffer("hybrid_steps", torch.zeros((), dtype=torch.long))
+        self.register_buffer("rff_writes", torch.zeros((), dtype=torch.long))
+        self.register_buffer("self_feed_steps", torch.zeros((), dtype=torch.long))
+        self.register_buffer("episode_reset_count", torch.zeros((), dtype=torch.long))
+        self.register_buffer("last_rff_hit_mean", torch.zeros(()))
+        self.register_buffer("last_copy_weight_mean", torch.zeros(()))
+        self.register_buffer("last_drift_msd", torch.zeros(()))
+        self.register_buffer("last_rls_p_max_diag", torch.zeros(()))
+        self.register_buffer("last_rls_var_mean", torch.zeros(()))
+
+        # Dynamic-shape tensors (lazy target_dim / batch_size B), persisted via
+        # _save_to_state_dict / _load_from_state_dict and moved in _apply.
+        self._resolved_target_dim: int | None = None
+        self._rls_s: list[torch.Tensor] = []
+        self._drift_proj_ortho: torch.Tensor = torch.empty(0, 0)
+        self._drift_state: torch.Tensor = torch.empty(0, 0)
+        self._last_ctx_clean: torch.Tensor = torch.empty(0, 0)
+        self._has_prev_ctx: torch.Tensor = torch.empty(0, dtype=torch.bool)
+        self._explicit_reset: torch.Tensor = torch.empty(0, dtype=torch.bool)
+        self._ctx_step_diff_ema: torch.Tensor = torch.empty(0)
+        self._ctx_step_count: torch.Tensor = torch.empty(0, dtype=torch.long)
+
+        if self.target_dim is not None and self.context_dim > 0:
+            self._ensure_hybrid_target_dim(self.target_dim, device=torch.device("cpu"), dtype=torch.float32)
+
+        self._routing_gen = torch.Generator(device="cpu")
+        self._routing_gen.manual_seed(self.encoder_seed + 31337)
+
+        self._pending_p_head_d: torch.Tensor | None = None
+        self._pending_p_head_g: torch.Tensor | None = None
+        self._pending_fake_d: torch.Tensor | None = None
+        self._pending_target_flat: torch.Tensor | None = None
+        self._pending_rff_hit: torch.Tensor | None = None
+        self._pending_ctx_self: torch.Tensor | None = None
+        self._pending_used_self_feed: bool = False
+        self._pending_is_reset: torch.Tensor | None = None
+
+    def _ensure_hybrid_target_dim(
+        self,
+        flat_dim: int,
+        *,
+        device: torch.device,
+        dtype: torch.dtype,
+    ) -> None:
+        if self.target_dim is not None and flat_dim != self.target_dim:
+            raise ValueError(f"target flattened dim {flat_dim} != configured target_dim={self.target_dim}")
+        if self._resolved_target_dim is not None:
+            if flat_dim != self._resolved_target_dim:
+                raise ValueError(f"target flattened dim {flat_dim} != bound target_dim={self._resolved_target_dim}")
+            return
+        self._resolved_target_dim = flat_dim
+        if self.context_dim == 0:
+            return
+        work_dtype = torch.float64 if dtype == torch.float64 else torch.float32
+        self._rls_s = [
+            torch.zeros((flat_dim, self.rff_d_k), device=device, dtype=work_dtype)
+            for _ in range(self.num_heads)
+        ]
+        key = _qr.key("VectorHybridCausalContractionPrior", "drift_proj", self.encoder_seed + 101, self.context_dim, flat_dim)
+        self._drift_proj_ortho = (
+            _qr.semi_orthogonal(key, self.context_dim, flat_dim).to(device=device, dtype=work_dtype).contiguous()
+        )
+
+    def _ensure_drift_slots(self, batch_size: int) -> None:
+        if self.context_dim == 0:
+            return
+        if self._drift_state.ndim == 2 and int(self._drift_state.shape[0]) == batch_size:
+            return
+        device = self.rff_writes.device
+        dtype = self.last_drift_msd.dtype
+        self._drift_state = torch.zeros((batch_size, self.context_dim), device=device, dtype=dtype)
+        self._last_ctx_clean = torch.zeros((batch_size, self.context_dim), device=device, dtype=dtype)
+        self._has_prev_ctx = torch.zeros((batch_size,), device=device, dtype=torch.bool)
+        self._explicit_reset = torch.zeros((batch_size,), device=device, dtype=torch.bool)
+        self._ctx_step_diff_ema = torch.zeros((batch_size,), device=device, dtype=dtype)
+        self._ctx_step_count = torch.zeros((batch_size,), device=device, dtype=torch.long)
+
+    def _apply(self, fn, recurse=True):
+        super()._apply(fn, recurse=recurse)
+        self._rls_s = [fn(s) for s in self._rls_s]
+        if self._drift_proj_ortho.numel():
+            self._drift_proj_ortho = fn(self._drift_proj_ortho)
+        if self._drift_state.numel():
+            self._drift_state = fn(self._drift_state)
+        if self._last_ctx_clean.numel():
+            self._last_ctx_clean = fn(self._last_ctx_clean)
+        if self._has_prev_ctx.numel():
+            self._has_prev_ctx = fn(self._has_prev_ctx)
+        if self._explicit_reset.numel():
+            self._explicit_reset = fn(self._explicit_reset)
+        if self._ctx_step_diff_ema.numel():
+            self._ctx_step_diff_ema = fn(self._ctx_step_diff_ema)
+        if self._ctx_step_count.numel():
+            self._ctx_step_count = fn(self._ctx_step_count)
+        return self
+
+    def bind(self, base_prior: nn.Module) -> None:
+        super().bind(base_prior)
+        self.to(device=base_prior.z.device)
+
+    def _save_to_state_dict(self, destination, prefix, keep_vars):
+        super()._save_to_state_dict(destination, prefix, keep_vars)
+        ref_dev = self.rff_writes.device
+        destination[prefix + "_resolved_target_dim"] = torch.tensor(
+            -1 if self._resolved_target_dim is None else self._resolved_target_dim,
+            device=ref_dev,
+            dtype=torch.long,
+        )
+        for h, s_buf in enumerate(self._rls_s):
+            destination[prefix + f"rls_s_{h}"] = s_buf if keep_vars else s_buf.detach()
+        for name in (
+            "drift_proj_ortho",
+            "drift_state",
+            "last_ctx_clean",
+            "has_prev_ctx",
+            "explicit_reset",
+            "ctx_step_diff_ema",
+            "ctx_step_count",
+        ):
+            tensor = getattr(self, f"_{name}")
+            destination[prefix + name] = tensor if keep_vars else tensor.detach()
+
+    def _load_from_state_dict(
+        self,
+        state_dict,
+        prefix,
+        local_metadata,
+        strict,
+        missing_keys,
+        unexpected_keys,
+        error_msgs,
+    ):
+        ref_dev = self.rff_writes.device
+        handled: list[str] = []
+        rtd_key = prefix + "_resolved_target_dim"
+        if rtd_key in state_dict:
+            handled.append(rtd_key)
+            rtd_val = int(state_dict[rtd_key].item())
+            if rtd_val > 0:
+                self._resolved_target_dim = rtd_val
+        elif strict:
+            missing_keys.append(rtd_key)
+
+        loaded_s: list[torch.Tensor] = []
+        for h in range(self.num_heads):
+            k = prefix + f"rls_s_{h}"
+            if k in state_dict:
+                handled.append(k)
+                incoming = state_dict[k]
+                if isinstance(incoming, torch.Tensor):
+                    loaded_s.append(incoming.detach().to(device=ref_dev).clone())
+        if loaded_s:
+            self._rls_s = loaded_s
+
+        for name in (
+            "drift_proj_ortho",
+            "drift_state",
+            "last_ctx_clean",
+            "has_prev_ctx",
+            "explicit_reset",
+            "ctx_step_diff_ema",
+            "ctx_step_count",
+        ):
+            k = prefix + name
+            if k in state_dict:
+                handled.append(k)
+                incoming = state_dict[k]
+                if isinstance(incoming, torch.Tensor):
+                    setattr(self, f"_{name}", incoming.detach().to(device=ref_dev).clone())
+            elif strict:
+                missing_keys.append(k)
+
+        super()._load_from_state_dict(
+            state_dict,
+            prefix,
+            local_metadata,
+            strict,
+            missing_keys,
+            unexpected_keys,
+            error_msgs,
+        )
+        for k in handled:
+            if k in unexpected_keys:
+                unexpected_keys.remove(k)
+
+    @torch.no_grad()
+    def reset_episode(self, episode_reset: torch.Tensor | None = None) -> None:
+        """Signal an explicit causal episode boundary for all or flagged slots."""
+        if self.context_dim == 0 or not self._drift_state.numel():
+            return
+        if episode_reset is None:
+            self._explicit_reset.fill_(True)
+            self._drift_state.zero_()
+            return
+        if (
+            not isinstance(episode_reset, torch.Tensor)
+            or episode_reset.dtype != torch.bool
+            or tuple(episode_reset.shape) != (int(self._drift_state.shape[0]),)
+        ):
+            raise ValueError(f"episode_reset must be a BoolTensor of shape ({self._drift_state.shape[0]},)")
+        mask = episode_reset.to(device=self._drift_state.device)
+        self._explicit_reset = self._explicit_reset | mask
+        self._drift_state = torch.where(mask.unsqueeze(1), torch.zeros_like(self._drift_state), self._drift_state)
+
+    def active_context(self) -> torch.Tensor | None:
+        """Return active context: ``ctx_clean`` for critic/eval, ``ctx_self`` for contracted G."""
+        if self._target is not None:
+            if (
+                self._is_generator_phase(self.training)
+                and self._pending_used_self_feed
+                and self._pending_ctx_self is not None
+            ):
+                return self._pending_ctx_self
+            return self._pending_context
+        return self._eval_context
+
+    def _is_critic_phase(self) -> bool:
+        if self._target is None:
+            return False
+        if self._explicit_phase is not None:
+            return self._explicit_phase == "critic"
+        return self._active_phase == "critic"
+
+    @torch.no_grad()
+    def _detect_episode_reset(
+        self,
+        ctx_clean: torch.Tensor,
+        explicit_mask: torch.Tensor | None,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        batch = int(ctx_clean.shape[0])
+        dev = ctx_clean.device
+        if self.context_dim == 0:
+            return (
+                torch.zeros((batch,), device=dev, dtype=torch.bool),
+                torch.zeros((batch,), device=dev, dtype=ctx_clean.dtype),
+            )
+        self._ensure_drift_slots(batch)
+        prev = self._last_ctx_clean.to(device=dev, dtype=ctx_clean.dtype)
+        has_prev = self._has_prev_ctx.to(device=dev)
+        exp_flag = self._explicit_reset.to(device=dev)
+        if explicit_mask is not None:
+            exp_flag = exp_flag | explicit_mask.to(device=dev, dtype=torch.bool)
+        step_msd = (ctx_clean - prev).square().mean(dim=-1)
+        ema = self._ctx_step_diff_ema.to(device=dev, dtype=ctx_clean.dtype)
+        cnt = self._ctx_step_count.to(device=dev)
+        jump_reset = (cnt >= 4) & (ema > 1e-8) & (step_msd > self.reset_jump_ratio * ema)
+        is_reset = (~has_prev) | exp_flag | jump_reset
+        return is_reset, step_msd
+
+    def _rls_features(
+        self,
+        head_idx: int,
+        ctx: torch.Tensor,
+        device: torch.device,
+        dtype: torch.dtype,
+    ) -> torch.Tensor:
+        w_h: torch.Tensor = getattr(self, f"rls_w_{head_idx}")
+        if w_h.device != device or w_h.dtype != dtype:
+            w_h = w_h.to(device=device, dtype=dtype)
+        proj = F.linear(ctx, w_h)
+        return torch.cat((torch.cos(proj), torch.sin(proj)), dim=-1) * self._rls_scale
+
+    def _query_rff_readonly(
+        self,
+        ctx: torch.Tensor,
+        *,
+        work_dtype: torch.dtype,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Stateless read-only query across all H paired ORF-RLS heads."""
+        dev = ctx.device
+        ctx_w = ctx.detach().to(device=dev, dtype=work_dtype)
+        recalls: list[torch.Tensor] = []
+        hits: list[torch.Tensor] = []
+        lo = 1e-6 - self.target_center
+        hi = (1.0 - 1e-6) - self.target_center
+        for h in range(self.num_heads):
+            k_q = self._rls_features(h, ctx_w, dev, work_dtype)
+            s_2d = self._rls_s[h].detach().to(device=dev, dtype=work_dtype)
+            p_2d: torch.Tensor = getattr(self, f"rls_p_{h}").detach().to(device=dev, dtype=work_dtype)
+            rec_h = k_q @ s_2d.t()
+            if self.rls_clamp_recall:
+                rec_h = rec_h.clamp(lo, hi)
+            recalls.append(rec_h)
+            if self.disable_memory or int(self.rff_writes.item()) == 0:
+                hits.append(torch.zeros(ctx_w.shape[0], device=dev, dtype=work_dtype))
+                continue
+            quad = ((k_q @ p_2d) * k_q).sum(dim=-1)
+            hit_h = (1.0 - self.rls_reg * quad).clamp(0.0, 1.0)
+            if self.rls_var_tau > 0.0:
+                v_1d: torch.Tensor = getattr(self, f"rls_v_{h}").detach().to(device=dev, dtype=work_dtype)
+                pred_var = F.relu(k_q @ v_1d)
+                ratio = pred_var / self.rls_var_tau
+                if self.rls_var_power == 1:
+                    denom = 1.0 + ratio
+                elif self.rls_var_power == 2:
+                    denom = 1.0 + ratio * ratio
+                else:
+                    denom = 1.0 + ratio.pow(self.rls_var_power)
+                hit_h = hit_h * (1.0 / denom)
+            hits.append(hit_h)
+        return torch.stack(recalls, dim=1), torch.stack(hits, dim=1)
+
+    @torch.no_grad()
+    def recall_for_context(self, ctx: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Read-only recall inspection returning ``(r_est_uncentered, rff_hit, h_gate)``."""
+        if self.context_dim == 0 or self.num_heads == 0 or not self._rls_s:
+            bsz = int(ctx.shape[0]) if isinstance(ctx, torch.Tensor) and ctx.ndim >= 1 else 1
+            tdim = self._resolved_target_dim or self.target_dim or 1
+            empty_r = self.last_drift_msd.new_zeros(bsz, 0, tdim)
+            empty_h = self.last_drift_msd.new_zeros(bsz, 0)
+            return empty_r, empty_h, empty_h
+        if ctx.ndim == 1:
+            ctx = ctx.unsqueeze(0)
+        ctx_c = ctx.detach().to(device=self.rff_writes.device).clamp(-self.context_clip, self.context_clip)
+        rec_c, hit = self._query_rff_readonly(ctx_c, work_dtype=ctx_c.dtype)
+        h_gate, r_est_c = compute_rff_gate_and_est(
+            rec_c,
+            hit,
+            hit_deadzone=self.hit_deadzone,
+            hit_full=self.hit_full,
+            unbias_clamp=self.unbias_clamp,
+        )
+        return r_est_c + self.target_center, hit, h_gate
+
+    def _on_enter_training_target(self, batch_size: int) -> None:
+        super()._on_enter_training_target(batch_size)
+        self._pending_p_head_d = None
+        self._pending_p_head_g = None
+        self._pending_fake_d = None
+        self._pending_rff_hit = None
+        self._pending_ctx_self = self._pending_context
+        self._pending_used_self_feed = False
+        self._pending_is_reset = None
+        assert self._target is not None
+        flat_dim = math.prod(self._target.shape[1:])
+        dev = self.feature_centroids.device
+        dtype = self.feature_centroids.dtype
+        self._ensure_hybrid_target_dim(flat_dim, device=dev, dtype=dtype)
+        self._pending_target_flat = self._target.detach().reshape(batch_size, flat_dim).to(device=dev, dtype=dtype).clone()
+        if self.context_dim > 0 and self._pending_context is not None:
+            self._ensure_drift_slots(batch_size)
+            is_reset, _ = self._detect_episode_reset(self._pending_context, self._pending_episode_reset)
+            self._pending_is_reset = is_reset
+            if self._pending_episode_reset is not None and bool(self._pending_episode_reset.any()):
+                mask = self._pending_episode_reset.to(device=self._drift_state.device)
+                self._drift_state = torch.where(
+                    mask.unsqueeze(1), torch.zeros_like(self._drift_state), self._drift_state
+                )
+
+    def _clear_pending_state(self) -> None:
+        super()._clear_pending_state()
+        self._pending_p_head_d = None
+        self._pending_p_head_g = None
+        self._pending_fake_d = None
+        self._pending_target_flat = None
+        self._pending_rff_hit = None
+        self._pending_ctx_self = None
+        self._pending_used_self_feed = False
+        self._pending_is_reset = None
+
+    def sample_indices(self, base_prior, batch_size, *, generator=None):
+        indices = super().sample_indices(base_prior, batch_size, generator=generator)
+        if (
+            self._is_generator_phase(self.training)
+            and self.training
+            and self.context_dim > 0
+            and not self.disable_memory
+            and self.contraction_mode == "clean_d_self_g"
+            and self._pending_context is not None
+            and int(self._has_prev_ctx.numel()) == int(self._pending_context.shape[0])
+            and should_run_self_feed(int(self.hybrid_steps.item()), self.contraction.schedule)
+        ):
+            with torch.no_grad():
+                ctx_clean = self._pending_context
+                er_now = (
+                    torch.zeros((ctx_clean.shape[0],), device=ctx_clean.device, dtype=torch.bool)
+                    if self._pending_is_reset is None
+                    else self._pending_is_reset.to(device=ctx_clean.device)
+                )
+                can_drift = self._has_prev_ctx.to(device=ctx_clean.device) & (~er_now)
+                if bool(can_drift.any()):
+                    prev_c = self._last_ctx_clean.to(device=ctx_clean.device, dtype=ctx_clean.dtype)
+                    drift_c = self._drift_state.to(device=ctx_clean.device, dtype=ctx_clean.dtype)
+                    ctx_drift = (ctx_clean + drift_c).clamp(-self.context_clip, self.context_clip)
+                    ctx_pair = torch.stack((prev_c, ctx_clean), dim=1)
+                    drift_pair = torch.stack((ctx_drift, ctx_drift), dim=1)
+                    reset_pair = torch.stack((torch.zeros_like(er_now), ~can_drift), dim=1)
+                    ctx_out, use_mask = self.contraction(
+                        ctx_pair,
+                        drift_pair,
+                        step=int(self.hybrid_steps.item()),
+                        episode_reset=reset_pair,
+                        generator=self._routing_gen,
+                        return_mask=True,
+                    )
+                    if bool(use_mask[:, 1].any()):
+                        self._pending_ctx_self = ctx_out[:, 1].detach().clone()
+                        self._pending_used_self_feed = True
+        return indices
+
+    def _apply_copy_gate(
+        self,
+        p_head: torch.Tensor,
+        ctx_2d: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        assert self.copy_gate is not None
+        bsz = int(p_head.shape[0])
+        flat_dim = math.prod(p_head.shape[1:])
+        gate_dtype = self.copy_gate.copy_gate_pre.weight.dtype
+        work_dtype = torch.promote_types(p_head.dtype, gate_dtype)
+        p_w = p_head.reshape(bsz, flat_dim).to(dtype=work_dtype)
+        p_c = p_w - self.target_center
+        ctx_b = ctx_2d.to(device=p_head.device, dtype=work_dtype)
+        if ctx_b.shape[0] == 1 and bsz > 1:
+            ctx_b = ctx_b.expand(bsz, -1)
+        rff_rec, rff_hit = self._query_rff_readonly(ctx_b, work_dtype=work_dtype)
+        match_feat = rff_match_features(
+            p_c.detach(),
+            rff_rec,
+            rff_hit,
+            hit_deadzone=self.hit_deadzone,
+            hit_full=self.hit_full,
+            unbias_clamp=self.unbias_clamp,
+        )
+        h_in = torch.cat((ctx_b, match_feat.to(dtype=work_dtype)), dim=-1)
+        gate_out = self.copy_gate(p_c, h_in, rff_rec, rff_hit, disable_memory=False, return_details=True)
+        any_hit = (gate_out.h_gate > 0.0).any(dim=-1, keepdim=True)
+        p_out = torch.where(any_hit, gate_out.p_out + self.target_center, p_w).to(dtype=p_head.dtype)
+        return p_out.reshape_as(p_head), gate_out.head_weights, rff_hit
+
+    def postprocess_generated(self, generated: torch.Tensor) -> torch.Tensor:
+        """Apply bounded stick-breaking copy gating during critic D phase and read-only eval."""
+        if not isinstance(generated, torch.Tensor) or not generated.is_floating_point() or generated.ndim < 2:
+            raise ValueError("postprocess_generated requires a floating tensor with shape [B, ...]")
+        bsz = int(generated.shape[0])
+        if bsz < 1:
+            raise ValueError("generated batch size must be >= 1")
+        in_train = self._target is not None
+        is_d = in_train and self._is_critic_phase()
+        is_g = in_train and self._is_generator_phase(self.training)
+
+        if self.disable_memory or self.context_dim == 0 or self.copy_gate is None:
+            if is_d:
+                self._pending_p_head_d = generated.detach().clone()
+                self._pending_fake_d = generated.detach().reshape(bsz, -1).clone()
+            return generated
+
+        if is_g:
+            # Keep base VectorGAILConditionalPrior p_head_g 100% un-starved;
+            # StickBreakingCopyGate is supervised apples-to-apples against causal D-phase p_head_d.
+            self._pending_p_head_g = generated
+            return generated
+
+        if is_d:
+            self._pending_p_head_d = generated.detach().clone()
+
+        if int(self.rff_writes.item()) == 0 or not self._rls_s:
+            if is_d:
+                self._pending_fake_d = generated.detach().reshape(bsz, -1).clone()
+            return generated
+
+        ctx = self._resolve_query_context(bsz)
+        if ctx is None or ctx.numel() == 0:
+            if is_d:
+                self._pending_fake_d = generated.detach().reshape(bsz, -1).clone()
+            return generated
+
+        out, _, rff_hit = self._apply_copy_gate(generated, ctx)
+        if is_d:
+            self._pending_rff_hit = rff_hit.detach().clone()
+            self._pending_fake_d = out.detach().reshape(bsz, -1).clone()
+        return out
+
+    def regularize(self, raw_rows, *, sampled_codes=None, indices=None, generated=None, logits=None):
+        p_head_g = self._pending_p_head_g if self._pending_p_head_g is not None else generated
+        self._pending_p_head_g = None
+        total = super().regularize(
+            raw_rows,
+            sampled_codes=sampled_codes,
+            indices=indices,
+            generated=p_head_g,
+            logits=logits,
+        )
+        if (
+            self.disable_memory
+            or self.context_dim == 0
+            or self.copy_gate is None
+            or not self.training
+            or self._target is None
+            or self._pending_p_head_d is None
+            or self._pending_context is None
+            or int(self.rff_writes.item()) == 0
+            or not self._rls_s
+            or self.gate_loss_weight <= 0.0
+        ):
+            return total
+
+        target = self._target.to(device=self._pending_p_head_d.device, dtype=self._pending_p_head_d.dtype)
+        p_head_det = self._pending_p_head_d.detach()
+        e_head = (p_head_det - target).square().mean().detach()
+        ctx_clean = self._normalize_context(self._pending_context, int(p_head_det.shape[0]))
+        p_gate_clean, w_clean, _ = self._apply_copy_gate(p_head_det, ctx_clean)
+        loss_gate = (p_gate_clean - target).square().mean() / (e_head + 1e-6)
+        if self.gate_tie_penalty > 0.0:
+            loss_gate = loss_gate + self.gate_tie_penalty * w_clean.sum(dim=-1).mean()
+        with torch.no_grad():
+            self.last_copy_weight_mean.fill_(float(w_clean.detach().sum(dim=-1).mean().item()))
+        scale = self.gate_loss_weight / max(self.penalty_weight, 1e-6)
+        return total + scale * loss_gate
+
+    @torch.no_grad()
+    def _write_rls_clean(self, ctx_clean: torch.Tensor, target_flat: torch.Tensor) -> None:
+        dev = ctx_clean.device
+        n_obs = int(ctx_clean.shape[0])
+        v_centered = target_flat.detach().to(device=dev) - self.target_center
+        p_cap = self.rls_p_cap_mult / self.rls_reg
+        max_diag = 0.0
+        var_sum = 0.0
+        for h in range(self.num_heads):
+            s_buf = self._rls_s[h]
+            p_buf: torch.Tensor = getattr(self, f"rls_p_{h}")
+            v_buf: torch.Tensor = getattr(self, f"rls_v_{h}")
+            wd = s_buf.dtype
+            k_all = self._rls_features(h, ctx_clean.detach().to(device=dev, dtype=wd), dev, wd)
+            v_all = v_centered.to(dtype=wd)
+            h_var_acc = 0.0
+            for i in range(n_obs):
+                k_i = k_all[i]
+                q = p_buf @ k_i
+                quad_prev = torch.dot(k_i, q)
+                lev_prev = max(0.0, min(1.0, 1.0 - self.rls_reg * float(quad_prev.item())))
+                gain = q / (self.rff_gamma + quad_prev)
+                err = v_all[i] - (s_buf @ k_i)
+                s_buf.add_(err.unsqueeze(1) * gain.unsqueeze(0))
+                obs_var = (
+                    err.square().mean()
+                    if lev_prev >= self.rls_var_min_leverage
+                    else torch.zeros((), device=dev, dtype=wd)
+                )
+                v_buf.add_((obs_var - torch.dot(v_buf, k_i)) * gain)
+                h_var_acc += float(F.relu(torch.dot(v_buf, k_i)).item())
+                p_buf.sub_(gain.unsqueeze(1) * q.unsqueeze(0))
+                if self.rff_gamma < 1.0:
+                    p_buf.div_(self.rff_gamma)
+                    dmax = float(torch.diagonal(p_buf).amax().item())
+                    if dmax > p_cap:
+                        p_buf.mul_(p_cap / dmax)
+                        dmax = p_cap
+                else:
+                    dmax = float(torch.diagonal(p_buf).amax().item())
+                if dmax > max_diag:
+                    max_diag = dmax
+            var_sum += h_var_acc / float(max(1, n_obs))
+        self.last_rls_p_max_diag.fill_(max_diag)
+        if self.num_heads > 0:
+            self.last_rls_var_mean.fill_(var_sum / float(self.num_heads))
+        self.rff_writes.add_(n_obs)
+
+    def extract_pending_hybrid_observations(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Return detached cloned ``(contexts[B, C], features[B, Z], targets_flat[B, D])``."""
+        ctx, feat = self.extract_pending_observations()
+        if self._pending_target_flat is None:
+            raise RuntimeError("no pending target observations available; call inside training_target(...)")
+        return ctx, feat, self._pending_target_flat.detach().clone()
+
+    @torch.no_grad()
+    def commit_observations(
+        self,
+        contexts: torch.Tensor,
+        features: torch.Tensor,
+        *,
+        targets: torch.Tensor | None = None,
+        episode_reset: torch.Tensor | None = None,
+        fake_d: torch.Tensor | None = None,
+    ) -> None:
+        """Commit prototype/context/GAIL stats and update paired ORF-RLS + drift state."""
+        super().commit_observations(contexts, features)
+        n_obs = int(features.shape[0])
+        if n_obs == 0 or self.context_dim == 0:
+            return
+        tgt_use = targets
+        if tgt_use is None and self._pending_target_flat is not None and int(self._pending_target_flat.shape[0]) == n_obs:
+            tgt_use = self._pending_target_flat
+        if tgt_use is None:
+            return
+
+        dev = self.rff_writes.device
+        dtype = self.last_drift_msd.dtype
+        target_flat = tgt_use.detach().reshape(n_obs, -1).to(device=dev, dtype=dtype)
+        flat_dim = int(target_flat.shape[1])
+        self._ensure_hybrid_target_dim(flat_dim, device=dev, dtype=dtype)
+        self._ensure_drift_slots(n_obs)
+
+        ctx_clean = contexts.detach().to(device=dev, dtype=dtype).clamp(-self.context_clip, self.context_clip)
+        er_in = episode_reset if episode_reset is not None else self._pending_episode_reset
+        is_reset, step_msd = self._detect_episode_reset(ctx_clean, er_in)
+        reset_n = int(is_reset.sum().item())
+        if reset_n > 0:
+            self.episode_reset_count.add_(reset_n)
+
+        cont_mask = (~is_reset) & self._has_prev_ctx.to(device=dev)
+        if bool(cont_mask.any()):
+            first_diff = cont_mask & (self._ctx_step_count == 0)
+            ema_upd = torch.where(
+                first_diff,
+                step_msd,
+                torch.where(cont_mask, 0.9 * self._ctx_step_diff_ema + 0.1 * step_msd, self._ctx_step_diff_ema),
+            )
+            self._ctx_step_diff_ema.copy_(ema_upd)
+            self._ctx_step_count.add_(cont_mask.to(dtype=torch.long))
+
+        fd_use = fake_d
+        if fd_use is None and self._pending_fake_d is not None and int(self._pending_fake_d.shape[0]) == n_obs:
+            fd_use = self._pending_fake_d
+        if fd_use is not None and self.drift_scale > 0.0 and self._drift_proj_ortho.numel():
+            err_flat = fd_use.detach().reshape(n_obs, flat_dim).to(device=dev, dtype=dtype) - target_flat
+            delta_drift = self.drift_scale * (err_flat @ self._drift_proj_ortho.to(device=dev, dtype=dtype).t())
+        else:
+            delta_drift = torch.zeros_like(self._drift_state)
+
+        _, next_drift = causal_decay_reset_scan(
+            delta_drift.detach().unsqueeze(1),
+            self.drift_decay,
+            episode_reset=is_reset.unsqueeze(1),
+            init_state=self._drift_state,
+            ema=False,
+        )
+        self._drift_state.copy_(next_drift.clamp(-self.drift_clip, self.drift_clip).to(self._drift_state))
+        self.last_drift_msd.fill_(float(self._drift_state.square().mean().item()))
+
+        if not self.disable_memory and self.num_heads > 0:
+            self._write_rls_clean(ctx_clean, target_flat)
+
+        if self._pending_rff_hit is not None:
+            self.last_rff_hit_mean.fill_(float(self._pending_rff_hit.mean().item()))
+        self._last_ctx_clean.copy_(ctx_clean)
+        self._has_prev_ctx.fill_(True)
+        self._explicit_reset.fill_(False)
+        self.hybrid_steps.add_(1)
+        if self._pending_used_self_feed:
+            self.self_feed_steps.add_(1)
+
+    @torch.no_grad()
+    def export_stats_state(self) -> dict[str, Any]:
+        state = super().export_stats_state()
+        state.update(
+            format="vector_hybrid_causal_contraction_stats_v1",
+            resolved_target_dim=self._resolved_target_dim,
+            rff_omegas=list(self.rff_omegas),
+            rff_d_k=self.rff_d_k,
+            rls_reg=self.rls_reg,
+            rff_writes=int(self.rff_writes.item()),
+            self_feed_steps=int(self.self_feed_steps.item()),
+            rls_s=[s.detach().cpu().contiguous().clone() for s in self._rls_s],
+            rls_p=(
+                [getattr(self, f"rls_p_{h}").detach().cpu().contiguous().clone() for h in range(self.num_heads)]
+                if self.context_dim > 0
+                else []
+            ),
+            rls_v=(
+                [getattr(self, f"rls_v_{h}").detach().cpu().contiguous().clone() for h in range(self.num_heads)]
+                if self.context_dim > 0
+                else []
+            ),
+        )
+        return state
+
+    @torch.no_grad()
+    def merge_stats_state(self, peer_stats: Mapping[str, Any], mode: str = "merge") -> dict[str, Any]:
+        super().merge_stats_state(peer_stats, mode=mode)
+        if mode == "local" or self.context_dim == 0:
+            return self.export_stats_state()
+        if "rls_s" not in peer_stats or "rls_p" not in peer_stats or "rls_v" not in peer_stats:
+            return self.export_stats_state()
+
+        peer_tdim = peer_stats.get("resolved_target_dim")
+        peer_writes = int(peer_stats.get("rff_writes", 0))
+        peer_s: list[torch.Tensor] = list(peer_stats["rls_s"])
+        peer_p: list[torch.Tensor] = list(peer_stats["rls_p"])
+        peer_v: list[torch.Tensor] = list(peer_stats["rls_v"])
+        if peer_tdim is None or not peer_s:
+            if mode == "master":
+                self.rff_writes.fill_(peer_writes)
+                self.self_feed_steps.fill_(int(peer_stats.get("self_feed_steps", 0)))
+            return self.export_stats_state()
+
+        if len(peer_s) != self.num_heads or len(peer_p) != self.num_heads or len(peer_v) != self.num_heads:
+            raise ValueError(f"peer RLS head count {len(peer_s)} != local {self.num_heads}")
+
+        dev = self.rff_writes.device
+        dtype = self.last_drift_msd.dtype
+        self._ensure_hybrid_target_dim(int(peer_tdim), device=dev, dtype=dtype)
+
+        if mode == "master" or int(self.rff_writes.item()) == 0:
+            for h in range(self.num_heads):
+                self._rls_s[h].copy_(peer_s[h].to(device=dev, dtype=self._rls_s[h].dtype))
+                p_buf: torch.Tensor = getattr(self, f"rls_p_{h}")
+                v_buf: torch.Tensor = getattr(self, f"rls_v_{h}")
+                p_in = peer_p[h].to(device=dev, dtype=p_buf.dtype)
+                p_buf.copy_(0.5 * (p_in + p_in.t()))
+                v_buf.copy_(peer_v[h].to(device=dev, dtype=v_buf.dtype))
+            self.rff_writes.fill_(peer_writes)
+            self.self_feed_steps.fill_(int(peer_stats.get("self_feed_steps", 0)))
+            return self.export_stats_state()
+
+        if peer_writes == 0:
+            return self.export_stats_state()
+
+        eye = torch.eye(self.rff_d_k, device=dev, dtype=torch.float32)
+        lam0 = self.rls_reg * eye
+        lam_floor = self.rls_reg / self.rls_p_cap_mult
+        for h in range(self.num_heads):
+            s_loc = self._rls_s[h].to(device=dev, dtype=torch.float32)
+            p_buf = getattr(self, f"rls_p_{h}")
+            v_buf = getattr(self, f"rls_v_{h}")
+            p_loc = 0.5 * (p_buf.to(device=dev, dtype=torch.float32) + p_buf.to(device=dev, dtype=torch.float32).t())
+            v_loc = v_buf.to(device=dev, dtype=torch.float32)
+            s_peer = peer_s[h].to(device=dev, dtype=torch.float32)
+            p_peer_raw = peer_p[h].to(device=dev, dtype=torch.float32)
+            p_peer = 0.5 * (p_peer_raw + p_peer_raw.t())
+            v_peer = peer_v[h].to(device=dev, dtype=torch.float32)
+
+            l_loc, info_loc = torch.linalg.cholesky_ex(p_loc)
+            l_peer, info_peer = torch.linalg.cholesky_ex(p_peer)
+            lam_loc = torch.cholesky_inverse(l_loc) if int(info_loc.item()) == 0 else torch.linalg.solve(p_loc, eye)
+            lam_peer = torch.cholesky_inverse(l_peer) if int(info_peer.item()) == 0 else torch.linalg.solve(p_peer, eye)
+            lam_m = 0.5 * ((lam_loc + lam_peer - lam0) + (lam_loc + lam_peer - lam0).t())
+            l_m, info_m = torch.linalg.cholesky_ex(lam_m)
+            if int(info_m.item()) == 0:
+                p_m = torch.cholesky_inverse(l_m)
+            else:
+                evals, evecs = torch.linalg.eigh(lam_m)
+                evals_c = evals.clamp_min(lam_floor)
+                p_m = (evecs * (1.0 / evals_c).unsqueeze(0)) @ evecs.t()
+            p_m = 0.5 * (p_m + p_m.t())
+            s_m = (s_loc @ lam_loc + s_peer @ lam_peer) @ p_m
+            v_m = p_m @ (lam_loc @ v_loc + lam_peer @ v_peer)
+
+            self._rls_s[h].copy_(s_m.to(dtype=self._rls_s[h].dtype))
+            p_buf.copy_(p_m.to(dtype=p_buf.dtype))
+            v_buf.copy_(v_m.to(dtype=v_buf.dtype))
+
+        self.rff_writes.add_(peer_writes)
+        self.self_feed_steps.add_(int(peer_stats.get("self_feed_steps", 0)))
+        return self.export_stats_state()
+
+    def diagnostics(self) -> dict[str, Any]:
+        result = super().diagnostics()
+        result.update(
+            disable_memory=self.disable_memory,
+            rls_reg=self.rls_reg,
+            rls_clamp_recall=self.rls_clamp_recall,
+            rls_var_tau=self.rls_var_tau,
+            rls_var_power=self.rls_var_power,
+            rls_var_min_leverage=self.rls_var_min_leverage,
+            contraction_mode=self.contraction_mode,
+            rff_writes=int(self.rff_writes.item()),
+            self_feed_steps=int(self.self_feed_steps.item()),
+            episode_reset_count=int(self.episode_reset_count.item()),
+            last_rff_hit_mean=float(self.last_rff_hit_mean.item()),
+            last_copy_weight_mean=float(self.last_copy_weight_mean.item()),
+            last_drift_msd=float(self.last_drift_msd.item()),
+            last_rls_p_max_diag=float(self.last_rls_p_max_diag.item()),
+            last_rls_var_mean=float(self.last_rls_var_mean.item()),
+            fwad_path_is_attn_free=bool(self._fwad_path_is_attn_free),
+            observation_state_retained=bool(
+                result["observation_state_retained"]
+                or self._pending_p_head_d is not None
+                or self._pending_p_head_g is not None
+                or self._pending_fake_d is not None
+                or self._pending_target_flat is not None
+                or self._pending_rff_hit is not None
+                or self._pending_ctx_self is not None
+                or bool(self._pending_used_self_feed)
+            ),
+        )
+        return result
+
+
 __all__ = [
     "VALID_RECONSTRUCTION_LOSSES",
     "VALID_SYNC_MODES",
     "VectorCausalContractionPrior",
     "VectorFeatureConditionalPrior",
     "VectorGAILConditionalPrior",
+    "VectorHybridCausalContractionPrior",
 ]

@@ -13,11 +13,20 @@ short-horizon memory tasks. The current declared view is
   recipe-owned memory. The input stream emits one frame per update; real and
   fake training batches are one, and execution rejects historical replay recipes.
 - `particlestream.streams` supplies detached data and numerical scorers.
+- `particlestream.recipes` and `particlestream.vector_priors` provide the
+  Torch-free Python Recipe API (`DEFAULT_STREAM_RECIPE = "hybrid_causal_contraction"`
+  backed by `VectorHybridCausalContractionPrior`, pure-adversarial
+  `"causal_contraction_v5_pure"` (and preserved `"causal_contraction_v4_pure"`) backed by AST-pure
+  `VectorCausalContractionPrior(rff_update_mode="rls")`, and preserved legacy
+  presets `stateful_unified_v22/v21/v20`, `fast_weight_unified_*`,
+  `feature_prior`, `gail_core`, `gail_hinge`, and `causal_contraction`).
 - `particlestream.forge.StreamWorkspace` extends public `ForgeWorkspace` path
   properties, retaining `configs/forge`, `reports/forge` and `runs/forge`.
 - The `particlestream` CLI delegates execution, grading, RNG isolation and
-  qualification to `particlegan_forge`. Use this CLI instead of upstream's CLI,
-  whose default namespace differs.
+  qualification to `particlegan_forge` and defaults `run`, `core`, `robotics`,
+  and `rollout` to `DEFAULT_FORGE_CANDIDATE` (`online-causal-contraction-v4-hybrid`,
+  `19/21 PASS`). Use this CLI instead of upstream's CLI, whose default namespace
+  differs.
 
 ## Gauntlet
 
@@ -29,7 +38,11 @@ bidirectional Square $\leftrightarrow$ Circle CycleGAN orbit translation
 (`seq_img_square_circle_cycle`). Each required task runs 480 updates with
 24 observations; all bounds must pass at the final five checks. Seed is always 0.
 
-Compare BCAP/Adam, BCAP/DualNorm, KA2, BISPF and optimized BISPF. Every candidate
+Compare all ten trainer families—including the `19/21 PASS` Unified Frontier
+default `GAIL-BCAP` (`online-causal-contraction-v4-hybrid`), the `16/21 PASS`
+pure-adversarial `CausalContraction-GAN` (`online-causal-contraction-v22-rls-v5-pure`),
+`SubspacePrior-BCAP`, `ResidualPrior-BCAP`, `FeaturePrior-BCAP`, `BCAP`, `BISPF`,
+`FastWeight-BCAP`, `Global-Stream-BCAP`, and `KA2`. Every candidate
 uses one global recipe over the suite. Changes are declared in candidate files;
 there is no per-task recipe selection. Common conditional network architecture
 is task-owned, including zero context for stateless candidates.

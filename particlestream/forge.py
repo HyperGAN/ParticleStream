@@ -14,6 +14,8 @@ from pathlib import Path
 
 from particlegan_forge import ForgeWorkspace, atomic_text, json_safe
 
+from .recipes import DEFAULT_FORGE_CANDIDATE
+
 
 def _split_csv_args(values: list[str] | None) -> list[str]:
     out: list[str] = []
@@ -212,9 +214,10 @@ class StreamWorkspace(ForgeWorkspace):
         return paths
 
 
-def main(argv=None):
+def _build_parser():
     from . import __version__
-    from .suite import PRIMARY_VIEW, REGISTRY, bootstrap_workspace
+    from .hf_publish import DEFAULT_DATASET_REPO, DEFAULT_SPACE_REPO
+    from .suite import PRIMARY_VIEW
 
     parser = argparse.ArgumentParser(description="ParticleStream gauntlet (particlegan_forge)")
     checkout = Path(__file__).resolve().parents[1]
@@ -230,14 +233,14 @@ def main(argv=None):
     commands.add_parser("validate")
     commands.add_parser("controls")
     core = commands.add_parser("core")
-    core.add_argument("--candidate", default="online-feature-prior-bce")
+    core.add_argument("--candidate", default=DEFAULT_FORGE_CANDIDATE)
     core.add_argument("--device", choices=("cpu", "cuda", "auto"), default="cpu")
     robotics = commands.add_parser("robotics")
-    robotics.add_argument("--candidate", default="online-feature-prior-bce")
+    robotics.add_argument("--candidate", default=DEFAULT_FORGE_CANDIDATE)
     robotics.add_argument("--device", choices=("cpu", "cuda", "auto"), default="cpu")
     robotics.add_argument("--controls-only", action="store_true")
     rollout = commands.add_parser("rollout")
-    rollout.add_argument("--candidate", default="online-gail-bcap-kinematic-equivariant")
+    rollout.add_argument("--candidate", default=DEFAULT_FORGE_CANDIDATE)
     rollout.add_argument("--device", choices=("cpu", "cuda", "auto"), default="cpu")
     rollout.add_argument("--controls-only", action="store_true")
     retier = commands.add_parser("retier")
@@ -351,8 +354,6 @@ def main(argv=None):
     study_readout.add_argument("--json", action="store_true", dest="as_json")
 
     # Hugging Face publishing & Static Space deployment
-    from .hf_publish import DEFAULT_DATASET_REPO, DEFAULT_SPACE_REPO
-
     publish_parser = commands.add_parser("publish", help="Publish Forge evidence dataset and Static Leaderboard Space to Hugging Face")
     publish_parser.add_argument("--dry-run", action="store_true", help="Stage and validate locally with zero network calls")
     publish_parser.add_argument("--repo", default=DEFAULT_DATASET_REPO, help="Target HF Dataset repo ID")
@@ -370,7 +371,7 @@ def main(argv=None):
         command.add_argument("--view", default=PRIMARY_VIEW.id)
         command.add_argument("--device", choices=("cpu", "cuda", "auto"), default="cpu")
         if name == "run":
-            command.add_argument("candidate")
+            command.add_argument("candidate", nargs="?", default=DEFAULT_FORGE_CANDIDATE)
             command.add_argument("--through-tier", type=int, default=1)
         elif name == "compare":
             command.add_argument("--candidate", action="append",
@@ -379,6 +380,13 @@ def main(argv=None):
                                  help="Measure every task, including stretch, even after numerical FAIL")
             command.add_argument("--resume", action="store_true",
                                  help="Resume unchanged completed runs from --all-tasks refresh audit")
+    return parser
+
+
+def main(argv=None):
+    from .suite import PRIMARY_VIEW, REGISTRY, bootstrap_workspace
+
+    parser = _build_parser()
     args = parser.parse_args(argv)
     workspace = StreamWorkspace(args.root, registry=REGISTRY)
     try:

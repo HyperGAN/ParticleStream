@@ -25,9 +25,9 @@ ParticleStream decouples evolving theory from fixed `batch_size=1` benchmarks th
 | **Conditional Multimodal Branching and Closed-Loop Trajectory Coherence** (`stochastic-branching-and-closed-loop-coherence`) | `active` | `represent_conditional_multimodal_branching`, `sustain_branch_coherent_closed_loop_rollout`, `sustain_closed_loop_geometric_orbit`, `sustain_bidirectional_cross_domain_cycle` | 4 | 5 | [§](../../docs/theory.md#3-conditional-multimodal-branching-and-closed-loop-trajectory-coherence) |
 | **Compositional Structure and Out-of-Support Kinematic Extrapolation** (`compositional-and-kinematic-generalization`) | `active` | `generalize_local_spatial_operator_to_unseen_inputs`, `generalize_compositional_discrete_arithmetic`, `extrapolate_unseen_continuous_velocity` | 3 | 7 | [§](../../docs/theory.md#4-compositional-structure-and-out-of-support-kinematic-extrapolation) |
 | **Action-Conditioned Continuous Physical Transition Identifiability** (`continuous-physical-transition-identifiability`) | `active` | `predict_action_conditioned_continuous_kinematics`, `predict_coupled_grasp_and_impulsive_contact_motion` | 3 | 6 | [§](../../docs/theory.md#5-action-conditioned-continuous-physical-transition-identifiability) |
-| **Hybrid Contact-Discontinuity Regime Switching** (`hybrid-contact-regime-switching`) | `provisional` | `predict_nonprehensile_intermittent_contact_pushing` | 1 | 3 | [§](../../docs/theory.md#6-hybrid-contact-discontinuity-regime-switching) |
-| **Closed-Loop Physical Rollout Stability Beyond One-Step Accuracy** (`closed-loop-physical-rollout-stability`) | `proposed` | `sustain_multi_step_closed_loop_physical_rollout` | 1 | 1 | [§](../../docs/theory.md#7-closed-loop-physical-rollout-stability-beyond-one-step-accuracy) |
-| **High-DoF Articulated Kinematic Spectral Bottlenecks** (`articulated-kinematic-spectral-bottleneck`) | `provisional` | `predict_high_dof_articulated_kinematics` | 1 | 1 | [§](../../docs/theory.md#8-high-dof-articulated-kinematic-spectral-bottlenecks) |
+| **Hybrid Contact-Discontinuity Regime Switching** (`hybrid-contact-regime-switching`) | `active` | `predict_nonprehensile_intermittent_contact_pushing` | 1 | 3 | [§](../../docs/theory.md#6-hybrid-contact-discontinuity-regime-switching) |
+| **Closed-Loop Physical Rollout Stability Beyond One-Step Accuracy** (`closed-loop-physical-rollout-stability`) | `active` | `sustain_multi_step_closed_loop_physical_rollout` | 1 | 1 | [§](../../docs/theory.md#7-closed-loop-physical-rollout-stability-beyond-one-step-accuracy) |
+| **High-DoF Articulated Kinematic Spectral Bottlenecks** (`articulated-kinematic-spectral-bottleneck`) | `active` | `predict_high_dof_articulated_kinematics` | 1 | 1 | [§](../../docs/theory.md#8-high-dof-articulated-kinematic-spectral-bottlenecks) |
 
 ## Problem-Side Capabilities & Gate Witnesses
 
@@ -82,11 +82,11 @@ Each cell grades one representative global recipe per technique family strictly 
 | `generalize_compositional_discrete_arithmetic` | `seq_minimal_addition2bit` | PASS | FAIL | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
 | `extrapolate_unseen_continuous_velocity` | `seq_minimal_velocity_extrapolation` | PASS | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
 | `predict_action_conditioned_continuous_kinematics` | `seq_robotics_fetch_reach` | PASS | PASS | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
-| `predict_coupled_grasp_and_impulsive_contact_motion` | `seq_robotics_fetch_pick_and_place`, `seq_robotics_fetch_slide` | PASS | PARTIAL (1/2) | PARTIAL (1/2) | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `predict_coupled_grasp_and_impulsive_contact_motion` | `seq_robotics_fetch_pick_and_place`, `seq_robotics_fetch_slide` | PASS | PASS | PARTIAL (1/2) | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
 | `predict_nonprehensile_intermittent_contact_pushing` | `seq_robotics_fetch_push` | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
 | `predict_high_dof_articulated_kinematics` | `seq_robotics_hand_reach` | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
 | `sustain_multi_step_closed_loop_physical_rollout` | `seq_rollout_planar_body_closed_loop` | PASS | PASS | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL |
 
-**Representative recipes:** GAIL-BCAP=`online-causal-contraction-v4-hybrid`, CausalContraction-GAN=`online-causal-contraction-v22-rls-v4-pure`, SubspacePrior-BCAP=`online-subspace-prior`, ResidualPrior-BCAP=`online-residual-prior-linear-key`, FeaturePrior-BCAP=`online-feature-prior-bce`, BCAP=`online-bcap-balanced-bce`, BISPF=`online-bispf-frozen`, FastWeight-BCAP=`online-fast-weight-bcap`, Global-Stream-BCAP=`online-fast-weight-bcap-ns`, KA2=`online-ka2`
+**Representative recipes:** GAIL-BCAP=`online-causal-contraction-v4-hybrid`, CausalContraction-GAN=`online-causal-contraction-v22-rls-v5-pure`, SubspacePrior-BCAP=`online-subspace-prior`, ResidualPrior-BCAP=`online-residual-prior-linear-key`, FeaturePrior-BCAP=`online-feature-prior-bce`, BCAP=`online-bcap-balanced-bce`, BISPF=`online-bispf-frozen`, FastWeight-BCAP=`online-fast-weight-bcap`, Global-Stream-BCAP=`online-fast-weight-bcap-ns`, KA2=`online-ka2`
 
 **Coverage:** 19/19 capabilities isolated (0 unisolated).

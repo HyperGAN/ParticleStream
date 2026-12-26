@@ -36,35 +36,41 @@ ParticleStream runs on `particlegan==0.20.1` (with `torch>=2.13,<3` and optional
 
 View 10 adds five real simulator tasks as Tier 2 stretch: FetchReach, FetchPush,
 FetchSlide, FetchPickAndPlace and HandReach. They measure action-conditioned
-one-step physical motion on held-out episodes with the unchanged global
-`online-feature-prior-bce` recipe: 480 updates each, sequential batches of one,
-24 checks and five terminal passes required. Gates require <=5 mm RMS error,
-at least 20% MSE improvement over no motion, >=75% moving-coordinate direction
-accuracy and finite outputs. Oracle and four destructive controls validate
-each scorer. These tests do not measure learned robot-control success.
+one-step physical motion on held-out episodes: 480 updates each, sequential
+batches of one, 24 checks and five terminal passes required. Gates require <=5 mm
+RMS error, at least 20% MSE improvement over no motion, >=75% moving-coordinate
+direction accuracy and finite outputs. Oracle and four destructive controls
+validate each scorer. These tests do not measure learned robot-control success.
 
 Install `.[robotics]`, then run `particlestream bootstrap`,
-`particlestream robotics --controls-only`, and `particlestream robotics --device cuda`.
+`particlestream robotics --controls-only`, and `particlestream robotics --device cuda`
+(which defaults to the `19/21 PASS` winner `online-causal-contraction-v4-hybrid`;
+pass `--candidate online-causal-contraction-v22-rls-v5-pure` for the `16/21 PASS`
+pure-adversarial option or `--candidate online-feature-prior-bce` to reproduce the
+initial view-10 baseline readout).
 The [robotics protocol and readout](reports/forge/robotics-readout.md) explains
 state/action encoding, excitation, held-out splits, evidence and interpretation.
 The ten required tasks retain their evidence and qualification contracts.
 
 ## Minimal capability proofs
 
-View 8 added five `stretch` tasks, retained in view 10: arbitrary dense images and integer
+View 8 added five `stretch` tasks, retained in view 10/11: arbitrary dense images and integer
 tokens (Tier 1), held-out local kernel responses and addition pairs (Tier 2),
 and unseen-speed rollout (Tier 3). Their fixed training caps are 96, 96, 192,
-192 and 384 updates: 960 total for one unchanged `online-feature-prior-bce`
-recipe. The other twelve proposed tests remain a backlog.
+192 and 384 updates: 960 total for one unchanged global recipe (originally baselined
+with `online-feature-prior-bce`; `particlestream core` now defaults to the `19/21 PASS`
+winner `online-causal-contraction-v4-hybrid`, which passes all `5/5` minimal probes).
+The other twelve proposed tests remain a backlog.
 
-The [first measured readout](reports/forge/minimal-core-readout.md) records one
-new pass (tokens), four numerical failures, 51.35 seconds of complete run time,
-and an unchanged 10/10 required qualification.
+The [first measured readout](reports/forge/minimal-core-readout.md) records the initial
+`online-feature-prior-bce` baseline (one new pass on tokens, four numerical failures,
+51.35 seconds of complete run time, and an unchanged 10/10 required qualification).
 
 ```sh
 particlestream bootstrap
 particlestream controls                 # oracle PASS / destructive FAIL; no training
-particlestream core --device cuda       # five bounded runs, sequentially
+particlestream core --device cuda       # five bounded runs (defaults to online-causal-contraction-v4-hybrid)
+particlestream rollout --device cuda    # closed-loop physical rollout (defaults to online-causal-contraction-v4-hybrid)
 ```
 
 `core` continues after numerical FAIL so every independent proof is measured;
@@ -123,8 +129,11 @@ python -m particlestream.forge bootstrap
 # Validate tasks, views, and candidates (launches no training)
 python -m particlestream.forge --root . validate
 
-# Run a candidate across Tier 1 and update the single leaderboard + goal.gif artifacts
-python -m particlestream.forge --root . run online-feature-prior-bce --view single_stream_stability --through-tier 1 --device cpu
+# Run the default 19/21 winner (online-causal-contraction-v4-hybrid) across Tier 1 and update the leaderboard + goal.gif artifacts
+python -m particlestream.forge --root . run --view single_stream_stability --through-tier 1 --device cpu
+
+# Or specify an explicit candidate (e.g., 16/21 pure-adversarial winner or legacy baseline)
+python -m particlestream.forge --root . run online-causal-contraction-v22-rls-v5-pure --view single_stream_stability --through-tier 1 --device cpu
 
 # Tail live execution events
 tail -F runs/forge/events.jsonl
@@ -262,10 +271,12 @@ recipe's parent delta and configuration, and task evidence with gates, terminal
 checks, receipts, completion times and actual-training GIFs. Representative rows
 select one complete global recipe per technique, never a mixture of task winners.
 
-Select an individual global recipe with:
+Select an individual global recipe with (omitting the candidate runs the
+default `19/21 PASS` winner `online-causal-contraction-v4-hybrid`):
 
 ```sh
-particlestream run online-bcap-adam --device cuda
+particlestream run --device cuda
+particlestream run online-causal-contraction-v22-rls-v5-pure --device cuda
 ```
 
 The default comparison selects all declared `online-*` recipes. Historical

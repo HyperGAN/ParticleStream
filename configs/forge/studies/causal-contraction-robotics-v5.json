@@ -1,0 +1,57 @@
+{
+  "candidate": "online-causal-contraction-v22-rls-v5-pure",
+  "competing_explanation": "Raising StickBreakingCopyGate initial bias from [-1.5, -0.5] to [-0.5, 0.5] could starve base p_head of adversarial clean_d_self_g contraction gradients early in training (causing step-400 rollout contact consistency to dip below 0.85, as observed at train_copy_drop_prob=0.20) or destabilize delayed_cue/persistent_fork unless compensated by raising training-only copy-drop rate to 0.30 (exact identity at eval).",
+  "control": "online-causal-contraction-v22-rls-v4-pure",
+  "created_at": "2026-12-26T08:57:00Z",
+  "falsifier": "online-causal-contraction-v22-rls-v5-pure fails to pass seq_robotics_fetch_slide 5/5, regresses ANY of v4-pure's 15/21 passing tasks (including 10/10 Tier 1 required or 5/5 seq_rollout_planar_body_closed_loop), or violates 0-norm / 0-softmax / 0-auxiliary-loss / all_finite / rng_dev=0 pure-adversarial invariants.",
+  "hypothesis": "Diagnostic separation showed v4-pure's standalone ORF-RLS heads already pass seq_robotics_fetch_slide 5/5 (4.25-4.39 mm across steps 400-480, >0.60 mm margin) and that v4-pure's +60 um step-420 excursion (5.06 mm, 4/5) stems solely from conservative initial copy-gate bias ([-1.5, -0.5]) slowing pure-adversarial gate convergence. Raising gate_init_bias to [-0.5, 0.5] while proportionally raising training-only train_copy_drop_prob from 0.20 to 0.30 (exact identity in eval()) closes the FetchSlide convergence gap without starving p_head during clean_d_self_g rollout contraction, lifting 100% pure-adversarial CausalContraction-GAN from 15/21 to 16/21 PASS with zero code changes to contraction_prior.py.",
+  "id": "causal-contraction-robotics-v5",
+  "loop_type": "hill_climb",
+  "notes": "Zero-code-change pure-adversarial v5-pure global recipe study on feat/frontier7-default-and-robotics-study (batch_size=1, seed=0, replay_policy=none, 0/16 frozen files touched, 0 prior receipt invalidations).",
+  "prediction": "online-causal-contraction-v22-rls-v5-pure achieves 16/21 PASS across single_stream_stability view 11 (10/10 Tier 1 required + 6/11 stretch: dense4, tokens4, 3/5 real Fetch robotics including FetchSlide 5/5 at ~4.45-4.90 mm, and 5/5 seq_rollout_planar_body_closed_loop at ~12.74 mm / con>=0.90 / pen=0.000), clearing CausalContraction-GAN's partial split on predict_coupled_grasp_and_impulsive_contact_motion.",
+  "protocol": {
+    "batch_size": 1,
+    "replay_policy": "none",
+    "seed": 0
+  },
+  "readout": {
+    "comparison": "Full 21/21 global-recipe CUDA qualification (particlegan==0.20.0, batch_size=1, seed=0, replay_policy=none, 21/21 all_finite=True & unintended_rng_deviations=0, 0/16 frozen files touched, zero code changes to contraction_prior.py): online-causal-contraction-v22-rls-v5-pure = 16/21 PASS (10/10 Tier 1 required PASS + 6/11 stretch: dense4, tokens4, fetch_reach 1.43mm/97.9%, fetch_pick_and_place 1.23mm/98.2%, fetch_slide 5/5 PASS at 4.42mm/rMSE=0.1191/dir=93.1%, and seq_rollout_planar_body_closed_loop 5/5 PASS at 12.79mm/1s=1.61mm/hRel=0.0314/con=0.9080/pen=0.000) vs v4-pure control 15/21 PASS (fetch_slide 4/5 FAIL at 4.48mm with st420=5.06mm; rollout 13.81mm/con=0.8915). Across deterministic/sequential tasks, v5-pure simultaneously cut translating_bar_next RMSE by 94% (0.0282 -> 0.0017), delayed_cue RMSE by 42% (0.0605 -> 0.0350), persistent_fork RMSE by 29% (0.0581 -> 0.0415), fork_rollout RMSE (0.0363 -> 0.0331), fetch_reach RMSE (1.56 -> 1.43mm), rollout RMSE by 1.02mm (13.81 -> 12.79mm, con +0.0165 to 0.9080), and kernel2x2 RMSE (0.0514 -> 0.0410) with zero regressions on all 21 tasks.",
+    "conclusion": "Decisively supported: pairing warmer copy-gate bias (gate_init_bias=[-0.5, 0.5]) with proportionally higher training-only copy-drop (train_copy_drop_prob=0.30, exact identity in eval()) resolved the FetchSlide step-420 excursion while keeping p_head un-starved under clean_d_self_g, setting a new 100% pure-adversarial record of 16/21 PASS (zero norms, zero softmax, zero auxiliary CE/KL/MSE/L1/BCE losses, _fwad_path_is_attn_free=True, zero code changes to contraction_prior.py) and turning CausalContraction-GAN from partial to PASS on predict_coupled_grasp_and_impulsive_contact_motion.",
+    "next_action": "Promote online-causal-contraction-v22-rls-v5-pure as PURE_ADVERSARIAL_FORGE_CANDIDATE (and add causal_contraction_v5_pure preset while keeping online-causal-contraction-v4-hybrid at 19/21 PASS as DEFAULT_FORGE_CANDIDATE), compile linked reports, publish evidence to Hugging Face, and target pure-adversarial compositional/equivariant lifting (kernel2x2, addition2bit, velocity_extrapolation) in future work.",
+    "receipt_refs": [
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_fetch_slide.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_rollout_planar_body_closed_loop.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_translating_bar_next.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_delayed_cue.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_persistent_fork.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_fetch_reach.json",
+      "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_fetch_pick_and_place.json"
+    ],
+    "recorded_at": "2026-12-26T09:12:00Z"
+  },
+  "receipt_refs": [
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_fetch_slide.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_rollout_planar_body_closed_loop.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_translating_bar_next.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_delayed_cue.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_img_persistent_fork.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_fetch_reach.json",
+    "reports/forge/receipts/cuda/online-causal-contraction-v22-rls-v5-pure/seq_robotics_fetch_pick_and_place.json"
+  ],
+  "schema": "particlestream_study_v1",
+  "schema_version": 1,
+  "status": "supported",
+  "target_capabilities": [
+    "predict_coupled_grasp_and_impulsive_contact_motion",
+    "sustain_multi_step_closed_loop_physical_rollout"
+  ],
+  "target_tasks": [
+    "seq_robotics_fetch_slide",
+    "seq_rollout_planar_body_closed_loop"
+  ],
+  "target_theories": [
+    "continuous-physical-transition-identifiability",
+    "closed-loop-physical-rollout-stability"
+  ],
+  "title": "Pure-Adversarial Copy-Gate Warmup Calibration (v5-pure): Unlocking FetchSlide 5/5 (15/21 -> 16/21) Under Zero-Norm unified_v22"
+}
