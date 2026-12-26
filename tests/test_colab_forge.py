@@ -336,7 +336,8 @@ def test_cli_plan_and_run_dry_run_never_invoke_colab(tmp_path: Path, monkeypatch
 
 
 @pytest.mark.parametrize(("spec", "pin"), [
-    ("==0.19.0", "0.20.0"),
+    ("==0.19.0", "0.20.1"),
+    ("==0.20.0", "0.20.1"),
     ("==0.20.2", "0.20.2"),
     (">=0.20.3,<0.21", "0.20.3"),
 ])
@@ -350,7 +351,7 @@ def test_workers_pin_the_project_lower_bound(tmp_path: Path, spec: str, pin: str
 
 def test_remote_scripts_enforce_protocol_and_zero_secret_leakage(tmp_path: Path):
     spec = cf.resolve_particlegan_spec(cf.REPO_ROOT)
-    assert spec == cf.resolve_particlegan_spec(tmp_path) == "particlegan==0.20.0"
+    assert spec == cf.resolve_particlegan_spec(tmp_path) == "particlegan==0.20.1"
     boot = cf.build_bootstrap_script(
         repo_url=cf.DEFAULT_REPO_URL,
         git_sha="a" * 40,

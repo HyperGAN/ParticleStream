@@ -96,7 +96,7 @@ tail -F runs/forge/colab/<run-id>/ps-l4-w*.log
 - **Per-worker config isolation:** Worker `k` writes its Colab session state exclusively to `runs/forge/colab/worker-<k>/sessions.json`, eliminating `sessions.json.lock` contention between concurrent workers.
 - **Staggered boot & SSH readiness:** Workers stagger VM provisioning (`--stagger-seconds 10`) and verify SSH connectivity (`COLAB_SSH_READY`) before bootstrapping.
 - **Exact branch sync:** If `HEAD` is pushed to `origin`, workers clone and check out the exact SHA. For unpushed local commits, `ops/colab_forge.py` uploads a compact `branch.bundle`. Any uncommitted edits under `particlestream/`, `configs/forge/`, `ops/`, or `pyproject.toml` are packed into `worktree-overlay.tar.gz` (explicitly excluding `.env`, keys, and token files).
-- **Pinned dependencies.** Workers install `particlegan==0.20.0` (the lower bound from `pyproject.toml`), `particlestream` in editable mode, and `gymnasium==1.4.0`, `gymnasium-robotics==1.4.2`, `mujoco==3.3.7` (skip robotics installs with `--no-robotics`).
+- **Pinned dependencies.** Workers install `particlegan==0.20.1` (the lower bound from `pyproject.toml`), `particlestream` in editable mode, and `gymnasium==1.4.0`, `gymnasium-robotics==1.4.2`, `mujoco==3.3.7` (skip robotics installs with `--no-robotics`).
 - **Fail-closed local merge:** Downloaded tarballs are verified **before** writing to `reports/forge/`:
   - Rejects symlinks, hardlinks, `..` traversal, and unexpected paths.
   - Verifies valid receipt JSON, path/ID match, `seed == 0`, `batch_size == 1`, and rejects `INVALID`/`INCOMPLETE` receipts by default.

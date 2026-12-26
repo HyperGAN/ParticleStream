@@ -2,7 +2,7 @@
 
 ![ParticleStream Hero Banner](docs/media/readme/particlestream-hero.png)
 
-[![ParticleGAN](https://img.shields.io/badge/particlegan-0.20.0-blue.svg)](pyproject.toml)
+[![ParticleGAN](https://img.shields.io/badge/particlegan-0.20.1-blue.svg)](pyproject.toml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.13%2B-ee4c2c.svg)](pyproject.toml)
 [![Tier 1 Qualification](https://img.shields.io/badge/Tier%201%20single__stream__stability-10%2F10%20PASS-2ea043.svg)](reports/forge/technique-inventory.md)
@@ -87,16 +87,16 @@ See [`demos/README.md`](demos/README.md) to render custom GIF/MP4 runs or compar
 
 ## Install & Quickstart
 
-Install the [ParticleStream 0.4.0 release](https://github.com/HyperGAN/ParticleStream/releases/tag/v0.4.0)
+Install the [ParticleStream 0.5.0 release](https://github.com/HyperGAN/ParticleStream/releases/tag/v0.5.0)
 on Python 3.11 or later. To install the exact wheel from GitHub, run
 
 ```sh
-python -m pip install https://github.com/HyperGAN/ParticleStream/releases/download/v0.4.0/particlestream-0.4.0-py3-none-any.whl
+python -m pip install https://github.com/HyperGAN/ParticleStream/releases/download/v0.5.0/particlestream-0.5.0-py3-none-any.whl
 particlestream --version
 ```
 
 For installation from PyPI, see the [package quickstart](docs/pypi.md).
-ParticleStream uses ParticleGAN 0.20.x. The default stream recipe is
+ParticleStream 0.5 uses ParticleGAN 0.20.x. The default stream recipe is
 `hybrid_causal_contraction` (`VectorHybridCausalContractionPrior`, matching the
 `19/21 PASS` Forge default winner `online-causal-contraction-v4-hybrid` with
 `reconstruction_loss="mse"` for arbitrary vector tensors). For a strictly
@@ -111,7 +111,7 @@ For development, run the following command from this checkout to install all
 test dependencies and match the Colab engine version.
 
 ```sh
-python -m pip install -e '.[dev,robotics,hf]' 'particlegan==0.20.0'
+python -m pip install -e '.[dev,robotics,hf]' 'particlegan==0.20.1'
 ```
 
 ### Validate, Run, and Reproduce Qualification
