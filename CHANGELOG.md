@@ -4,6 +4,13 @@ All notable changes to ParticleStream are documented in this file.
 
 ## [Unreleased](https://github.com/HyperGAN/ParticleStream/compare/v0.5.0...develop)
 
+### Added
+- **Pure zero-norm surrogate optimization primitives (`particlestream/surrogate_trust_region.py`, `particlestream/surrogate_input_adapter.py`, `particlestream/surrogate_proposals.py`, `docs/surrogate-primitives.md`):**
+  - Added trust-region inner surrogate ascent and step-norm gating (`TrustRegionConfig`, `ReplayConfidenceSchedule`, `SoftTrustRegionLoss`, `soft_trust_region_loss`, `default_trust_region_l2`, `project_trust_region_eval`, `project_parameter_trust_region`, `step_norm_gated_update`, `TrustRegionGeneratorStep`, `make_surrogate_generator_optimizer`) with sum-reduced `L_inf`/box tethers, smooth `sqrt(sq + eps)` `fwAD`-exact `L_2`/diversity terms, replay-confidence step scaling, and `@torch.no_grad()` eval projection and post-step backtracking without mutating `G.forward()`.
+  - Added mask-aware baseline delta-centering and one-sided bound-aligned input adaptation (`MaskedDeltaAdapterConfig`, `MaskedDeltaParamAdapter`, `center_masked_deltas`, `align_onesided_bounds`) with cancellation-free piecewise log/linear centering, automatic degenerate-dim freezing, exact unit Jacobian at baseline for `asinh` compression, and exact unit subgradient at `u == 0.0` on one-sided bounds.
+  - Added dual-anchor multi-scale particle shells, cross-target oscillation damping, collapse guard, and smooth replay-density / epistemic-uncertainty trust shrinkage (`DualAnchorShellConfig`, `DualAnchorShellScheduler`, `CrossTargetOscillationDamper`, `ReplayDensityTrustShrinker`, `compute_epistemic_shrinkage`, `count_cross_target_flips`, `compute_stagnation_radius_scale`, `num_fine_shells`, `shell_multipliers`).
+  - Lazily re-exported all 30 surrogate primitive symbols in `particlestream/__init__.py` while keeping top-level `particlestream` and `particlestream.recipes` imports strictly Torch-free and ParticleGAN-free, with end-to-end integration tests (`tests/test_surrogate_primitives_integration.py`) and usage guide (`docs/surrogate-primitives.md`).
+
 ## [0.5.0](https://github.com/HyperGAN/ParticleStream/releases/tag/v0.5.0) - 2026-12-26
 
 ### Changed
