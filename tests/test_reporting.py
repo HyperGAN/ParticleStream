@@ -10,7 +10,8 @@ import pytest
 
 from particlestream.family_documentation import validate_family_documentation
 from particlestream.forge import StreamWorkspace
-from particlestream.reporting import compile_linked_reports
+from particlestream.online import validate_execution_policy
+from particlestream.reporting import METHODS, compile_linked_reports
 from particlestream.suite import ALL_TASKS, REGISTRY
 
 
@@ -24,19 +25,38 @@ def workspace(tmp_path):
 
 
 def test_every_technique_recipe_and_count_link_reaches_its_generated_section(workspace):
+    declarations = workspace.load_candidates()
+    expected_families = len({c.technique for c in declarations.values()})
+    expected_online = 0
+    expected_historical = 0
+    for candidate in declarations.values():
+        try:
+            validate_execution_policy(candidate)
+        except ValueError:
+            expected_historical += 1
+        else:
+            expected_online += 1
+    assert expected_families in (9, 10)
+    assert expected_online in (50, 53)
+    assert expected_historical == 14
+
     families = compile_linked_reports(workspace, view_id="single_stream_stability", device="cpu")
-    assert len(families) == 9
+    assert len(families) == expected_families
     inventory = workspace.reports_dir / "technique-inventory.md"
     text = inventory.read_text()
     active = text.split("## All executable recipes\n", 1)[1].split("## Stretch experiments", 1)[0]
     historical = text.split("## Historical declarations\n", 1)[1].split("## Per-Task Breakdown", 1)[0]
-    assert active.count("| `INCOMPLETE` |") == 50
-    assert historical.count("| READ_ONLY |") == 14
+    assert active.count("| `INCOMPLETE` |") == expected_online
+    assert historical.count("| READ_ONLY |") == expected_historical
     assert "`stream-bcap-adam`" not in active
     assert "[0/10*]" in active and f"0/{len(ALL_TASKS)}" in active
     assert not (workspace.reports_dir / "leaderboard.md").exists()
     validated_docs = validate_family_documentation(ROOT)
-    assert len(validated_docs) == 9
+    assert len(validated_docs) == 10
+    assert len(METHODS) == 10
+    assert "CausalContraction-GAN" in validated_docs
+    assert "CausalContraction-GAN" in METHODS
+    assert set(validated_docs) == set(METHODS)
     for family_path in map(Path, families):
         family_text = family_path.read_text()
         assert family_text.startswith("<!-- Generated Forge family report -->\n"), family_path

@@ -19,6 +19,7 @@ from particlestream import (
     get_stream_recipe_fields,
     list_stream_recipes,
 )
+from particlestream.vector_priors import VectorCausalContractionPrior
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,6 +76,7 @@ def test_all_presets_roundtrip_and_build_expected_components():
         "fast_weight_unified_v22",
         "feature_prior",
         "gail_core",
+        "causal_contraction",
     }.issubset(set(presets))
 
     for preset in presets:
@@ -97,6 +99,10 @@ def test_all_presets_roundtrip_and_build_expected_components():
         elif restored.prior_manipulator == "vector_feature":
             assert isinstance(manip, VectorFeatureConditionalPrior)
             assert not isinstance(manip, VectorGAILConditionalPrior)
+        elif restored.prior_manipulator == "vector_causal_contraction":
+            assert isinstance(manip, VectorCausalContractionPrior)
+            assert manip.penalty_weight == 0.0
+            assert manip._fwad_path_is_attn_free is True
         else:
             assert isinstance(manip, VectorGAILConditionalPrior)
 
@@ -114,7 +120,7 @@ def test_unified_defaults_track_particlegan_and_preserve_previous_versions():
             previous = get_stream_recipe(f"{kind}_{old_base}")
             assert previous.base_recipe == old_base
             assert current == previous.replace(name=f"{kind}_unified_v22", base_recipe="unified_v22")
-    for name in ("feature_prior", "gail_core"):
+    for name in ("feature_prior", "gail_core", "causal_contraction"):
         assert get_stream_recipe(name).base_recipe == "unified_v22"
         assert get_stream_recipe(name, base_recipe="unified_v21").base_recipe == "unified_v21"
         assert get_stream_recipe(name, base_recipe="unified_v20").base_recipe == "unified_v20"
@@ -151,3 +157,11 @@ def test_stream_recipe_overrides_and_validation_errors():
         get_stream_recipe("gail_core", sync_prior_stats="broadcast")
     with pytest.raises(ValueError, match="cancel_linear_gan"):
         get_stream_recipe("gail_core", cancel_linear_gan=True, reconstruction_weight=0.0)
+    with pytest.raises(ValueError, match="pure-adversarial"):
+        get_stream_recipe("causal_contraction", reconstruction_loss="mse")
+    with pytest.raises(ValueError, match="pure-adversarial"):
+        get_stream_recipe("causal_contraction", reconstruction_weight=1.0)
+    with pytest.raises(ValueError, match="Unsafe contraction_mode"):
+        get_stream_recipe("causal_contraction", contraction_mode="clean_d_self_man")
+    with pytest.raises(ValueError, match="Unsafe contraction_mode"):
+        get_stream_recipe("causal_contraction", contraction_mode="alt_cond_man")
