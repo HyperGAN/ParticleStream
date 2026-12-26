@@ -21,6 +21,194 @@ TRAINING_DETAILS = (
 
 
 FAMILY_DOCUMENTATION = {
+    "CausalContraction-GAN": {
+        "overview": (
+            "CausalContraction-GAN is a strictly pure-adversarial sequential world-modeling family built on "
+            "ParticleGAN `unified_v22` (`penalty_weight=0.0`, zero auxiliary CE/KL/MSE/L1/BCE losses, zero "
+            "normalization layers or ops, zero softmax, `_fwad_path_is_attn_free=True`) under strict "
+            "`batch_size=1` online streaming (`replay_policy=\"none\"`, `rehearsal_batch=0`). It composes "
+            "four domain-agnostic primitives—`causal_scan.py` (exact $O(\\log_2 T)$ causal decay-reset "
+            "recurrence for episode-isolated context and prediction-drift tracking), `rff_memory.py` "
+            "(zero-norm multi-scale Random Fourier Feature Delta-Rule associative memory written strictly "
+            "post-commit on clean context-target pairs and paired with smooth $C^\\infty$ 1-Lipschitz match "
+            "features), `copy_gate.py` (bounded descending-priority convex-complement stick-breaking copy "
+            "gate regulated by a self-regulating Dirac thermostat), and `rollout_contraction.py` "
+            "(`clean_d_self_g` causal self-feeding rollout contraction)—so the conditional critic stays "
+            "anchored strictly on clean transitions while the generator and copy gate contract closed-loop "
+            "rollout drift purely through equilibrated adversarial gradients."
+        ),
+        "symbols": (
+            "$G$ is the task-owned generator with base output $p_{\\mathrm{head}}=G(z,c)$, $D$ is the "
+            "conditional critic with `_fwad_path_is_attn_free=True` under ParticleGAN `unified_v22`, and "
+            "$P$ is the trainable `MoGParticlePrior` ($K=32$, $d_z=8$, $\\sigma=0.025$) wrapped with "
+            "`CausalContractionPrior` (or generalized batched `VectorCausalContractionPrior` over `[B, T, D]`). "
+            "At step $t$, $c_t^{\\mathrm{clean}}\\in\\mathbb R^{d_c}$ ($d_c=16$) is the detached causal "
+            "context (`normalize_key=False`, `contrast_threshold=0.002`, `prev_val_weight=1.0`), "
+            "$e_{t-1}=\\operatorname{sg}(\\hat x_{D,t-1}-x_{t-1})$ is the detached prior-step prediction "
+            "residual integrated by the causal decay-reset drift scan ($\\gamma_{\\mathrm{drift}}=0.85$) "
+            "with episode-reset indicator $r_t\\in\\{0,1\\}$, and $S_{h,t}\\in\\mathbb R^{(D+1)\\times d_k}$ "
+            "is the fused multi-scale RFF Delta-Rule state for head $h\\in\\{0,\\dots,H-1\\}$ "
+            "($d_k=512$, $\\omega_h\\in\\{1.5,3.5\\}$, $\\gamma_{\\mathrm{rff}}=0.999$) with frozen "
+            "bounded-energy feature map $\\phi_h(u)=\\sqrt{2/d_k}\\cos(W_h u+b_h)$ "
+            "($\\lVert\\phi_h(u)\\rVert_2^2\\le 2$). $h_{\\mathrm{gate},h}\\in[0,1]$ is the deadzone hit "
+            "gate ($\\tau_0=0.25$, $\\tau_1=0.80$), $\\hat r_h$ is the bounded debiased recall "
+            "($c_{\\mathrm{unbias}}=0.85$), $g_h\\in\\mathbb R$ are the `StickBreakingCopyGate` scalar "
+            "logits trained exclusively by `UnifiedV22Optimizer`, $p_{\\mathrm{drop}}\\in[0,0.25]$ is the "
+            "Dirac thermostat drop rate, and $c_t^{\\mathrm{self}}$ is the causally self-fed generator "
+            "context scheduled on disjoint phases ($\\mathrm{period}=6$, $\\mathrm{phases}=(2,4)$, "
+            "$p_{\\mathrm{self}}\\le 0.75$)."
+        ),
+        "equations": [
+            {
+                "label": "Primitive 1: Exact Causal Decay-Reset Context and Drift Recurrence",
+                "latex": (
+                    "\\begin{aligned}"
+                    "h_{\\mathrm{prev},t}&=(1-r_t)h_{t-1},\\qquad "
+                    "h_t=d_t\\,h_{\\mathrm{prev},t}+u_t,\\qquad d_t\\in[0,1],\\\\"
+                    "\\delta_t&=(1-r_t)\\gamma_{\\mathrm{drift}}\\delta_{t-1}+\\alpha_{\\mathrm{drift}}P_{\\mathrm{err}}\\,\\operatorname{sg}(\\hat x_{D,t-1}-x_{t-1})."
+                    "\\end{aligned}"
+                ),
+                "explanation": (
+                    "Evaluated via an exact $O(\\log_2 T)$ Hillis-Steele associative doubling scan over affine "
+                    "maps without `log`/`exp` or `cumprod` division (`causal_scan.py`), guaranteeing exact "
+                    "`0.0` future and cross-episode leakage, exact multi-chunk state carry, and exact float64 "
+                    "forward-mode AD (`fwAD`) parity at boundary decays $d_t\\in\\{0,1\\}$."
+                ),
+            },
+            {
+                "label": "Primitive 2: Zero-Norm Multi-Scale RFF Delta-Rule Memory and Smooth Match Features",
+                "latex": (
+                    "\\begin{aligned}"
+                    "\\phi_h(u)&=\\sqrt{\\frac{2}{d_k}}\\cos(W_h u+b_h),\\qquad "
+                    "S_{h,t}=\\gamma_{\\mathrm{rff}}S_{h,t-1}+\\big([x_t;\\,1]-S_{h,t-1}\\phi_h(c_t^{\\mathrm{clean}})\\big)\\phi_h(c_t^{\\mathrm{clean}})^\\top,\\\\"
+                    "\\begin{bmatrix}z_{\\mathrm{rec},h}\\\\ h_{\\mathrm{hit},h}\\end{bmatrix}&=S_{h,t-1}\\phi_h(c_t),\\qquad "
+                    "\\psi_{\\mathrm{Huber},h}=\\sqrt{1+\\operatorname{mean}\\big((p_{\\mathrm{head}}-\\hat r_h)^2\\big)}-1,\\qquad "
+                    "\\psi_{\\mathrm{dot},h}=\\operatorname{mean}(p_{\\mathrm{head}}\\odot\\hat r_h)."
+                    "\\end{aligned}"
+                ),
+                "explanation": (
+                    "Frozen RFF projections keep $\\lVert\\phi_h(u)\\rVert_2^2\\le 2$ without any normalization "
+                    "or softmax (`rff_memory.py`). Reads are strictly stateless during generation and evaluation, "
+                    "while post-commit writes use only clean pairs $(c_t^{\\mathrm{clean}},x_t)$ via the 4-op "
+                    "$T=1$ fast path (or segment-aware WY-parallel triangular solve for batched chunks $T\\ge 2$). "
+                    "Smooth $C^\\infty$ 1-Lipschitz match features $h_{\\mathrm{gate},h}[\\psi_{\\mathrm{Huber},h},\\psi_{\\mathrm{dot},h}]$ "
+                    "preserve exact `fwAD` through both the copy gate and conditional critics."
+                ),
+            },
+            {
+                "label": "Primitive 3: Bounded Descending-Priority Stick-Breaking Copy Gate and Dirac Thermostat",
+                "latex": (
+                    "\\begin{aligned}"
+                    "h_{\\mathrm{gate},h}&=\\operatorname{clip}\\!\\left(\\frac{\\min(\\operatorname{ReLU}(h_{\\mathrm{hit},h}),1)-\\tau_0}{\\tau_1-\\tau_0},\\,0,\\,1\\right),\\qquad "
+                    "\\hat r_h=\\frac{z_{\\mathrm{rec},h}}{\\max(\\min(\\operatorname{ReLU}(h_{\\mathrm{hit},h}),1),\\,c_{\\mathrm{unbias}})},\\\\"
+                    "w_h&=\\mathrm{rem}_h\\,h_{\\mathrm{gate},h}\\,\\sigma(g_h)\\quad(h=H-1,\\dots,0),\\qquad "
+                    "\\mathrm{rem}_{h-1}=(\\mathrm{rem}_h-w_h)_+,\\qquad "
+                    "p_{\\mathrm{out}}=\\mathrm{rem}_{-1}\\,p_{\\mathrm{head}}+\\sum_{h=0}^{H-1}w_h\\hat r_h,\\\\"
+                    "p_{\\mathrm{drop}}&=p_{\\max}(1-\\mathrm{diff\\_frac})^4\\,\\overline{h_{\\mathrm{gate}}}^2."
+                    "\\end{aligned}"
+                ),
+                "explanation": (
+                    "Applying scales in descending order ($h=H-1\\dots 0$) lets finer/longer scales override "
+                    "coarser collisions while keeping convex weights non-negative and summing to $1$ so closed-loop "
+                    "gain never exceeds $1.0$ (`copy_gate.py`). On memory miss ($h_{\\mathrm{gate}}=0$) or "
+                    "`disable_memory=True`, $p_{\\mathrm{out}}$ is bit-exact $p_{\\mathrm{head}}$. During training "
+                    "only, the Dirac thermostat simultaneously drops all heads per row when targets are constant "
+                    "and hits saturate, preventing `p_head` starvation while remaining exact identity in `.eval()`."
+                ),
+            },
+            {
+                "label": "Primitive 4: Pure-Adversarial Clean-D / Self-Fed-G Rollout Contraction",
+                "latex": (
+                    "\\begin{aligned}"
+                    "\\mathcal L_D^{\\mathrm{cond}}&=\\mathcal L_{\\mathrm{adv},D}\\!\\left(D_{\\mathrm{cond}}(x_t\\mid c_t^{\\mathrm{clean}}),\\,D_{\\mathrm{cond}}(\\operatorname{sg}(\\hat x_{D,t}^{\\mathrm{clean}})\\mid c_t^{\\mathrm{clean}})\\right)+\\mathcal R_{\\mathrm{v22}}(D_{\\mathrm{cond}}),\\\\"
+                    "\\mathcal L_G^{\\mathrm{contr}}&=\\tfrac12\\mathcal L_{\\mathrm{adv},G}\\!\\left(D_{\\mathrm{cond}}(\\hat x_{G,t}^{\\mathrm{clean}}\\mid c_t^{\\mathrm{clean}}),\\,\\bar r_t\\right)+"
+                    "\\tfrac12 w_{\\mathrm{self}}\\mathcal L_{\\mathrm{adv},G}\\!\\left(D_{\\mathrm{cond}}(\\hat x_{G,t}^{\\mathrm{self}}\\mid c_t^{\\mathrm{self}}),\\,\\bar r_t\\right)+w_{\\mathrm{man}}\\mathcal L_{\\mathrm{adv},G}\\!\\left(D_{\\mathrm{man}}(\\hat x_{G,t}^{\\mathrm{self}}),\\,\\bar r_t^{\\mathrm{man}}\\right)."
+                    "\\end{aligned}"
+                ),
+                "explanation": (
+                    "Under the `clean_d_self_g` contract (`rollout_contraction.py`), `D_cond` is never poisoned by "
+                    "mismatched `(real | c_self)` pairs; instead, on active disjoint phase steps, `G` and "
+                    "`StickBreakingCopyGate` generate from strictly causal episode-isolated drifted context "
+                    "$c_t^{\\mathrm{self}}$ and contract back onto the clean conditional anchor $\\bar r_t=\\operatorname{sg}(D_{\\mathrm{cond}}(x_t\\mid c_t^{\\mathrm{clean}}))$ "
+                    "with zero auxiliary reconstruction or divergence losses."
+                ),
+            },
+        ],
+        "pseudocode": [
+            "Initialize G, D, trainable MoGParticlePrior P, detached CausalStateMemory (d_c = 16, normalize_key = False, contrast_threshold = 0.002, prev_val_weight = 1.0), multi-scale RFF bank, StickBreakingCopyGate, SelfRegulatingDiracThermostat, and CausalSelfFeedContraction.",
+            "For each chronological arrival step t (batch_size = 1 online or [B, T, D] chunked, replay = none):",
+            "  Before revealing target x_t, serve y_hat = postprocess_generated(G(z, c_{t-1})) via stateless read-only RFF query and stick-breaking copy gate under eval mode (Dirac thermostat and self-feeding disabled).",
+            "  Phase 1 (Critic D): always condition on clean context c_clean; compute detached fake_d_clean = postprocess_generated(G(z_D, c_clean)) and step D with ParticleGAN unified_v22 critic loss and fwAD-exact penalty.",
+            "  Phase 2 (Generator G): on scheduled clean_d_self_g steps, build episode-isolated drifted context c_self from the causal decay-reset drift scan while keeping associative memory writes strictly clean.",
+            "  Evaluate fake_g = postprocess_generated(G(z_G, c_active)) with Dirac thermostat applied only to copy-gate hit inputs, and step G, P, and StickBreakingCopyGate through UnifiedV22Optimizer with penalty_weight = 0.0 (zero auxiliary losses).",
+            "  Strictly post-commit: update causal drift accumulator from detached (fake_d_clean - x_t) and write clean (c_clean -> x_t) into the multi-scale RFF Delta-Rule bank via the T = 1 fast path without storing or replaying raw frames.",
+        ],
+        "training_details": {
+            "loss": "Strictly pure-adversarial `unified_v22` objective (`penalty_weight=0.0`, zero CE, KL, MSE, L1, SmoothL1, Huber, or BCE auxiliary terms). Generalized batched mode additionally supports paired dual-critic `clean_d_self_g` conditional + manifold adversarial losses.",
+            "optimizer": "ParticleGAN `unified_v22` equilibrated optimizer (`UnifiedV22Optimizer` for $G$, trainable `MoGParticlePrior`, and `StickBreakingCopyGate` parameters; `UnifiedV22CriticAdam` for $D$). With `penalty_weight=0.0`, `GANTrainer` executes the native single-backward `backward_with_protected` pure-adversarial path.",
+            "learning_rates": "Controlled by the declared ParticleGAN `unified_v22` recipe defaults with zero per-task tuning.",
+            "gradient_clipping": "Managed internally by `unified_v22`'s equilibrated step-size geometry (`UnifiedV22Optimizer` / `UnifiedV22CriticAdam`).",
+            "critic_penalty": "ParticleGAN `unified_v22` `UnifiedV22CriticPenalty` using exact forward-mode AD (`fwAD`), verified attention-free (`_fwad_path_is_attn_free=True`, `_critic_needs_fwad_attn_mode(...) is False`) with zero normalization or softmax ops.",
+            "damping_and_guards": "Zero generator-center probes (`probe_law=\"no_generator_probes_v1\"`), bounded stick-breaking convex loop gain $\\le 1.0$, deadzone hit gating ($\\tau_0=0.25$, $\\tau_1=0.80$), and self-regulating Dirac thermostat ($p_{\\max}=0.25$) active only during training.",
+            "online_memory_and_routing": "Detached `CausalStateMemory` ($d_c=16$, `normalize_key=False`, `contrast_threshold=0.002`, `prev_val_weight=1.0`) paired with `CausalContractionPrior` (and generalized batched `VectorCausalContractionPrior` via Torch-free `get_stream_recipe(\"causal_contraction\")`): causal decay-reset drift scan, zero-norm multi-scale RFF associative bank (`rff_update_mode=\"delta\"` via `MultiScaleRFFDeltaMemory`, or `rff_update_mode=\"rls\"` exact causal Sherman-Morrison RLS over paired unit-energy orthogonal Gaussian RFFs with bounded inverse covariance `P` and leverage hit `1 - reg * k^T P k`), `StickBreakingCopyGate` (with optional training-only `train_copy_drop_prob` floor, exact identity in `.eval()`), and `CausalSelfFeedContraction(mode=\"clean_d_self_g\")` under `replay_policy=\"none\"`, `rehearsal_batch=0`.",
+            "noise": "Zero extra scheduled critic or generator noise; base `MoGParticlePrior` perturbation ($\\sigma=0.025$) is preserved intact without distorting latent codes.",
+            "averaging": "Live weights under `unified_v22` (`ema_decay=0.0`, `serve_average=False`). Evaluation and `isolated_session` serving perform strictly stateless read-only RFF queries with zero buffer or RNG mutation.",
+        },
+        "configuration_notes": [
+            "Controlled 3-arm ablation structure on `unified_v22` isolates each mechanism cleanly: `online-causal-contraction-v22-base` (`disable_memory=True`, `contraction_mode=\"off\"`) establishes the pure-adversarial baseline; `online-causal-contraction-v22-memory` (`disable_memory=False`, `contraction_mode=\"off\"`) adds Primitives 1–3 under teacher forcing; and `online-causal-contraction-v22` (`disable_memory=False`, `contraction_mode=\"clean_d_self_g\"`) flips solely Primitive 4 to test Theory 7's closed-loop contraction falsifier.",
+            "Unsafe self-feeding contraction modes (`clean_d_self_man` and `alt_cond_man`) are rejected explicitly at configuration time in both `RolloutContractionSchedule` and Torch-free `StreamRecipe` validation.",
+            "The generalized batched API (`get_stream_recipe(\"causal_contraction\")` and `VectorCausalContractionPrior`) exposes both chunked `[B, T, D]` multi-chunk carry with dual-critic `clean_d_self_g` losses and `batch_size=1` online `GANTrainer` execution while keeping top-level `particlestream` and `particlestream.recipes` strictly Torch-free.",
+            "Stage 1b (`online-causal-contraction-v22-rls-memory` -> `online-causal-contraction-v22-rls`) upgrades Primitive 2's single-pass Delta-Rule write law to exact causal single-arrival Sherman-Morrison RLS over paired unit-energy `[cos(W x), sin(W x)] / sqrt(d_k / 2)` orthogonal Gaussian RFFs (`rff_omegas=(3.5, 4.0)`, `rff_d_k=1024`, `rls_reg=0.01`, `rff_gamma=0.998`, `rls_p_cap_mult=10.0`, `unbias_clamp=1.0`) paired with conservative copy-gate bias `(-1.5, -0.5)`, `train_copy_drop_prob=0.20` (eval identity), and calibrated `clean_d_self_g` (`drift_proj_mode=\"orthogonal\"`, `drift_scale=2.0`, `reset_jump_ratio=35.0`).",
+            "Stage 1c (`online-causal-contraction-v22-rls-v3`) completes the single global recipe by raising `rff_d_k=1536` and `drift_scale=3.5` to match physical closed-loop drift scale, clamping only the detached linear RLS recall readout inside valid target support (`rls_clamp_recall=True`, zero squashing on `p_head`), and adding support-gated conditional residual-variance gating (`rls_v_h`, `rls_var_tau=0.005`, `rls_var_min_leverage=0.5`) so deterministic states keep full RLS recall while stochastic multimodal forks attenuate hit toward `0` and sample crisp modes through stochastic MoG `p_head`.",
+            "All four primitives obey the zero-norm, zero-softmax, zero-auxiliary-loss, and `_fwad_path_is_attn_free=True` contract with float64 `fwAD` vs `revAD` JVP parity `< 1e-10` on CPU and CUDA.",
+        ],
+        "sources": [
+            "particlestream/contraction_prior.py",
+            "particlestream/causal_scan.py",
+            "particlestream/rff_memory.py",
+            "particlestream/copy_gate.py",
+            "particlestream/rollout_contraction.py",
+            "particlestream/vector_priors.py",
+            "particlestream/recipes.py",
+            "particlestream/gail_prior.py",
+            "particlestream/memory.py",
+            "particlestream/transport.py",
+            "particlestream/tier1.py",
+            "configs/forge/ideas/online-causal-contraction-v22-base.json",
+            "configs/forge/ideas/online-causal-contraction-v22-memory.json",
+            "configs/forge/ideas/online-causal-contraction-v22.json",
+            "configs/forge/ideas/online-causal-contraction-v22-rls-memory.json",
+            "configs/forge/ideas/online-causal-contraction-v22-rls.json",
+            "configs/forge/ideas/online-causal-contraction-v22-rls-v3.json",
+        ],
+        "references": [
+            {
+                "title": "Random Features for Large-Scale Kernel Machines",
+                "url": "https://proceedings.neurips.cc/paper/2007/hash/013a006f03dbc5392effeb8f18fda755-Abstract.html",
+                "component": "Frozen Random Fourier Feature projections providing bounded-energy zero-norm associative keys in rff_memory.py.",
+            },
+            {
+                "title": "Linear Transformers Are Secretly Fast Weight Programmers",
+                "url": "https://arxiv.org/abs/2102.11174",
+                "component": "Associative Delta-Rule fast-weight write law eliminating cross-talk interference in MultiScaleRFFDeltaMemory.",
+            },
+            {
+                "title": "Data Parallel Algorithms",
+                "url": "https://doi.org/10.1145/7902.7903",
+                "component": "Exact O(log T) Hillis-Steele associative prefix scan powering causal_decay_reset_scan without log/exp or cumprod division.",
+            },
+            {
+                "title": "A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning",
+                "url": "https://proceedings.mlr.press/v15/ross11a.html",
+                "component": "Closed-loop covariate-shift motivation for self-feeding rollout contraction in rollout_contraction.py.",
+            },
+            {
+                "title": "Generative Adversarial Networks",
+                "url": "https://arxiv.org/abs/1406.2661",
+                "component": "Pure-adversarial distribution matching formulation paired with unified_v22 without auxiliary reconstruction losses.",
+            },
+        ],
+    },
     "SubspacePrior-BCAP": {
         "overview": (
             "SubspacePrior-BCAP extends ResidualPrior-BCAP (`SubspaceResidualConditionalReconstruction`) to "

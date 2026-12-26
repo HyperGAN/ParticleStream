@@ -97,6 +97,19 @@ METHODS = {
         "millimetre physical micro-displacements without retroactive coordinate drift or stored frames.",
         "subspace_prior.py",
     ),
+    "CausalContraction-GAN": (
+        "CausalContraction-GAN is a strictly pure-adversarial sequential world-modeling family built on "
+        "ParticleGAN unified_v22 with zero normalization layers or ops, zero softmax, and zero auxiliary "
+        "reconstruction or divergence losses (no CE, KL, MSE, L1, or BCE). It composes four "
+        "domain-agnostic causal primitives—exact O(log T) causal decay-reset scans for episode-isolated "
+        "context and drift accumulation, a zero-norm multi-scale Random Fourier Feature Delta-Rule "
+        "associative memory written strictly post-commit on clean context-target pairs, a bounded "
+        "descending-priority stick-breaking copy gate regulated by a self-regulating Dirac thermostat, "
+        "and clean-D / self-fed-G rollout contraction—so the conditional critic stays anchored on clean "
+        "transitions while the generator contracts closed-loop drift purely through adversarial "
+        "gradients without frame replay.",
+        "contraction_prior.py",
+    ),
 }
 
 

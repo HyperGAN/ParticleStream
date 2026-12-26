@@ -8,7 +8,7 @@ inside :meth:`StreamRecipe.make_memory` and
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, fields, replace as dc_replace
 import math
 from typing import Any
@@ -18,9 +18,11 @@ _DEFAULT_BASE_RECIPE = "unified_v22"
 DEFAULT_STREAM_RECIPE = f"stateful_{_DEFAULT_BASE_RECIPE}"
 
 VALID_MEMORY_KINDS = ("none", "fast_weight", "causal_state")
-VALID_PRIOR_MANIPULATORS = ("none", "vector_feature", "vector_gail")
+VALID_PRIOR_MANIPULATORS = ("none", "vector_feature", "vector_gail", "vector_causal_contraction")
 VALID_RECONSTRUCTION_LOSSES = ("mse", "l1", "binary_cross_entropy", "none")
 VALID_SYNC_MODES = ("merge", "master", "local")
+VALID_CONTRACTION_MODES = ("off", "clean_d_self_g")
+UNSAFE_CONTRACTION_MODES = ("clean_d_self_man", "alt_cond_man")
 
 
 def _check_bool(name: str, value: Any) -> bool:
@@ -54,6 +56,35 @@ def _check_float(
         op = "<" if max_strict else "<="
         raise ValueError(f"{name} must be {op} {max_value}, got {value!r}")
     return out
+
+
+def _normalize_positive_ascending_ints(name: str, raw: Any) -> tuple[int, ...]:
+    if isinstance(raw, (str, bytes)) or not isinstance(raw, Sequence) or len(raw) == 0:
+        raise ValueError(f"{name} must be a non-empty sequence of strictly ascending positive ints, got {raw!r}")
+    out: list[int] = []
+    for item in raw:
+        val = _check_int(f"{name} entry", item, minimum=1)
+        if out and val <= out[-1]:
+            raise ValueError(f"{name} must be strictly ascending positive ints, got {raw!r}")
+        out.append(val)
+    return tuple(out)
+
+
+def _normalize_positive_floats(name: str, raw: Any) -> tuple[float, ...]:
+    if isinstance(raw, (str, bytes)) or not isinstance(raw, Sequence) or len(raw) == 0:
+        raise ValueError(f"{name} must be a non-empty sequence of positive finite floats, got {raw!r}")
+    return tuple(_check_float(f"{name} entry", item, min_value=0.0, min_strict=True) for item in raw)
+
+
+def _normalize_int_tuple(name: str, raw: Any) -> tuple[int, ...]:
+    if isinstance(raw, (str, bytes)) or not isinstance(raw, Sequence):
+        raise ValueError(f"{name} must be a sequence of ints, got {raw!r}")
+    out: list[int] = []
+    for item in raw:
+        if type(item) is not int:
+            raise ValueError(f"{name} entries must be ints, got {item!r}")
+        out.append(item)
+    return tuple(out)
 
 
 def _normalize_overrides(raw: Any) -> tuple[tuple[str, Any], ...]:
@@ -119,6 +150,33 @@ class StreamRecipe:
     assoc_blend_scale: float = 0.25
     assoc_max_blend: float = 1.0
 
+    # CausalContraction-GAN pure-adversarial settings (active when prior_manipulator == "vector_causal_contraction")
+    contraction_mode: str = "clean_d_self_g"
+    contraction_max_p_self: float = 0.75
+    contraction_warmup_steps: int = 80
+    contraction_ramp_steps: int = 160
+    contraction_period: int = 6
+    contraction_phases: tuple[int, ...] = (2, 4)
+    contraction_clean_prefix_len: int = 1
+    contraction_self_g_weight: float = 1.0
+    keep_memory_clean: bool = True
+    disable_rff_memory: bool = False
+    scan_decay: float = 0.5
+    drift_decay: float = 0.85
+    drift_scale: float = 0.25
+    rff_k_wins: tuple[int, ...] = (1,)
+    rff_omegas: tuple[float, ...] = (1.5, 3.5)
+    rff_d_k: int = 512
+    rff_gamma: float = 0.999
+    differentiable_rff: bool = False
+    rff_hit_deadzone: float = 0.25
+    rff_hit_full: float = 0.80
+    rff_unbias_clamp: float = 0.85
+    copy_gate_hidden_dim: int | None = None
+    thermostat_max_drop: float = 0.25
+    thermostat_tol: float = 1e-4
+    thermostat_drop_threshold: float = 1e-3
+
     # Stream execution & distributed sync defaults
     online_predict: bool = False
     sync_prior_stats: str = "merge"
@@ -177,6 +235,48 @@ class StreamRecipe:
         object.__setattr__(self, "assoc_blend_scale", _check_float("assoc_blend_scale", self.assoc_blend_scale, min_value=0.0, min_strict=True))
         object.__setattr__(self, "assoc_max_blend", _check_float("assoc_max_blend", self.assoc_max_blend, min_value=0.0, max_value=1.0))
 
+        if self.contraction_mode in UNSAFE_CONTRACTION_MODES:
+            raise ValueError(
+                f"Unsafe contraction_mode {self.contraction_mode!r} is rejected; "
+                f"choose from {VALID_CONTRACTION_MODES}"
+            )
+        if self.contraction_mode not in VALID_CONTRACTION_MODES:
+            raise ValueError(
+                f"contraction_mode must be one of {VALID_CONTRACTION_MODES}, got {self.contraction_mode!r}"
+            )
+        object.__setattr__(self, "contraction_max_p_self", _check_float("contraction_max_p_self", self.contraction_max_p_self, min_value=0.0, max_value=1.0))
+        _check_int("contraction_warmup_steps", self.contraction_warmup_steps, minimum=0)
+        _check_int("contraction_ramp_steps", self.contraction_ramp_steps, minimum=0)
+        _check_int("contraction_period", self.contraction_period, minimum=1)
+        object.__setattr__(self, "contraction_phases", _normalize_int_tuple("contraction_phases", self.contraction_phases))
+        _check_int("contraction_clean_prefix_len", self.contraction_clean_prefix_len, minimum=0)
+        object.__setattr__(self, "contraction_self_g_weight", _check_float("contraction_self_g_weight", self.contraction_self_g_weight, min_value=0.0))
+        _check_bool("keep_memory_clean", self.keep_memory_clean)
+        _check_bool("disable_rff_memory", self.disable_rff_memory)
+        object.__setattr__(self, "scan_decay", _check_float("scan_decay", self.scan_decay, min_value=0.0, max_value=1.0))
+        object.__setattr__(self, "drift_decay", _check_float("drift_decay", self.drift_decay, min_value=0.0, max_value=1.0))
+        object.__setattr__(self, "drift_scale", _check_float("drift_scale", self.drift_scale, min_value=0.0))
+        object.__setattr__(self, "rff_k_wins", _normalize_positive_ascending_ints("rff_k_wins", self.rff_k_wins))
+        object.__setattr__(self, "rff_omegas", _normalize_positive_floats("rff_omegas", self.rff_omegas))
+        _check_int("rff_d_k", self.rff_d_k, minimum=1)
+        object.__setattr__(self, "rff_gamma", _check_float("rff_gamma", self.rff_gamma, min_value=0.0, max_value=1.0))
+        _check_bool("differentiable_rff", self.differentiable_rff)
+        object.__setattr__(self, "rff_hit_deadzone", _check_float("rff_hit_deadzone", self.rff_hit_deadzone, min_value=0.0, max_value=1.0))
+        object.__setattr__(self, "rff_hit_full", _check_float("rff_hit_full", self.rff_hit_full, min_value=self.rff_hit_deadzone, max_value=1.0))
+        object.__setattr__(self, "rff_unbias_clamp", _check_float("rff_unbias_clamp", self.rff_unbias_clamp, min_value=0.0, min_strict=True))
+        if self.copy_gate_hidden_dim is not None:
+            _check_int("copy_gate_hidden_dim", self.copy_gate_hidden_dim, minimum=1)
+        object.__setattr__(self, "thermostat_max_drop", _check_float("thermostat_max_drop", self.thermostat_max_drop, min_value=0.0, max_value=1.0))
+        object.__setattr__(self, "thermostat_tol", _check_float("thermostat_tol", self.thermostat_tol, min_value=0.0))
+        object.__setattr__(self, "thermostat_drop_threshold", _check_float("thermostat_drop_threshold", self.thermostat_drop_threshold, min_value=0.0))
+
+        if self.prior_manipulator == "vector_causal_contraction":
+            if self.reconstruction_loss != "none" or self.reconstruction_weight != 0.0:
+                raise ValueError(
+                    "vector_causal_contraction is strictly pure-adversarial: "
+                    "reconstruction_loss must be 'none' and reconstruction_weight must be 0.0"
+                )
+
         _check_bool("online_predict", self.online_predict)
         if self.sync_prior_stats not in VALID_SYNC_MODES:
             raise ValueError(f"sync_prior_stats must be one of {VALID_SYNC_MODES}, got {self.sync_prior_stats!r}")
@@ -189,6 +289,8 @@ class StreamRecipe:
             val = getattr(self, f.name)
             if f.name == "particlegan_overrides":
                 out[f.name] = dict(val)
+            elif f.name in ("contraction_phases", "rff_k_wins", "rff_omegas"):
+                out[f.name] = list(val)
             else:
                 out[f.name] = val
         return out
@@ -245,6 +347,36 @@ class StreamRecipe:
         """Keyword arguments for constructing the configured vector prior manipulator."""
         if self.prior_manipulator == "none":
             return {}
+        if self.prior_manipulator == "vector_causal_contraction":
+            return {
+                "encoder_seed": self.encoder_seed,
+                "context_clip": self.context_clip,
+                "disable_memory": self.disable_rff_memory,
+                "scan_decay": self.scan_decay,
+                "drift_decay": self.drift_decay,
+                "drift_scale": self.drift_scale,
+                "rff_k_wins": self.rff_k_wins,
+                "rff_omegas": self.rff_omegas,
+                "rff_d_k": self.rff_d_k,
+                "rff_gamma": self.rff_gamma,
+                "differentiable_rff": self.differentiable_rff,
+                "hit_deadzone": self.rff_hit_deadzone,
+                "hit_full": self.rff_hit_full,
+                "unbias_clamp": self.rff_unbias_clamp,
+                "gate_hidden_dim": self.copy_gate_hidden_dim,
+                "thermostat_max_drop": self.thermostat_max_drop,
+                "thermostat_tol": self.thermostat_tol,
+                "thermostat_drop_threshold": self.thermostat_drop_threshold,
+                "contraction_mode": self.contraction_mode,
+                "contraction_max_p_self": self.contraction_max_p_self,
+                "contraction_warmup_steps": self.contraction_warmup_steps,
+                "contraction_ramp_steps": self.contraction_ramp_steps,
+                "contraction_period": self.contraction_period,
+                "contraction_phases": self.contraction_phases,
+                "contraction_clean_prefix_len": self.contraction_clean_prefix_len,
+                "contraction_self_g_weight": self.contraction_self_g_weight,
+                "keep_memory_clean": self.keep_memory_clean,
+            }
         base = {
             "reconstruction_weight": self.reconstruction_weight,
             "reconstruction_loss": self.reconstruction_loss,
@@ -284,13 +416,19 @@ class StreamRecipe:
         """Instantiate the configured batched prior manipulator (imports Torch lazily)."""
         if self.prior_manipulator == "none":
             return None
-        from .vector_priors import VectorFeatureConditionalPrior, VectorGAILConditionalPrior
+        from .vector_priors import (
+            VectorCausalContractionPrior,
+            VectorFeatureConditionalPrior,
+            VectorGAILConditionalPrior,
+        )
 
         kwargs = self.prior_kwargs()
         kwargs["target_dim"] = target_dim
         kwargs["context_dim"] = context_dim
         if self.prior_manipulator == "vector_feature":
             return VectorFeatureConditionalPrior(**kwargs)
+        if self.prior_manipulator == "vector_causal_contraction":
+            return VectorCausalContractionPrior(**kwargs)
         return VectorGAILConditionalPrior(**kwargs)
 
 
@@ -328,6 +466,38 @@ _STREAM_PRESETS: dict[str, dict[str, Any]] = {
         "advantage_scale": 0.25,
         "policy_entropy_bonus": 0.01,
         "assoc_ridge": 0.05,
+    },
+    "causal_contraction": {
+        "name": "causal_contraction",
+        "base_recipe": _DEFAULT_BASE_RECIPE,
+        "memory_kind": "causal_state",
+        "memory_normalize_key": False,
+        "memory_contrast_threshold": 0.002,
+        "memory_prev_val_weight": 1.0,
+        "prior_manipulator": "vector_causal_contraction",
+        "reconstruction_weight": 0.0,
+        "reconstruction_loss": "none",
+        "contraction_mode": "clean_d_self_g",
+        "contraction_max_p_self": 0.75,
+        "contraction_warmup_steps": 80,
+        "contraction_ramp_steps": 160,
+        "contraction_period": 6,
+        "contraction_phases": (2, 4),
+        "contraction_clean_prefix_len": 1,
+        "contraction_self_g_weight": 1.0,
+        "keep_memory_clean": True,
+        "disable_rff_memory": False,
+        "scan_decay": 0.5,
+        "drift_decay": 0.85,
+        "drift_scale": 0.25,
+        "rff_k_wins": (1,),
+        "rff_omegas": (1.5, 3.5),
+        "rff_d_k": 512,
+        "rff_gamma": 0.999,
+        "rff_hit_deadzone": 0.25,
+        "rff_hit_full": 0.80,
+        "rff_unbias_clamp": 0.85,
+        "thermostat_max_drop": 0.25,
     },
     "gail_hinge": {
         "name": "gail_hinge",
@@ -390,6 +560,8 @@ def get_stream_recipe_fields(preset: str = DEFAULT_STREAM_RECIPE, **overrides: A
 
 __all__ = [
     "DEFAULT_STREAM_RECIPE",
+    "UNSAFE_CONTRACTION_MODES",
+    "VALID_CONTRACTION_MODES",
     "VALID_MEMORY_KINDS",
     "VALID_PRIOR_MANIPULATORS",
     "VALID_RECONSTRUCTION_LOSSES",

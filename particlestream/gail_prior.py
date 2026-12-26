@@ -89,6 +89,14 @@ class GAILConditionalReconstruction(FeatureConditionalReconstruction):
         "schedule_free_law",
     )
 
+    def __new__(cls, *args, **kwargs):
+        if cls is GAILConditionalReconstruction and kwargs.get("contraction_prior") is True:
+            from .contraction_prior import CausalContractionPrior
+
+            filtered = {k: v for k, v in kwargs.items() if k != "contraction_prior"}
+            return CausalContractionPrior(*args, **filtered)
+        return super().__new__(cls)
+
     def __init__(
         self,
         generator,
