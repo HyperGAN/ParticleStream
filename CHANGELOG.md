@@ -2,6 +2,8 @@
 
 All notable changes to ParticleStream are documented in this file.
 
+## [Unreleased](https://github.com/HyperGAN/ParticleStream/compare/v0.5.0...develop)
+
 ## [0.5.0](https://github.com/HyperGAN/ParticleStream/releases/tag/v0.5.0) - 2026-12-26
 
 ### Changed
