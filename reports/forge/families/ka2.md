@@ -30,7 +30,7 @@ $$
 R_{\mathrm{KA2}}=\begin{cases}\dfrac{\lambda}{2}A,&R(t)<R_{\mathrm{thresh}},\\[8pt]\dfrac{\lambda}{2}\left[\dfrac12 A+\dfrac12\left(B_{\mathrm{cap}}+W_t w P_{\mathrm{anchor}}\right)\right],&R(t)\ge R_{\mathrm{thresh}}.\end{cases}
 $$
 
-In `particlegan==0.18.0`, handover triggers when $R(t)=1-\beta_{2,D}^t\ge 0.55085$. At preset $\beta_{2,D}=0.999$, a 480-step task reaches $R(480)\approx 0.381<0.55085$ and stays in warm-up $A$; `online-ka2-ready*` sets $\beta_{2,D}=0.99$ so blending engages at step $t=80$ ($R(80)\approx 0.5525$).
+KA2 starts blending when $R(t)=1-\beta_{2,D}^t\ge 0.55085$. At preset $\beta_{2,D}=0.999$, a 480-step task reaches $R(480)\approx 0.381<0.55085$ and stays in warm-up $A$; `online-ka2-ready*` sets $\beta_{2,D}=0.99$ so blending engages at step $t=80$ ($R(80)\approx 0.5525$).
 
 **Surprise-Gated Hysteresis and Adaptive Critic EMA**
 
@@ -94,7 +94,7 @@ These links support the explanation. Recorded results below remain bound to thei
 
 Each section below describes one exact global recipe. Configuration and parent deltas come from the declarations; results come from Forge's current source-bound receipts. Required and stretch evidence stay separate. A final metric can meet its gate while the sustained verdict fails: every one of the last five checks must pass.
 
-The installed engine is pinned to ParticleGAN/Forge 0.18.0. Older version or replay wording in declaration history describes provenance; the effective configuration below controls execution.
+ParticleGAN/Forge 0.20.0 generated this report. Each receipt records the engine used for training. The configuration below controls new runs.
 
 <a id="online-ka2"></a>
 ## `online-ka2`
