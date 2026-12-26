@@ -1332,3 +1332,21 @@ def test_v4_pure_quadratic_variance_gate_zero_norm_slot_rls_and_schema():
     assert tr["contraction_warmup_steps"] == 40
     assert tr["slot_router_mode"] == "slot_rls"
 
+    # 5. Validate v5-pure candidate JSON schema
+    v5_path = ROOT / "configs/forge/ideas/online-causal-contraction-v22-rls-v5-pure.json"
+    assert v5_path.is_file()
+    v5_spec = CandidateSpec.from_dict(json.loads(v5_path.read_text(encoding="utf-8")))
+    validate_execution_policy(v5_spec)
+    assert v5_spec.technique == "CausalContraction-GAN"
+    assert v5_spec.recipe_preset == "unified_v22"
+    assert v5_spec.parent == "online-causal-contraction-v22-rls-v4-pure"
+    tr5 = v5_spec.memory_policy["transport"]
+    assert tr5["contraction_prior"] is True
+    assert tr5["penalty_weight"] == 0.0 and tr5["reconstruction_weight"] == 0.0
+    assert tr5["gate_init_bias"] == [-0.5, 0.5]
+    assert tr5["train_copy_drop_prob"] == pytest.approx(0.3)
+    assert tr5["rls_var_power"] == 2 and tr5["rls_var_tau"] == pytest.approx(0.007)
+    assert tr5["contraction_warmup_steps"] == 40
+    assert tr5["slot_router_mode"] == "slot_rls"
+
+

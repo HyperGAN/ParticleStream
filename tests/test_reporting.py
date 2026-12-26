@@ -37,7 +37,7 @@ def test_every_technique_recipe_and_count_link_reaches_its_generated_section(wor
         else:
             expected_online += 1
     assert expected_families in (9, 10)
-    assert expected_online in (50, 53, 55, 56, 58)
+    assert expected_online in (50, 53, 55, 56, 58, 59)
     assert expected_historical == 14
 
     families = compile_linked_reports(workspace, view_id="single_stream_stability", device="cpu")
