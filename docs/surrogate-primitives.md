@@ -43,12 +43,14 @@ All three modules follow ParticleStream's strict architectural boundary so they 
 **Module**: `particlestream/surrogate_trust_region.py`
 
 ### Key APIs
+All symbols are available both from `particlestream.surrogate_trust_region` and lazily from top-level `particlestream`:
 - `TrustRegionConfig`, `ReplayConfidenceSchedule`, `TrustRegionStepStats`
 - `compute_replay_confidence(replay_size, *, min_conf=0.35, full_replay_size=16.0) -> float`
 - `compute_inner_grad_steps(replay_size, max_inner_steps, *, min_inner_steps=2, oscillation_flips=0) -> int`
 - `default_trust_region_l2(n_tunable, max_step_linf=0.16, *, min_l2=0.85, max_l2=2.25, coeff=0.42) -> float`
 - `project_trust_region_eval(theta_raw, theta_anchor, *, tunable_mask=None, max_step_linf=0.16, max_step_l2=None, max_global_linf=0.85, eps=1e-8) -> Tensor`
-- `SoftTrustRegionLoss` & `soft_trust_region_loss(...) -> tuple[Tensor, dict]`
+- `project_parameter_trust_region(params, snapshot, max_param_step_norm, *, eps=1e-8) -> tuple[float, float, float]`
+- `SoftTrustRegionLoss` & `soft_trust_region_loss(...) -> tuple[Tensor, dict[str, Tensor]]`
 - `TrustRegionGeneratorStep`, `step_norm_gated_update`, `make_surrogate_generator_optimizer`
 
 ### Reference Formulas
@@ -101,6 +103,7 @@ Applies mask-zeroing -> elementwise $L_\infty$ clamp -> rowwise $L_2$ ball proje
 **Module**: `particlestream/surrogate_input_adapter.py`
 
 ### Key APIs
+All symbols are available both from `particlestream.surrogate_input_adapter` and lazily from top-level `particlestream`:
 - `MaskedDeltaAdapterConfig(output_scale=4.0, asinh_compression=False, soft_bound="tanh", eps=1e-8, clamp_decode=True)`
 - `align_onesided_bounds(u, *, lower_anchored_mask=None, upper_anchored_mask=None) -> Tensor`
 - `center_masked_deltas(x, default, low, high, *, is_log=None, tunable_mask=None, output_scale=4.0, asinh_compression=False, eps=1e-8) -> Tensor`
@@ -187,7 +190,9 @@ Because `torch.where` routes both primal and dual tangents using the primal pred
 **Module**: `particlestream/surrogate_proposals.py`
 
 ### Key APIs
-- `DualAnchorShellConfig`, `ShellSchedule`, `ProposalBatch`
+All symbols are available both from `particlestream.surrogate_proposals` and lazily from top-level `particlestream` (reusing `default_trust_region_l2` and `project_trust_region_eval` from `particlestream.surrogate_trust_region`):
+- `DualAnchorShellConfig`, `BestAnchorState`, `SearchAnchorState`, `ShellSchedule`, `ProposalBatch`
+- `num_fine_shells(num_proposals) -> int`, `shell_multipliers(num_proposals) -> tuple[float, ...]`
 - `count_cross_target_flips(signals, *, target=0.50, deadband=0.15, window=6) -> int`
 - `compute_stagnation_radius_scale(stagnation_rounds, *, oscillation_flips=0, best_score=0.0, high_elite_score=0.65) -> float`
 - `CrossTargetOscillationDamper` (checkpointable via `state_dict()` / `load_state_dict()`)
@@ -244,15 +249,12 @@ Because every operation is smooth without hard zero-gradient cliffs, `ReplayDens
 import torch
 from torch import nn
 
-from particlestream.surrogate_input_adapter import (
-    MaskedDeltaAdapterConfig,
-    MaskedDeltaParamAdapter,
-)
-from particlestream.surrogate_proposals import (
+from particlestream import (
     DualAnchorShellConfig,
     DualAnchorShellScheduler,
-)
-from particlestream.surrogate_trust_region import (
+    MaskedDeltaAdapterConfig,
+    MaskedDeltaParamAdapter,
+    ReplayConfidenceSchedule,
     SoftTrustRegionLoss,
     TrustRegionConfig,
     TrustRegionGeneratorStep,
@@ -279,9 +281,10 @@ eff_mask = adapter.effective_mask
 
 # 3. Trust-region inner ascent & step-norm gate
 tr_cfg = TrustRegionConfig(max_step_linf=0.16, max_global_linf=0.85)
+tr_sched = ReplayConfidenceSchedule(max_inner_steps=8)
 tr_loss_fn = SoftTrustRegionLoss(tr_cfg)
-opt_g = make_surrogate_generator_optimizer(G.parameters())
-stepper = TrustRegionGeneratorStep(G, opt_g, config=tr_cfg)
+opt_g = make_surrogate_generator_optimizer(G.parameters(), config=tr_cfg)
+stepper = TrustRegionGeneratorStep(config=tr_cfg, schedule=tr_sched)
 
 # 4. Dual-anchor shell scheduler with deterministic RNG
 scheduler = DualAnchorShellScheduler(
@@ -300,7 +303,7 @@ n_inner = compute_inner_grad_steps(
     oscillation_flips=scheduler.oscillation_flips,
 )
 step_l2 = default_trust_region_l2(adapter.num_tunable, tr_cfg.max_step_linf)
-anchor = scheduler.best_anchor_theta
+anchor = scheduler.best_anchor.theta
 z_probe = torch.randn((8, z_dim), generator=rng)
 
 for _ in range(n_inner):
@@ -319,7 +322,9 @@ for _ in range(n_inner):
         surrogate_conf=surrogate_conf,
     )
     stepper.step(
-        total_loss,
+        G,
+        opt_g,
+        loss=total_loss,
         z_probe=z_probe,
         theta_anchor=anchor,
         tunable_mask=eff_mask,
@@ -330,7 +335,7 @@ for _ in range(n_inner):
 # Dual-anchor proposal pool -> per-shell screening -> eval-only physical decode
 num_proposals = 4
 with torch.no_grad():
-    raw_pool = G(torch.randn((num_proposals * 8, z_dim), generator=rng))
+    raw_pool = G(torch.randn((scheduler.pool_size(num_proposals), z_dim), generator=rng))
 pool = scheduler.build_proposal_pool(
     raw_pool,
     num_proposals,
@@ -341,6 +346,8 @@ with torch.no_grad():
     pred_scores = surrogate(adapter.encode_unbounded(pool.candidates))
 selected_thetas, _ = scheduler.select_per_shell(pool, pred_scores)
 physical_candidates = adapter.decode_eval(selected_thetas, apply_soft_bound=False)
+# After evaluating physical_candidates -> (eval_scores, eval_signals):
+# scheduler.observe_batch(selected_thetas, eval_scores, signals=eval_signals)
 ```
 
 ---
@@ -353,7 +360,8 @@ Run unit and integration tests from the repository root (prefix with `PYTHONPATH
 PYTHONPATH="$PWD" pytest -q \
   tests/test_surrogate_trust_region.py \
   tests/test_surrogate_input_adapter.py \
-  tests/test_surrogate_proposals.py
+  tests/test_surrogate_proposals.py \
+  tests/test_surrogate_primitives_integration.py
 ```
 
 Key checks covered by the test suite:

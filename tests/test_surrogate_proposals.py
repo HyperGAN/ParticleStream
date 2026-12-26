@@ -23,12 +23,15 @@ from particlestream.surrogate_proposals import (
     ReplayDensityTrustShrinker,
     SearchAnchorState,
     ShellSchedule,
-    _project_trust_region_eval,
     compute_epistemic_shrinkage,
     compute_stagnation_radius_scale,
     count_cross_target_flips,
     num_fine_shells,
     shell_multipliers,
+)
+from particlestream.surrogate_trust_region import (
+    default_trust_region_l2,
+    project_trust_region_eval,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -725,7 +728,7 @@ def test_synthetic_high_d_anti_ping_pong_endgame_convergence():
         eff_l2 = min(3.1, 1.0 * scale)
         raw_naive = propose_raw(naive_anchor, 4, naive_gen)
         # Naive takes aggressive full-radius steps without fine zoom or damping
-        cand_naive = _project_trust_region_eval(
+        cand_naive = project_trust_region_eval(
             raw_naive,
             naive_anchor,
             tunable_mask=mask,
@@ -841,28 +844,31 @@ def test_config_reference_defaults_and_projection_validation():
     assert cfg.min_epistemic_scale == pytest.approx(0.35)
     assert cfg.eps == pytest.approx(1e-8)
 
-    # _project_trust_region_eval: 1D [K], batched [B, K], batched [B]/[B,1] bounds, disabled <= 0 caps
+    # project_trust_region_eval (shared from surrogate_trust_region): 1D [K], batched [B, K],
+    # batched [B]/[B,1] bounds, disabled <= 0 caps, and deduplicated default_trust_region_l2.
+    assert sp.project_trust_region_eval is project_trust_region_eval
+    assert sp.default_trust_region_l2 is default_trust_region_l2
     mask = torch.tensor([True, True, False, True])
     raw_1d = torch.tensor([2.0, -2.0, 9.0, 0.5])
     anc_1d = torch.tensor([0.1, 0.0, 5.0, -0.1])
-    proj_1d = _project_trust_region_eval(
+    proj_1d = project_trust_region_eval(
         raw_1d, anc_1d, tunable_mask=mask, max_step_linf=0.2, max_step_l2=0.25, max_global_linf=0.85
     )
     assert proj_1d.shape == (4,)
     assert float(proj_1d[2].item()) == 0.0
     assert float((proj_1d - torch.where(mask, anc_1d, 0.0)).square().sum().sqrt().item()) <= 0.25 + 1e-6
 
-    # Disabled caps (0.0 and None) leave tunable raw untouched while zeroing frozen dims
+    # Disabled caps (<= 0.0) leave tunable raw untouched while zeroing frozen dims
     raw_2d = torch.tensor([[3.0, -3.0, 7.0, 1.0], [-4.0, 2.0, -8.0, 0.5]])
     anc_2d = torch.zeros_like(raw_2d)
-    proj_unclamped = _project_trust_region_eval(
-        raw_2d, anc_2d, tunable_mask=mask, max_step_linf=0.0, max_step_l2=None, max_global_linf=0.0
+    proj_unclamped = project_trust_region_eval(
+        raw_2d, anc_2d, tunable_mask=mask, max_step_linf=0.0, max_step_l2=0.0, max_global_linf=0.0
     )
     assert torch.equal(proj_unclamped[:, mask], raw_2d[:, mask])
     assert torch.equal(proj_unclamped[:, ~mask], torch.zeros((2, 1)))
 
     # Per-row tensor bounds [B] and [B, 1]
-    proj_batched = _project_trust_region_eval(
+    proj_batched = project_trust_region_eval(
         raw_2d,
         anc_2d,
         tunable_mask=mask,
@@ -873,6 +879,17 @@ def test_config_reference_defaults_and_projection_validation():
     assert float(proj_batched[0].abs().max().item()) <= 0.1 + 1e-6
     assert float(proj_batched[0].square().sum().sqrt().item()) <= 0.15 + 1e-6
     assert float(proj_batched[1].abs().max().item()) <= 0.5 + 1e-6
+
+    # DualAnchorShellConfig(max_global_linf=None) disables global box cleanly through shared projection
+    ctrl_nobox = DualAnchorShellScheduler(
+        dim=4,
+        tunable_mask=mask,
+        config=DualAnchorShellConfig(max_global_linf=None, base_noise_std=0.0),
+    )
+    ctrl_nobox.observe_batch(torch.tensor([[2.0, -2.0, 5.0, 1.5]]), scores=[0.5])
+    nobox_pool = ctrl_nobox.build_proposal_pool(torch.full((8, 4), 2.5), num_proposals=1)
+    assert float(nobox_pool.candidates[:, 0].amax().item()) > 1.0
+    assert torch.equal(nobox_pool.candidates[:, ~mask], torch.zeros((8, 1)))
 
     with pytest.raises(ValueError):
         DualAnchorShellConfig(base_step_linf=0.0)

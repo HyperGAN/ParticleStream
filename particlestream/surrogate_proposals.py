@@ -42,6 +42,8 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
+from .surrogate_trust_region import default_trust_region_l2, project_trust_region_eval
+
 __all__ = [
     "BestAnchorState",
     "CrossTargetOscillationDamper",
@@ -118,133 +120,6 @@ def _prepare_bool_mask(
             f"tunable_mask must have shape ({dim},), got {tuple(tunable_mask.shape)}"
         )
     return tunable_mask.detach().to(device=device, dtype=torch.bool).clone()
-
-
-def _default_trust_region_l2(
-    n_tunable: int,
-    max_step_linf: float = 0.16,
-    *,
-    min_l2: float = 0.85,
-    max_l2: float = 2.25,
-    coeff: float = 0.42,
-) -> float:
-    n_tun = _check_int("n_tunable", n_tunable, minimum=0)
-    step_linf = _check_float("max_step_linf", max_step_linf, min_value=0.0)
-    lo = _check_float("min_l2", min_l2, min_value=0.0, min_strict=True)
-    hi = _check_float("max_l2", max_l2, min_value=lo)
-    c = _check_float("coeff", coeff, min_value=0.0)
-    return min(hi, max(lo, c * step_linf * math.sqrt(float(n_tun))))
-
-
-def _broadcast_bound_tensor(
-    bound: float | torch.Tensor | None,
-    ref: torch.Tensor,
-    *,
-    name: str,
-) -> float | torch.Tensor | None:
-    if bound is None:
-        return None
-    if isinstance(bound, torch.Tensor):
-        b = bound.to(device=ref.device, dtype=ref.dtype)
-        if b.ndim == ref.ndim - 1 and b.ndim > 0:
-            b = b.unsqueeze(-1)
-        try:
-            torch.broadcast_shapes(tuple(b.shape), tuple(ref.shape))
-        except RuntimeError as exc:
-            raise ValueError(
-                f"{name} with shape {tuple(bound.shape)} is not broadcastable to {tuple(ref.shape)}"
-            ) from exc
-        return b
-    return _check_float(name, bound)
-
-
-@torch.no_grad()
-def _project_trust_region_eval(
-    theta_raw: torch.Tensor,
-    theta_anchor: torch.Tensor,
-    *,
-    tunable_mask: torch.Tensor | None = None,
-    max_step_linf: float | torch.Tensor | None = 0.16,
-    max_step_l2: float | torch.Tensor | None = None,
-    max_global_linf: float | torch.Tensor | None = 0.85,
-    eps: float = 1e-8,
-) -> torch.Tensor:
-    """Eval/proposal-boundary hard trust-region projection (never used inside ``G.forward``).
-
-    Matches Primitive 1's ``project_trust_region_eval`` signature for clean
-    post-merge deduplication. Supports ``[K]`` or ``[B, K]`` (and arbitrary
-    ``[..., K]``) tensors, scalar or batched ``[B]``/``[B, 1]`` bounds,
-    disabled caps (``None`` or ``<= 0``), and guarantees bit-exact ``0.0`` on
-    frozen dimensions.
-    """
-    raw = _validate_floating_tensor("theta_raw", theta_raw, min_ndim=1)
-    anchor = _validate_floating_tensor("theta_anchor", theta_anchor, min_ndim=1).to(
-        device=raw.device, dtype=raw.dtype
-    )
-    eps_val = _check_float("eps", eps, min_value=0.0, min_strict=True)
-    dim = raw.shape[-1]
-
-    if anchor.shape[-1] != dim:
-        raise ValueError(
-            f"theta_anchor last dim ({anchor.shape[-1]}) must match theta_raw last dim ({dim})"
-        )
-    try:
-        anchor_b = torch.broadcast_to(anchor, raw.shape)
-    except RuntimeError as exc:
-        raise ValueError(
-            f"theta_anchor shape {tuple(anchor.shape)} is not broadcastable to {tuple(raw.shape)}"
-        ) from exc
-
-    if tunable_mask is None:
-        mask = torch.ones((dim,), device=raw.device, dtype=torch.bool)
-    else:
-        if not isinstance(tunable_mask, torch.Tensor):
-            raise TypeError(
-                f"tunable_mask must be a torch.Tensor or None, got {type(tunable_mask).__name__}"
-            )
-        mask = tunable_mask.to(device=raw.device, dtype=torch.bool)
-        if mask.shape[-1] != dim:
-            raise ValueError(
-                f"tunable_mask last dim ({mask.shape[-1]}) must match theta_raw last dim ({dim})"
-            )
-    mask_b = torch.broadcast_to(mask, raw.shape)
-    zeros = torch.zeros_like(raw)
-
-    delta = torch.where(mask_b, raw - anchor_b, zeros)
-
-    linf_b = _broadcast_bound_tensor(max_step_linf, delta, name="max_step_linf")
-    if isinstance(linf_b, torch.Tensor):
-        pos_linf = linf_b.clamp_min(0.0)
-        clamped = torch.maximum(torch.minimum(delta, pos_linf), -pos_linf)
-        delta = torch.where(linf_b > 0.0, clamped, delta)
-    elif linf_b is not None and linf_b > 0.0:
-        delta = delta.clamp(-linf_b, linf_b)
-
-    l2_b = _broadcast_bound_tensor(max_step_l2, delta, name="max_step_l2")
-    if l2_b is not None:
-        row_norm = delta.square().sum(dim=-1, keepdim=True).sqrt().clamp_min(eps_val)
-        if isinstance(l2_b, torch.Tensor):
-            scale = torch.where(
-                l2_b > 0.0,
-                (l2_b / row_norm).clamp_max(1.0),
-                torch.ones_like(row_norm),
-            )
-            delta = delta * scale
-        elif l2_b > 0.0:
-            scale = (l2_b / row_norm).clamp_max(1.0)
-            delta = delta * scale
-
-    out = anchor_b + delta
-
-    glob_b = _broadcast_bound_tensor(max_global_linf, out, name="max_global_linf")
-    if isinstance(glob_b, torch.Tensor):
-        pos_glob = glob_b.clamp_min(0.0)
-        clamped_out = torch.maximum(torch.minimum(out, pos_glob), -pos_glob)
-        out = torch.where(glob_b > 0.0, clamped_out, out)
-    elif glob_b is not None and glob_b > 0.0:
-        out = out.clamp(-glob_b, glob_b)
-
-    return torch.where(mask_b, out, zeros)
 
 
 @dataclass(frozen=True)
@@ -898,7 +773,7 @@ class DualAnchorShellScheduler:
     def base_step_l2(self) -> float:
         if self.config.base_step_l2 is not None:
             return float(self.config.base_step_l2)
-        return _default_trust_region_l2(self.n_tunable, self.config.base_step_linf)
+        return default_trust_region_l2(self.n_tunable, self.config.base_step_linf)
 
     @property
     def oscillation_flips(self) -> int:
@@ -1316,14 +1191,18 @@ class DualAnchorShellScheduler:
             .unsqueeze(-1)
         )
 
+        global_linf = (
+            0.0 if self.config.max_global_linf is None else self.config.max_global_linf
+        )
+
         # 1. Project raw generator outputs into each shell's reference trust ball.
-        theta_ref = _project_trust_region_eval(
+        theta_ref = project_trust_region_eval(
             raw_flat,
             anchors_pool,
             tunable_mask=mask,
             max_step_linf=ref_linf_pool,
             max_step_l2=ref_l2_pool,
-            max_global_linf=self.config.max_global_linf,
+            max_global_linf=global_linf,
             eps=self.config.eps,
         )
 
@@ -1359,13 +1238,13 @@ class DualAnchorShellScheduler:
             theta_noisy = theta_scaled
 
         # 4. Re-project into per-candidate shell bounds & global box; exact 0.0 on frozen dims.
-        candidates = _project_trust_region_eval(
+        candidates = project_trust_region_eval(
             theta_noisy,
             anchors_pool,
             tunable_mask=mask,
             max_step_linf=cand_linf_pool,
             max_step_l2=cand_l2_pool,
-            max_global_linf=self.config.max_global_linf,
+            max_global_linf=global_linf,
             eps=self.config.eps,
         )
 
